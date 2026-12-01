@@ -81,8 +81,9 @@
 - **離線農曆萬年曆（`LunarCalendarFacade` / `LunarCalendarEngine` / `SolarTermAstronomy` / `CalendarScreen`）**：支援 1900–2100 年全表校驗之農曆日、閏月（「閏X月」標示）、干支生肖、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）與台灣節慶演算，並連動當日記事、待辦與提醒項目。
 - **每日時間規畫與內嵌番茄鐘（`ScheduleScreen` / `PomodoroScreen`）**：於「時間規畫表」內整合「`⏰ 時間規畫`」與「`🍅 番茄鐘`」雙分頁，以日期切換檢視時間區塊、計算當日完成率進度條，並可一鍵將排程或待辦任務帶入番茄鐘（專注工作 25 分鐘、短暫休息 5 分鐘、深度休息 15 分鐘）自動寫入 `PomodoroRecord`。
 
-### 3.5 全局導航、系統欄安全防護與操作規範
-- **導航架構（`AppNavigation`）**：採用 Jetpack Navigation 3 與 `NavigationSuiteScaffold`，全應用所有主要頁面維持一致的 4 項底部導覽（`記事`、`待辦`、`月曆`、`時間規畫表`；番茄鐘內嵌於「時間規畫表」內部切換分頁）及頂部雲端同步／通知／主題設定快捷工具列。
+### 3.5 全局導航、現代化設計系統、系統欄安全防護與操作規範
+- **導航架構（`AppNavigation`）**：採用 Jetpack Navigation 3 與 `NavigationSuiteScaffold`，全應用所有主要頁面維持一致的 4 項底部導覽（`記事`、`待辦`、`月曆`、`時間規畫表`；番茄鐘內嵌於「時間規畫表」內部切換分頁），頂部工具列統一呈現「圓角向量圖示徽章＋粗體頁面標題」及三項職責明確的快捷按鈕（雲端同步狀態與待同步徽章、一鍵循環切換淺／深／系統外觀模式、設定中心含通知關閉紅點提示）。
+- **現代化設計系統與共用元件（`Color.kt` / `Theme.kt` / `Type.kt` / `NotepadComponents.kt`）**：採用專屬「靛藍主色 × 柔和冷灰畫布 × 立體微邊框卡片」淺／深色系統與繁體中文優化字級行高；提供共用膠囊分段切換列（`AppSegmentedTabBar`）、空狀態卡片（`AppEmptyStateCard`）、膠囊搜尋列與時間規畫表「回到今天」快捷鍵，全面提升視覺層次與操作效率。
 - **系統欄與挖孔防護**：外層容器套用 `statusBarsPadding()`、`navigationBarsPadding()`、`displayCutoutPadding()`，編輯器套用 `imePadding()`，防止手機系統導覽列、狀態欄、鏡頭挖孔或鍵盤遮擋介面。
 - **操作反饋與二次確認**：所有新增、更新、刪除、狀態勾選、設定變更與雲端同步結果皆透過 `showFeedback` 提供清楚即時反饋；所有刪除操作皆經由 `ConfirmDeleteDialog` 二次確認防護。
 

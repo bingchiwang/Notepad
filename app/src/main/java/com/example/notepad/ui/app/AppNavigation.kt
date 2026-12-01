@@ -4,7 +4,9 @@ import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.BrightnessAuto
@@ -16,8 +18,6 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -28,6 +28,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -359,37 +360,58 @@ fun AppNavigation(
             }
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // 所有頂層主畫面顯示一致的輕量頂部列，便於 1 鍵切換主題與通知總開關
+                // 所有頂層主畫面顯示一致的清爽現代化頂部列（分頁圖示徽章 + 雲端同步 + 一鍵切換主題 + 設定中心）
                 if (!isDetailScreen) {
-                    val headerTitle = when (currentTopRoute) {
-                        NotesRoute -> "📝 記事與分類搜尋"
-                        TaskRoute -> "📋 雙軌待辦與提醒"
-                        CalendarRoute -> "📅 月曆"
-                        ScheduleRoute -> "⏰ 時間規畫表"
-                        PomodoroRoute -> "🍅 專注番茄鐘"
-                        else -> "記事本"
+                    val (headerIcon, headerTitle) = when (currentTopRoute) {
+                        NotesRoute -> Icons.Default.EditNote to "記事本"
+                        TaskRoute -> Icons.AutoMirrored.Filled.List to "待辦與提醒"
+                        CalendarRoute -> Icons.Default.DateRange to "月曆"
+                        ScheduleRoute -> Icons.Default.Schedule to "時間規畫表"
+                        else -> Icons.Default.EditNote to "記事本"
                     }
 
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 1.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = headerTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = headerIcon,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Text(
+                                    text = headerTitle,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
 
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                // 雲端同步狀態指示與管理入口
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                // 1. 雲端同步狀態指示與管理入口
                                 val syncIcon = when {
                                     syncUiState.isSyncing -> Icons.Default.CloudSync
                                     !syncUiState.syncSettings.syncEnabled ||
@@ -427,65 +449,68 @@ fun AppNavigation(
                                             imageVector = syncIcon,
                                             contentDescription = "雲端同步狀態",
                                             tint = syncTint,
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(21.dp)
                                         )
                                     }
                                 }
 
-                                // 通知總開關快速指示與設定入口
-                                IconButton(
-                                    onClick = { showSettingsDialog = true },
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (notificationsEnabled) {
-                                            Icons.Default.Notifications
-                                        } else {
-                                            Icons.Default.NotificationsOff
-                                        },
-                                        contentDescription = "通知狀態設定",
-                                        tint = if (notificationsEnabled) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.error
-                                        },
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-
-                                // 主題模式快速切換入口（淺色 / 深色 / 跟隨系統）
+                                // 2. 一鍵循環切換外觀模式（跟隨系統 -> 淺色模式 -> 深色模式）
                                 val themeIcon = when (currentThemeMode) {
                                     ThemeMode.LIGHT -> Icons.Default.LightMode
                                     ThemeMode.DARK -> Icons.Default.DarkMode
                                     ThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
                                 }
                                 IconButton(
-                                    onClick = { showSettingsDialog = true },
-                                    modifier = Modifier.size(36.dp)
+                                    onClick = {
+                                        val nextMode = when (currentThemeMode) {
+                                            ThemeMode.SYSTEM -> ThemeMode.LIGHT
+                                            ThemeMode.LIGHT -> ThemeMode.DARK
+                                            ThemeMode.DARK -> ThemeMode.SYSTEM
+                                        }
+                                        updatePersonalization("已切換為${nextMode.label}") {
+                                            themePreferences.setThemeMode(nextMode)
+                                        }
+                                    },
+                                    modifier = Modifier.size(40.dp)
                                 ) {
                                     Icon(
                                         imageVector = themeIcon,
-                                        contentDescription = "外觀主題切換",
+                                        contentDescription = "一鍵切換主題模式",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(21.dp)
                                     )
                                 }
 
+                                // 3. 設定中心入口（若提醒總開關已關閉，於右上顯示紅點提醒）
                                 IconButton(
                                     onClick = { showSettingsDialog = true },
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(40.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Settings,
-                                        contentDescription = "設定",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    BadgedBox(
+                                        badge = {
+                                            if (!notificationsEnabled) {
+                                                Badge(
+                                                    containerColor = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.size(8.dp)
+                                                )
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Settings,
+                                            contentDescription = "設定中心",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(21.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                    HorizontalDivider(thickness = 0.5.dp)
+                    HorizontalDivider(
+                        thickness = 0.8.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+                    )
                 }
 
                 NavDisplay(

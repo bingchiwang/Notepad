@@ -1,5 +1,6 @@
 package com.example.notepad.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -57,15 +58,16 @@ fun ScheduleScreen(
     }
 
     // Date state (in start-of-day millis)
-    var selectedDateMillis by remember {
-        val cal = Calendar.getInstance().apply {
+    val todayStartMillis = remember {
+        Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-        }
-        mutableLongStateOf(cal.timeInMillis)
+        }.timeInMillis
     }
+    var selectedDateMillis by remember { mutableLongStateOf(todayStartMillis) }
+    val isViewingToday = selectedDateMillis == todayStartMillis
 
     val selectedCal = remember(selectedDateMillis) {
         Calendar.getInstance().apply { timeInMillis = selectedDateMillis }
@@ -96,38 +98,23 @@ fun ScheduleScreen(
     var deletingBlock by remember { mutableStateOf<TimeBlock?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // 時間規畫表內建分頁列：將「時間規畫」與「番茄鐘」整合於同一入口
-        PrimaryTabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .clip(RoundedCornerShape(12.dp))
-        ) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("⏰ 時間規畫 ($totalCount)")
-                    }
-                }
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("🍅 番茄鐘")
-                    }
-                }
-            )
-        }
+        // 時間規畫表現代化圓角分段分頁列：整合「時間規畫」與「番茄鐘」
+        AppSegmentedTabBar(
+            items = listOf(
+                SegmentedTabItem(
+                    label = "時間規畫",
+                    icon = Icons.Default.Schedule,
+                    badgeCount = totalCount
+                ),
+                SegmentedTabItem(
+                    label = "番茄鐘",
+                    icon = Icons.Default.Timer
+                )
+            ),
+            selectedIndex = selectedTab,
+            onSelect = { selectedTab = it },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
 
         if (selectedTab == 1) {
             Box(
@@ -201,24 +188,35 @@ fun ScheduleScreen(
                                             color = MaterialTheme.colorScheme.onSecondaryContainer
                                         )
                                         Text(
-                                            text = "每日時間規畫表",
+                                            text = if (isViewingToday) "今日時間規畫表" else "每日時間規畫表",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                                         )
                                     }
 
-                                    IconButton(onClick = {
-                                        val c = Calendar.getInstance().apply {
-                                            timeInMillis = selectedDateMillis
-                                            add(Calendar.DAY_OF_YEAR, 1)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (!isViewingToday) {
+                                            IconButton(onClick = { selectedDateMillis = todayStartMillis }) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Today,
+                                                    contentDescription = "回到今天",
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
                                         }
-                                        selectedDateMillis = c.timeInMillis
-                                    }) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                            contentDescription = "後一天",
-                                            tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                        )
+                                        IconButton(onClick = {
+                                            val c = Calendar.getInstance().apply {
+                                                timeInMillis = selectedDateMillis
+                                                add(Calendar.DAY_OF_YEAR, 1)
+                                            }
+                                            selectedDateMillis = c.timeInMillis
+                                        }) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                contentDescription = "後一天",
+                                                tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                            )
+                                        }
                                     }
                                 }
 
@@ -256,38 +254,11 @@ fun ScheduleScreen(
                     // --- Time Blocks List ---
                     if (timeBlocks.isEmpty()) {
                         item {
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 24.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(32.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Schedule,
-                                        contentDescription = "無時間安排",
-                                        tint = MaterialTheme.colorScheme.outline,
-                                        modifier = Modifier.size(48.dp)
-                                    )
-                                    Text(
-                                        text = "今日尚未安排任何時間規劃",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "點擊右下角「+ 安排行程」按鈕規劃今日時間表",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.outline
-                                    )
-                                }
-                            }
+                            AppEmptyStateCard(
+                                icon = Icons.Default.Schedule,
+                                title = "今日尚未安排任何時間規劃",
+                                subtitle = "點擊右下角「+ 安排行程」即可規劃每日時段並一鍵啟動番茄鐘專注。"
+                            )
                         }
                     } else {
                         items(timeBlocks, key = { it.id }) { block ->
@@ -398,12 +369,14 @@ fun TimeBlockCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (timeBlock.isCompleted) 0.dp else 1.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (timeBlock.isCompleted) {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
             } else {
-                MaterialTheme.colorScheme.surfaceVariant
+                MaterialTheme.colorScheme.surface
             }
         )
     ) {
@@ -487,7 +460,12 @@ fun TimeBlockCard(
                     onClick = onStartPomodoro,
                     modifier = Modifier.size(32.dp)
                 ) {
-                    Text(text = "🍅", style = MaterialTheme.typography.titleMedium)
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = "開啟番茄鐘專注",
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.size(19.dp)
+                    )
                 }
 
                 IconButton(

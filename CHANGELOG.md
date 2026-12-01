@@ -4,6 +4,21 @@
 
 ---
 
+## [1.16.0] - 2026-12-01
+### 介面優化 (UI/UX Polish)
+- **全新 Material 3 設計系統與繁體中文排版層級（`Color.kt` / `Theme.kt` / `Type.kt`）**：
+  - 取代預設紫灰樣板色票，導入專屬「靛藍主色 × 柔和冷灰畫布 × 純白立體卡片」高質感淺／深色配色系統（淺色畫布 `#F6F8FC`、純白卡片 `#FFFFFF`、深色畫布 `#0F131A`、高對比深色卡片 `#181D26`），並預設停用非一致的系統動態取色（保留使用者自訂 12 款按鍵色、Hex 色碼、6 款月曆樣式與 WCAG 自動防重色保護）。
+  - 補齊 [Type.kt](app/src/main/java/com/example/notepad/ui/theme/Type.kt) 完整 Material 3 繁體中文字級與行高層級（`headlineSmall` 至 `labelSmall`），強化標題與內文層次與閱讀舒適度。
+- **頂部工具列去蕪存菁與一鍵切換主題（`AppNavigation.kt`）**：
+  - 將原本生硬的 Emoji 頁面標題升級為圓角漸層主色容器向量圖示徽章搭配精練粗體標題，並消除原先三個頂部按鈕皆開啟設定視窗之重複行為：保留「雲端同步（含待同步數 `Badge`）」、「**真正一鍵循環切換外觀模式**（跟隨系統 → 淺色 → 深色 + 即時 Toast）」、「設定中心（通知關閉時於右上顯示紅點提醒）」三項明確功能入口。
+- **共用現代化分頁與空狀態元件（`NotepadComponents.kt`）**：
+  - 新增 `AppSegmentedTabBar` 圓角膠囊分段切換列與 `AppEmptyStateCard` 圓形底色圖示空狀態卡片，並全面升級 `ColorTag`（精巧膠囊標籤）、`DeadlineAlertCard` 與 `ReminderCard` 為 `16.dp` 圓角、純白／深色 `surface` 立體卡片搭配 `1.dp` 細緻邊框與微陰影。
+- **三大主畫面視覺與互動升級（`NotesScreen.kt` / `TaskScreen.kt` / `ScheduleScreen.kt`）**：
+  - 記事頁導入 `24.dp` 圓角膠囊搜尋列、立體微邊框 `NoteCard`（釘選記事呈現主色微亮外框）與統一空狀態卡片。
+  - 待辦頁與時間規畫表全面改採 `AppSegmentedTabBar` 取代生硬 Emoji＋圖示雙重方框分頁，並於時間規畫表新增「`回到今天`」快捷按鈕（非今日檢視時自動出現），將 `TimeBlockCard` 升級為立體卡片並以 `Icons.Default.Timer` 向量圖示取代原始 `"🍅"` 文字按鈕。
+
+---
+
 ## [1.15.1] - 2026-11-26
 ### 優化與清理 (Optimized / Cleaned Up)
 - **全面清除未使用檔案、多餘依賴與冷啟動延遲初始化優化**：

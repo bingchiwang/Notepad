@@ -1,5 +1,6 @@
 package com.example.notepad.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,6 +15,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
@@ -35,6 +37,7 @@ import com.example.notepad.data.preferences.NoteDraft
 import com.example.notepad.data.preferences.NoteDraftPreferences
 import com.example.notepad.data.repository.NoteRepository
 import com.example.notepad.ui.components.AppButtonThemeDefaults
+import com.example.notepad.ui.components.AppEmptyStateCard
 import com.example.notepad.ui.components.ColorPickerRow
 import com.example.notepad.ui.components.ColorTag
 import com.example.notepad.ui.components.ConfirmDeleteDialog
@@ -115,12 +118,18 @@ fun NotesScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // === 4.3 全文搜尋列（搜尋標題與內文） ===
+            // === 4.3 全文搜尋列（現代膠囊搜尋框，搜尋標題與內文） ===
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 placeholder = { Text("搜尋記事標題或內文...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "搜尋") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "搜尋",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
@@ -129,7 +138,12 @@ fun NotesScreen(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                ),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -255,47 +269,23 @@ fun NotesScreen(
                         .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(24.dp)
-                    ) {
-                        if (searchQuery.isNotBlank()) {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.size(48.dp)
-                            )
-                            Text(
-                                text = "找不到符合「$searchQuery」的記事",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "系統已比對所有記事標題與內文，請嘗試其他關鍵字或重設分類篩選。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                            OutlinedButton(onClick = {
+                    if (searchQuery.isNotBlank()) {
+                        AppEmptyStateCard(
+                            icon = Icons.Default.Search,
+                            title = "找不到符合「$searchQuery」的記事",
+                            subtitle = "系統已比對所有記事標題與內文，請嘗試其他關鍵字或重設分類篩選。",
+                            actionLabel = "清除搜尋條件",
+                            onActionClick = {
                                 searchQuery = ""
                                 selectedCategoryFilter = null
-                            }) {
-                                Text("清除搜尋條件")
                             }
-                        } else {
-                            Text(
-                                text = "目前此區尚無記事",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                            Text(
-                                text = "點擊右下角「+ 新增記事」即可隨時記錄想法或筆記",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                        }
+                        )
+                    } else {
+                        AppEmptyStateCard(
+                            icon = Icons.Default.EditNote,
+                            title = "目前此區尚無記事",
+                            subtitle = "點擊右下角「+ 新增記事」即可隨時記錄靈感、筆記或核取清單。"
+                        )
                     }
                 }
             } else {
@@ -398,12 +388,21 @@ fun NoteCard(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(
+            width = if (note.isPinned) 1.2.dp else 1.dp,
+            color = if (note.isPinned) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+            }
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (note.isPinned) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
             } else {
-                MaterialTheme.colorScheme.surfaceVariant
+                MaterialTheme.colorScheme.surface
             }
         )
     ) {

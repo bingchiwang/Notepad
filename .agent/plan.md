@@ -354,6 +354,19 @@
 
 ---
 
+### Task_32_UIPolishAndDesignSystem (`COMPLETED`)
+- **目標 (Objective):** 全面優化 App 視覺設計系統與三大主畫面介面，提升現代感、視覺層次、排版可讀性與操作流暢度，同時完整保留既有個人化自訂與 WCAG 防重色保護。
+- **變更內容 (Changes):**
+  - 升級 `Color.kt`、`Theme.kt`、`Type.kt` 為專屬「靛藍主色 × 柔和冷灰畫布 × 純白／深色立體卡片」配色系統與繁體中文優化排版字級。
+  - 重構 `AppNavigation.kt` 頂部工具列：以圓角主色向量圖示徽章取代 Emoji 標題，並將頂部按鈕精簡為「雲端同步」、「一鍵循環切換外觀模式」、「設定中心（通知關閉紅點提示）」三項獨立功能。
+  - 於 `NotepadComponents.kt` 新增共用 `AppSegmentedTabBar` 與 `AppEmptyStateCard`，升級 `ColorTag`、`DeadlineAlertCard` 與 `ReminderCard` 為圓角立體微邊框卡片。
+  - 升級 `NotesScreen.kt`（膠囊搜尋列、立體 `NoteCard`）、`TaskScreen.kt`（膠囊分段分頁、空狀態卡片）與 `ScheduleScreen.kt`（膠囊分段分頁、「回到今天」按鈕、立體 `TimeBlockCard` 搭配向量計時圖示）。
+- **驗收標準 (Acceptance Criteria):**
+  - 全專案 97 項單元測試（20 套件）0 失敗、Android Lint `NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`
+  - 完整建置與重新簽署 Release APK 並同步更新規格書、變更紀錄與推送至 GitHub
+
+---
+
 ## 專案規範索引 (Guidelines Reference)
 
 本專案之完整規範請參閱根目錄 [`AGENTS.md`](../AGENTS.md)：

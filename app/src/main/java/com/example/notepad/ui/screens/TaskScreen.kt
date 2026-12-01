@@ -153,35 +153,23 @@ fun TaskScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // --- Dual-Track Navigation Segment ---
-            PrimaryTabRow(
-                selectedTabIndex = selectedTrack,
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Tab(
-                    selected = selectedTrack == 0,
-                    onClick = { selectedTrack = 0 },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("📋 待做事件 (${activeToDos.size})")
-                        }
-                    }
-                )
-                Tab(
-                    selected = selectedTrack == 1,
-                    onClick = { selectedTrack = 1 },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("🔔 提醒事項 (${reminders.count { !it.isFired }})")
-                        }
-                    }
-                )
-            }
+            // --- 現代化雙軌分段切換列（待做事件／提醒事項） ---
+            AppSegmentedTabBar(
+                items = listOf(
+                    SegmentedTabItem(
+                        label = "待做事件",
+                        icon = Icons.AutoMirrored.Filled.List,
+                        badgeCount = activeToDos.size
+                    ),
+                    SegmentedTabItem(
+                        label = "提醒事項",
+                        icon = Icons.Default.Notifications,
+                        badgeCount = reminders.count { !it.isFired }
+                    )
+                ),
+                selectedIndex = selectedTrack,
+                onSelect = { selectedTrack = it }
+            )
 
             // === Track 0: To-Dos ===
             if (selectedTrack == 0) {
@@ -261,14 +249,18 @@ fun TaskScreen(
                             .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = when (todoFilterMode) {
-                                1 -> "目前沒有進行中的待做事項 🎉"
+                        AppEmptyStateCard(
+                            icon = Icons.AutoMirrored.Filled.List,
+                            title = when (todoFilterMode) {
+                                1 -> "目前沒有進行中的待做事項"
                                 2 -> "尚未有任何已完成的任務"
-                                else -> "目前尚無任何待做事項，點擊右下角按鈕新增！"
+                                else -> "目前尚無任何待做事項"
                             },
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.outline
+                            subtitle = when (todoFilterMode) {
+                                1 -> "太棒了！點擊右下角「+ 新增待辦」可隨時建立新任務或例行重複事項。"
+                                2 -> "完成待辦任務並打勾後，將自動歸檔顯示於此處。"
+                                else -> "點擊右下角「+ 新增待辦」開始規劃您要完成的事項。"
+                            }
                         )
                     }
                 } else {
@@ -363,21 +355,11 @@ fun TaskScreen(
                             .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = "目前尚未設定任何提醒事項",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                            Text(
-                                text = "點擊右下角「+ 新增提醒」可自由選擇任意多天與通知時間",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                        }
+                        AppEmptyStateCard(
+                            icon = Icons.Default.Notifications,
+                            title = "目前尚未設定任何提醒事項",
+                            subtitle = "點擊右下角「+ 新增提醒」可跨年月自由選擇多天與精確通知時間。"
+                        )
                     }
                 } else {
                     LazyColumn(

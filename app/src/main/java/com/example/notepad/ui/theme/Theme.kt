@@ -18,24 +18,54 @@ import androidx.compose.ui.unit.Density
 import com.example.notepad.data.preferences.PersonalizationSettings
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = BrandBlueDark,
+    onPrimary = BrandOnBlueDark,
+    primaryContainer = BrandBlueContainerDark,
+    onPrimaryContainer = BrandOnBlueContainerDark,
+    secondary = BrandSlateDark,
+    secondaryContainer = BrandSlateContainerDark,
+    onSecondaryContainer = BrandOnSlateContainerDark,
+    tertiary = BrandAmberDark,
+    tertiaryContainer = BrandAmberContainerDark,
+    onTertiaryContainer = BrandOnAmberContainerDark,
+    background = CanvasDark,
+    onBackground = OnSurfaceDark,
+    surface = SurfaceDark,
+    onSurface = OnSurfaceDark,
+    surfaceVariant = SurfaceVariantDark,
+    onSurfaceVariant = OnSurfaceVariantDark,
+    outline = OutlineDark,
+    outlineVariant = OutlineVariantDark
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
+    primary = BrandBlueLight,
+    onPrimary = BrandOnBlueLight,
+    primaryContainer = BrandBlueContainerLight,
+    onPrimaryContainer = BrandOnBlueContainerLight,
+    secondary = BrandSlateLight,
+    secondaryContainer = BrandSlateContainerLight,
+    onSecondaryContainer = BrandOnSlateContainerLight,
+    tertiary = BrandAmberLight,
+    tertiaryContainer = BrandAmberContainerLight,
+    onTertiaryContainer = BrandOnAmberContainerLight,
+    background = CanvasLight,
+    onBackground = OnSurfaceLight,
+    surface = SurfaceLight,
+    onSurface = OnSurfaceLight,
+    surfaceVariant = SurfaceVariantLight,
+    onSurfaceVariant = OnSurfaceVariantLight,
+    outline = OutlineLight,
+    outlineVariant = OutlineVariantLight
 )
 
 /**
  * 實心按鈕客製化配色與自動高對比文字配置
  */
 data class CustomButtonColors(
-    val containerColor: Color = Purple40,
+    val containerColor: Color = BrandBlueLight,
     val contentColor: Color = Color.White,
-    val borderColor: Color = Color(0xFF79747E),
+    val borderColor: Color = OutlineLight,
     val needsBorder: Boolean = false
 )
 
@@ -99,7 +129,7 @@ internal fun buildPersonalizedThemeColors(
 fun NotepadTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     personalization: PersonalizationSettings = PersonalizationSettings(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val baseScheme = when {
