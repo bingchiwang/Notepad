@@ -3,39 +3,39 @@
 ## 專案簡介：農曆萬年曆與雙軌待辦提醒記事 App (Lunar To-Do & Notepad App)
 
 ### 專案願景與核心目標 (Project Vision & Goals)
-- **記事與分類全文搜尋**：提供支援草稿自動保存、釘選置頂、分類防重管理與標題／內文即時搜尋的記事系統。
-- **雙軌任務與提醒管理**：獨立劃分 📋 **待做事件**（高／中／低優先級、截止日設定、進行中與已完成分離）與 🔔 **提醒事項**（跨年月自由多選提醒日期、精確系統通知、任務完成自動取消關聯提醒）。
-- **離線農曆萬年曆**：完整離線演算 1900–2100 年農曆日、天干地支生肖、二十四節氣與傳統節慶，支援 6 款自訂月曆樣式。
+- **記事與分類全文搜尋**：提供支援草稿自動保存、釘選置頂、Markdown 核取方塊清單（`- [ ]`）一鍵轉待辦／排程、分類防重管理與標題／內文即時搜尋的記事系統。
+- **雙軌任務、重複規則與提醒管理**：獨立劃分 📋 **待做事件**（高／中／低優先級、每天／每週／每月自動重複任務、截止日設定、進行中與已完成分離）與 🔔 **提醒事項**（跨年月自由多選提醒日期、精確系統通知、開機／更新後自動復原排程、任務完成自動取消關聯提醒）。
+- **離線農曆月曆與高精度天文節氣**：完整離線演算 1900–2100 年農曆日、天干地支生肖、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）、週日紅字與台灣節慶，支援 6 款自訂月曆樣式。
 - **即將到期特殊邊框警示**：針對明日到期的待辦事項，於卡片與月曆同步觸發橘紅呼吸動態發光虛線外框與 `⚠️ 明日到期！` 跳動徽章。
-- **個人化設定與 WCAG 防重色保護**：支援淺色／深色／系統主題、自訂按鍵顏色、月曆樣式、4 段字體大小、通知開關與同步狀態管理；當文字與背景顏色相近或一致時自動切換高對比文字顏色。
-- **本地優先 Google 雲端硬碟雙向同步**：離線優先寫入本機 Room v5，連網時自動與 Google 雲端硬碟 `appDataFolder`（亦可切換 Firebase Firestore 備援）雙向同步並採最新修改時間優先（LWW）智慧合併。
-- **廣泛系統相容與自動化交付**：向下相容 **Android 8.0（API 26）**，採用 Facade 與 Repository 模式，每次修改檔案後通過測試並同步推送至 GitHub。
+- **現代化設計系統、個人化設定與 WCAG 防重色保護**：採用專屬靛藍冷灰 Material 3 設計系統、頂部一鍵主題切換與五大摺疊分類設定中心；支援淺色／深色／系統主題、自訂按鍵顏色、月曆樣式、4 段字體大小、通知開關與同步狀態管理；當文字與背景顏色相近或一致時自動切換高對比文字顏色。
+- **本地優先 Google 雲端硬碟雙向同步**：離線優先寫入本機 Room v6，連網時自動與 Google 雲端硬碟 `appDataFolder` 雙向同步並採最新修改時間優先（LWW）智慧合併。
+- **四大生產力桌面小工具與自動化交付**：支援 **Android 12（API 31）** 至 **Android API 37**，全面啟用原生 `RemoteCollectionItems` 與擬真 `previewLayout` 預覽；採用 Facade 與 Repository 模式，每次修改檔案後通過測試並同步推送至 GitHub。
 
 ---
 
 ## 核心功能模組 (Core Feature Modules)
-1. **記事管理與分類搜尋 (`NotesScreen` / `NoteEditorScreen`)**：唯一識別碼、空白標題／內文支援、釘選置頂、DataStore 草稿防遺失、分類防重與刪除轉移、標題與內文全文檢索。
-2. **雙軌任務與多日提醒 (`TaskScreen` / `TaskDetailScreen` / `ReminderScheduler`)**：待辦非空驗證、高／中／低優先級、進行中與已完成分離、截止日與提醒日分離管理、完成任務連動取消未觸發提醒、跨年月多日提醒排程。
-3. **離線農曆萬年曆 (`LunarCalendarFacade` / `CalendarScreen`)**：1900–2100 年農曆日期、干支生肖、二十四節氣與中西節慶離線換算，連動當日待辦與提醒。
+1. **記事管理與分類搜尋 (`NotesScreen` / `NoteEditorScreen` / `NoteChecklistLogic`)**：唯一識別碼、空白標題／內文支援、釘選置頂、DataStore 草稿防遺失、Markdown 核取方塊清單與一鍵轉待辦／今日規劃、分類防重與刪除轉移、標題與內文全文檢索。
+2. **雙軌任務與多日提醒 (`TaskScreen` / `TaskDetailScreen` / `RecurringTaskLogic` / `ReminderScheduler` / `BootCompletedReceiver`)**：待辦非空驗證、高／中／低優先級、每天／每週／每月自動化重複任務、進行中與已完成分離、截止日與提醒日分離管理、完成任務連動取消未觸發提醒、跨年月多日提醒排程與開機／更新自動復原。
+3. **離線農曆月曆 (`LunarCalendarFacade` / `LunarCalendarEngine` / `SolarTermAstronomy` / `CalendarScreen`)**：1900–2100 年農曆日期、干支生肖、VSOP87D 二十四節氣與台灣節慶離線換算，週日紅字標示，連動當日記事、待辦與提醒。
 4. **即將到期 UI 警示 (`breathingDashedBorder` / `BouncingBadge`)**：針對次日到期未完成項目觸發橘紅呼吸發光虛線外框與彈跳徽章。
-5. **每日時間規劃表 (`ScheduleScreen`)**：時間軸視覺化日程安排、分類色彩標記、完成打勾與當日完成率進度條、一鍵連動番茄鐘。
-6. **番茄鐘專注計時器 (`PomodoroScreen`)**：支援專注工作 (25m)、短暫休息 (5m)、深度休息 (15m)，搭配環狀動態倒數、目標任務綁定、今日番茄數統計與歷史紀錄。
-7. **Google 雲端硬碟與備援雙向同步 (`CloudSyncManager` / `GoogleDriveRemoteDataSource` / `RoutingCloudRemoteDataSource`)**：Offline-First 本地優先儲存、離線刪除墓碑（`SyncTombstone`）、網路恢復自動上傳、`lastSyncAt` 記錄與 `SyncConflictResolver` 最新修改優先合併。
-8. **個人化設定管理中心 (`AppSettingsDialog` / `ColorContrastUtils` / `CalendarThemeResolver`)**：自訂按鍵顏色、6 款月曆樣式、WCAG 自動文字對比防重色、4 段字體大小、通知開關與同步狀態儀表板。
+5. **每日時間規劃表與內嵌番茄鐘 (`ScheduleScreen` / `PomodoroScreen`)**：透過膠囊分段分頁整合每日時間規劃（時間軸排程、「回到今天」快捷鍵、完成率進度條）與番茄鐘（25m／5m／15m 環狀動態倒數、目標任務綁定與今日統計）。
+6. **Google 雲端硬碟雙向同步 (`CloudSyncManager` / `GoogleDriveRemoteDataSource` / `GoogleDriveAuthHelper`)**：Offline-First 本地優先儲存、離線刪除墓碑（`SyncTombstone`）、網路恢復自動上傳、`lastSyncAt` 記錄與 `SyncConflictResolver` 最新修改優先合併。
+7. **個人化設定管理中心與現代化元件 (`AppSettingsDialog` / `ColorContrastUtils` / `CalendarThemeResolver` / `NotepadComponents`)**：摺疊式五大分類設定、自訂按鍵顏色、6 款月曆樣式、WCAG 自動文字對比防重色、4 段字體大小、通知開關、雲端同步儀表板及共用 `AppSegmentedTabBar`／`AppEmptyStateCard`。
+8. **四大桌面小工具 (`widget/`)**：快速記事（分類篩選與直達編輯）、待辦事項（直接勾選完成與重複任務衍生）、今日行程（今日完成進度條與即將到來提醒）與月曆（動態週數列、每週橫線、可調四段日期字體大小、格內直接顯示圖示＋文字與 `＋N 項` 摺疊），全數支援 Android 12+ 擬真即時預覽版面。
 
 ---
 
 ## 核心技術棧 (High-Level Tech Stack)
-* **開發語言 (Language)**：Kotlin 2.0+ (Coroutines / Flow)
+* **開發語言 (Language)**：Kotlin `2.2.10` (Coroutines / Flow)
 * **系統版本支援 (SDK Support)**：`minSdk = 31` (Android 12) ~ `targetSdk = 37`
 * **UI 框架 (UI Framework)**：Jetpack Compose (Material Design 3)
-* **導航與自適應策略 (Navigation & Adaptive Strategy)**：**Jetpack Navigation 3** 與 **Compose Material Adaptive** (`NavigationSuiteScaffold`)
+* **導航與自適應策略 (Navigation & Adaptive Strategy)**：**Jetpack Navigation 3** 與 **Compose Material Adaptive** (`NavigationSuiteScaffold`，4 項底部導覽)
 * **架構設計 (Architecture)**：**外觀模式 (Facade Pattern)** + **倉儲模式 (Repository Pattern)** + **Offline-First Cloud Sync**
 * **資料持久化 (Persistence)**：
-  * **Room Database v5**：包含 `Note`、`Category`、`ToDo`、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4` 與 `MIGRATION_4_5`）。
-  * **DataStore Preferences**：包含 `ThemePreferences`、`NotificationPreferences`、`NoteDraftPreferences`、`SyncPreferences`。
-* **雲端服務 (Cloud Backend)**：Google Play Services Auth (`21.3.0`) + Google Drive REST v3 (`appDataFolder`)，保留 Firebase BOM (`35.1.0`) + Cloud Firestore 備援
-* **品質驗證與 CI/CD**：18 個單元測試套件（81 項測試）、Android Lint 靜態檢查、GitHub Actions (`.github/workflows/android.yml`)
+  * **Room Database v6 (`2.8.4`)**：包含 `Note`、`Category`、`ToDo`、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4`、`MIGRATION_4_5` 與 `MIGRATION_5_6`）。
+  * **DataStore Preferences (`1.2.1`)**：包含 `ThemePreferences`、`NotificationPreferences`、`NoteDraftPreferences`、`SyncPreferences`。
+* **雲端服務 (Cloud Backend)**：Google Play Services Auth (`21.3.0`) + OkHttp (`5.3.2`) + Moshi (`1.15.2`) + Google Drive REST v3 (`appDataFolder`)
+* **品質驗證與 CI/CD**：20 個單元測試套件（97 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
 
 ---
 
@@ -354,9 +354,9 @@
 
 ---
 
-### Task_32_UIPolishAndDesignSystem (`COMPLETED`)
-- **目標 (Objective):** 全面優化 App 視覺設計系統與三大主畫面介面，提升現代感、視覺層次、排版可讀性與操作流暢度，同時完整保留既有個人化自訂與 WCAG 防重色保護。
-- **變更內容 (Changes):**
+### Task_32_UIPolishAndDesignSystem: 全面優化 App 視覺設計系統與三大主畫面介面，提升現代感、視覺層次、排版可讀性與操作流暢度。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
   - 升級 `Color.kt`、`Theme.kt`、`Type.kt` 為專屬「靛藍主色 × 柔和冷灰畫布 × 純白／深色立體卡片」配色系統與繁體中文優化排版字級。
   - 重構 `AppNavigation.kt` 頂部工具列：以圓角主色向量圖示徽章取代 Emoji 標題，並將頂部按鈕精簡為「雲端同步」、「一鍵循環切換外觀模式」、「設定中心（通知關閉紅點提示）」三項獨立功能。
   - 於 `NotepadComponents.kt` 新增共用 `AppSegmentedTabBar` 與 `AppEmptyStateCard`，升級 `ColorTag`、`DeadlineAlertCard` 與 `ReminderCard` 為圓角立體微邊框卡片。
@@ -365,6 +365,14 @@
   - 全專案 97 項單元測試（20 套件）0 失敗、Android Lint `NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`
   - 完整建置與重新簽署 Release APK 並同步更新規格書、變更紀錄與推送至 GitHub
 
+### Task_33_SyncAllMarkdownDocs: 全面稽核並同步修正專案中全部五份不符合目前專案實況之 Markdown 文件。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 盤點現行程式碼、`libs.versions.toml`、`AppDatabase`（Room v6）與 20 個測試套件（97 項單元測試），全面同步 `AGENTS.md`、`README.md`、`SPECIFICATION.md`、`CHANGELOG.md` 與 `.agent/plan.md`。
+  - 清除所有殘留之 `minSdk = 26`／Android 8.0、Room v5、Firebase Firestore 備援、5 項底部導覽及已刪除檔案（`FirebaseFirestoreDataSource`、`RoutingCloudRemoteDataSource`、`ToDoWidgetService`、`TodayScheduleWidgetService`）過時敘述，並修復失效相對連結。
+- **驗收標準 (Acceptance Criteria):**
+  - 全專案 5 份 `.md` 文件 0 失效相對連結，版本號、架構圖、目錄樹與測試數據 100% 吻合現行程式碼並推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)
@@ -372,5 +380,5 @@
 本專案之完整規範請參閱根目錄 [`AGENTS.md`](../AGENTS.md)：
 - **一、程式碼管理規範**：單一職責、DRY 共用封裝、繁體中文註解、具語意命名、相依性保護、測試驗證、每次修改必上傳 GitHub。
 - **二、操作規範**：主要功能易找、明顯新增按鈕、刪除前二次確認、儲存成功即時提示、錯誤清楚提示、統一底部導覽、減少點擊步驟。
-- **三、功能操作規範**：涵蓋記事管理、待辦事項、分類搜尋、提醒通知、個人化設定與防重色、Google 雲端硬碟與 Firebase 雲端資料同步、Android 8.0（API 26）相容性。
+- **三、功能操作規範**：涵蓋記事管理、待辦事項、分類搜尋、提醒通知、個人化設定與防重色、Google 雲端硬碟雙向資料同步、Android 12（API 31）以上系統相容性。
 - **四、功能異動與變更管理規範**：1. 確認修改目的 → 2. 確認是否影響其他功能 → 3. 更新相關程式碼 → 4. 執行必要測試 → 5. 更新專案規格書及版本紀錄並推送 GitHub。

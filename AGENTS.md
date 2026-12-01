@@ -7,7 +7,7 @@
 ## 一、程式碼管理規範 (Code Management Guidelines)
 
 1. **明確用途與職責**：每個類別（Class）及函式（Function）應有明確且專一的用途與職責（Single Responsibility Principle）。
-2. **避免重複撰寫程式碼**：遵循 DRY 原則（Don't Repeat Yourself），重複出現的邏輯應抽離封裝為共用函式、元件或工具類別（如 `DateFormatter`、`ColorContrastUtils`、`CalendarThemeResolver`、`AppButtonThemeDefaults`、`SingleDatePickerSection`）。
+2. **避免重複撰寫程式碼**：遵循 DRY 原則（Don't Repeat Yourself），重複出現的邏輯應抽離封裝為共用函式、元件或工具類別（如 `DateFormatter`、`ColorContrastUtils`、`CalendarThemeResolver`、`AppButtonThemeDefaults`、`SingleDatePickerSection`、`AppSegmentedTabBar`、`AppEmptyStateCard`）。
 3. **重要邏輯適當註解**：關鍵演算法、業務規則、非直觀處理與核心架構邏輯應加入適當且清晰的註解（優先使用繁體中文 KDoc 與行內說明）。
 4. **變數命名明確具語意**：變數、常數、參數與屬性名稱必須具備明確意義，嚴格禁止使用無意義或混淆之縮寫與單字母命名。
 5. **保護既有模組相依性**：不得隨意刪除或修改其他模組、畫面或組件正在引用的程式碼與資料結構；如需重構，需確保所有引用處同步調整且向下相容（含資料庫無損 Migration）。
@@ -38,12 +38,13 @@
 - 刪除記事必須同步更新資料狀態（並清理對應未保存草稿與記錄離線刪除墓碑）。
 - 釘選記事應顯示於列表前方（`ORDER BY isPinned DESC, updatedAt DESC`）。
 - 不得因切換頁面而遺失尚未保存的內容（透過 `NoteDraftPreferences` 自動持久化草稿並支援一鍵還原）。
+- 支援 Markdown 內嵌核取方塊清單（`- [ ]`／`- [x]`）即時互動勾選、換行自動延續，以及選取文字或清單項目一鍵轉為待辦事項或排入今日時間規劃。
 
-### 3.2 待辦事項規範 (`ToDo` / `Priority` / `TaskRepository` / `TaskScreen`)
+### 3.2 待辦事項規範 (`ToDo` / `Priority` / `RecurrenceRule` / `TaskRepository` / `TaskScreen`)
 - 每項任務必須具有唯一識別碼（Room `id` 主鍵與 `syncId` UUID）。
 - 任務名稱（`title`）不得為空白（UI 表單驗證與 `TaskRepository.requireValidTitle` 雙重防禦）。
 - 任務優先級分為高、中、低（`Priority.HIGH`, `Priority.MEDIUM`, `Priority.LOW`），並支援優先級排序與色彩徽章顯示。
-- 完成任務後必須立即更新完成狀態（`isCompleted`）。
+- 完成任務後必須立即更新完成狀態（`isCompleted`）；若設有自動化重複週期（`RecurrenceType`：每天／每週／每月），完成當期時必須自動產生下一期待辦並防止重複衍生（`nextOccurrenceGenerated`）。
 - 已完成任務不得繼續顯示為未完成（`activeToDos` 與 `completedToDos` 明確分流隔離）。
 - 任務截止日期（`ToDo.dueDate`）及提醒日期（`Reminder.triggerAt`）應分開獨立管理，並可透過 `linkedToDoId` 選擇性綁定。
 
@@ -61,7 +62,8 @@
 - 關閉通知功能後，不得繼續發送新提醒（提供 `NotificationPreferences` 全域通知總開關控制，關閉時立即取消待觸發鬧鐘）。
 - 任務完成後應自動取消尚未觸發的相關提醒（`ReminderScheduler.updateToDoCompletionAndSyncReminders` 連動 `AlarmManager.cancel`）。
 - 修改提醒時間時，必須更新原本的通知排程（先取消舊 `PendingIntent`，重置 `isFired = false` 並重新排定）。
-- 必須妥善處理 Android 通知權限（Android 13+ `POST_NOTIFICATIONS` 動態權限申請、Android 8.0+ `areNotificationsEnabled()` 檢查與 `ON_RESUME` 自動重整）。
+- 重開機或 App 更新後，必須透過 `BootCompletedReceiver` 自動復原所有未觸發、未過期且關聯待辦未完成的提醒排程。
+- 必須妥善處理 Android 通知權限（Android 13+ `POST_NOTIFICATIONS` 動態權限申請、Android 12+ `NotificationManagerCompat.areNotificationsEnabled()` 檢查與 `ON_RESUME` 自動重整）。
 
 ### 3.5 自訂主題與個人化設定管理規範 (`ThemePreferences` / `AppSettingsDialog` / `ColorContrastUtils`)
 - **主題模式**：支援淺色模式（Light Mode）、深色模式（Dark Mode）與跟隨系統模式（System Default Mode），切換後所有頁面與系統狀態欄／導覽列保持一致。
@@ -71,9 +73,9 @@
 - **通知開關與同步狀態整合**：於個人化設定中心集中管理通知總開關與雲端同步狀態（顯示連線狀態、待同步筆數、最後同步時間與一鍵立即同步）。
 - **設定持久化與跨裝置同步**：所有使用者設定必須透過 DataStore Preferences 持久化保存，重新開啟 App 後仍然有效，並支援納入雲端同步。
 
-### 3.6 雲端資料同步規範 (`CloudSyncManager` / `FirebaseFirestoreDataSource` / `SyncConflictResolver`)
-- **本地優先儲存（Offline-First）**：新增、修改或刪除記事與待辦等資料時，應先寫入本機資料庫（Room v5 / DataStore），確保離線操作順暢無延遲。
-- **Firebase 雙向同步**：連線時將記事、分類、待辦事項、提醒、時間規劃、番茄鐘與個人化設定同步至 Firebase Cloud Firestore。
+### 3.6 雲端資料同步規範 (`CloudSyncManager` / `GoogleDriveRemoteDataSource` / `SyncConflictResolver`)
+- **本地優先儲存（Offline-First）**：新增、修改或刪除記事與待辦等資料時，應先寫入本機資料庫（Room v6 / DataStore），確保離線操作順暢無延遲。
+- **Google 雲端硬碟雙向同步**：連線時透過 Google Play Services Auth（`drive.appdata` 權限）與 Google Drive REST v3，將記事、分類、待辦事項、提醒、時間規劃、番茄鐘與個人化設定雙向同步至使用者專屬雲端硬碟隱藏空間（`appDataFolder`）。
 - **離線狀態與刪除墓碑保留**：無網路連線時，必須保留待同步狀態（`SyncStatus.PENDING_UPLOAD`）與離線刪除墓碑紀錄（`SyncTombstone`）。
 - **網路恢復自動上傳**：透過 `AndroidNetworkMonitor` 監聽網路狀態，連線恢復後自動上傳尚未同步的變更。
 - **記錄最後同步時間**：同步成功後即時更新並持久化 `lastSyncAt` 最後同步時間；離線或失敗時不得覆蓋既有成功時間。

@@ -3,7 +3,7 @@
 ## 1. 專案基本資訊
 - **應用程式名稱**：Lunar To-Do & Notepad App（農曆萬年曆與雙軌待辦提醒記事）
 - **套件識別碼 (`applicationId`)**：`com.example.notepad`
-- **開發語言與框架**：Kotlin 2.0+、Jetpack Compose（Material Design 3）、Jetpack Navigation 3、Compose Material Adaptive
+- **開發語言與框架**：Kotlin 2.2.10、Jetpack Compose（Material Design 3）、Jetpack Navigation 3、Compose Material Adaptive
 - **SDK 支援範圍**：`minSdk = 31`（Android 12）、`compileSdk = 37`、`targetSdk = 37`
 - **架構設計模式**：Facade Pattern（`LunarCalendarFacade`）+ Repository Pattern（`TaskRepository`、`NoteRepository`）+ DataStore Preferences + Offline-First Google Drive Cloud Sync（`CloudSyncManager` / `GoogleDriveRemoteDataSource`）
 - **目前應用版本**：`versionName = "1.0"`（`versionCode = 1`）／Room 資料庫版本：`version = 6`
@@ -34,7 +34,7 @@
 | `ThemePreferences` | `theme_preferences` | `PersonalizationSettings`（`themeMode = SYSTEM`, `buttonColorLong = null`, `calendarStyle = CLASSIC`, `calendarAccentColorLong = null`, `fontScale = MEDIUM`） | 支援淺／深／系統模式、自訂按鍵顏色、6 款月曆樣式／選色及全局字體大小倍率（`0.85x ~ 1.30x`），跨頁面一致且重開 App 維持有效 |
 | `NotificationPreferences` | `notification_preferences` | `notifications_enabled`（預設 `true`） | 全域通知總開關；關閉時取消所有待觸發鬧鐘且接收器不再顯示通知 |
 | `NoteDraftPreferences` | `note_draft_preferences` | `NoteDraft`（`hasActiveDraft`, `editingNoteId`, `title`, `content`, `categoryId`, `color`, `isPinned`） | 即時保存尚未儲存之記事編輯內容，避免切換分頁或系統回收遺失草稿 |
-| `SyncPreferences` | `cloud_sync_preferences` | `SyncSettings`（`cloudProvider = GOOGLE_DRIVE`, `syncEnabled`, `syncAccountId`, `googleAccountEmail`, `googleDisplayName`, `googleDriveSpaceKey`, `googleDriveAccessToken`, `firebaseProjectId`, `firebaseAppId`, `firebaseApiKey`, `lastSyncAt`, `lastSyncMessage`, `settingsUpdatedAt`, `settingsSyncPending`） | 保存雲端同步後端選擇（預設 Google 雲端硬碟、可切換 Firebase 備援）、Google 授權帳號資訊、備份檔區別代號、待同步設定時間戳與最後同步時間 (`lastSyncAt`) |
+| `SyncPreferences` | `cloud_sync_preferences` | `SyncSettings`（`cloudProvider = GOOGLE_DRIVE`, `syncEnabled`, `syncAccountId`, `googleAccountEmail`, `googleDisplayName`, `googleDriveSpaceKey`, `googleDriveAccessToken`, `lastSyncAt`, `lastSyncMessage`, `settingsUpdatedAt`, `settingsSyncPending`；保留歷史相容欄位鍵位） | 保存 Google 雲端硬碟同步開關、授權帳號資訊、備份檔區別代號、待同步設定時間戳與最後同步時間 (`lastSyncAt`) |
 
 ---
 
@@ -75,7 +75,7 @@
 - 當關聯之待辦任務完成時，透過 `ReminderScheduler.updateToDoCompletionAndSyncReminders` 自動取消所有尚未觸發之關聯提醒排程並標記已處理。
 - 修改提醒時間時先取消舊 `PendingIntent`，再以最新時間重新排程並重置 `isFired = false`。
 - **重開機與 App 更新自動復原排程**：透過已註冊於 `AndroidManifest.xml` 之 `BootCompletedReceiver` 監聽 `ACTION_BOOT_COMPLETED`、`ACTION_MY_PACKAGE_REPLACED` 與快速開機事件，於開機或更新完成後非同步呼叫 `ReminderScheduler.rescheduleUpcomingReminders`，從 Room 資料庫（`ReminderDao.getUpcomingUnfiredRemindersOnce`）撈取所有未觸發、未過期且關聯待辦未完成之提醒重新向 `AlarmManager` 排程，並同步刷新桌面小工具。
-- 完整處理 Android 8.0+（API 26+）通知頻道與權限：Android 13+ 動態申請 `POST_NOTIFICATIONS`，並結合 `NotificationManagerCompat.areNotificationsEnabled()` 與 `AppSettingsDialog` 的 `ON_RESUME` 生命週期監聽即時反映系統授權狀態。
+- 完整處理 Android 12+（`minSdk = 31`）通知頻道與權限：Android 13+ 動態申請 `POST_NOTIFICATIONS`，並結合 `NotificationManagerCompat.areNotificationsEnabled()` 與 `AppSettingsDialog` 的 `ON_RESUME` 生命週期監聽即時反映系統授權狀態。
 
 ### 3.4 離線農曆萬年曆、每日排程與番茄鐘
 - **離線農曆萬年曆（`LunarCalendarFacade` / `LunarCalendarEngine` / `SolarTermAstronomy` / `CalendarScreen`）**：支援 1900–2100 年全表校驗之農曆日、閏月（「閏X月」標示）、干支生肖、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）與台灣節慶演算，並連動當日記事、待辦與提醒項目。
@@ -120,8 +120,8 @@
 - **高、中、低優先級識別與深度連結**：每筆任務同時顯示左側優先級色條（紅／橘／綠）與「`高優先`／`中優先`／`低優先`」高對比色彩徽章（支援淺／深色主題）；點擊頂部「+ 新增」直接進入 `TaskRoute` 並開啟 `AddToDoDialog`，點擊任務內容列直接進入 `TaskDetailRoute`。
 - **即時自動重新整理**：`TaskRepository.onLocalDataChanged` 與 `CloudSyncManager.onRemoteDataSynced` 皆連動 `ToDoWidgetUpdater.notifyDataChanged`，確保主應用異動與雲端拉回後即時刷新桌面小工具。
 
-### 3.10 今日行程桌面小工具（`TodayScheduleWidgetProvider` / `TodayScheduleWidgetService` / `TodayScheduleWidgetLogic`）
-- **今日完成進度統計**：透過 `TodayScheduleWidgetLogic.resolveTodaySchedule` 彙整今日所有 `TimeBlock`（`date` 落於當日）與今天到期的 `ToDo`（`dueDate` 落於當日），計算已完成項數／總項數與百分比，以頂部進度條（`ProgressBar`）與摘要文字即時呈現；點擊進度卡片或日期膠囊直接開啟 `ScheduleRoute`。
+### 3.10 今日行程桌面小工具（`TodayScheduleWidgetProvider` / `TodayScheduleWidgetRowBinder` / `TodayScheduleWidgetLogic`）
+- **今日完成進度統計**：透過 `TodayScheduleWidgetLogic.resolveTodaySchedule` 彙整今日所有 `TimeBlock`（`date` 落於當日）與今天到期的 `ToDo`（`dueDate` 落於當日），計算已完成項數／總項數與百分比，以頂部進度條（`ProgressBar`）與摘要文字即時呈現；全面採用 Android 12+（`minSdk = 31`）`RemoteViews.RemoteCollectionItems` 與 `TodayScheduleWidgetRowBinder`，點擊進度卡片或日期膠囊直接開啟 `ScheduleRoute`。
 - **今天到期的待辦**：重用 `ToDoWidgetLogic` 與 `ToDoWidgetRowBinder` 呈現今天到期且未完成的任務清單，並透過共用 `WidgetTaskActions.completeToDo` 支援直接在桌面勾選完成、取消關聯提醒並同步重整「待辦事項小工具」、「今日行程小工具」與「月曆小工具」；當今日到期任務全數完成時顯示「今日到期任務已全數完成 ✓」。
 - **即將到來的提醒**：過濾尚未觸發且未過期的 `Reminder`（`!isFired && triggerAt > now`），依觸發時間升冪排序並依距離呈現「`今天 HH:mm`」、「`明天 HH:mm`」或「`MM/dd HH:mm`」；點擊可直達 `TaskRoute` 之「提醒事項」分軌。
 - **即時聯動刷新**：`ReminderReceiver`、`TaskRepository.onLocalDataChanged` 與 `CloudSyncManager.onRemoteDataSynced` 皆即時觸發 `TodayScheduleWidgetUpdater.notifyDataChanged`。
@@ -132,7 +132,7 @@
   - 將該日建立的 `Note`（依 `createdAt` 歸屬當日）與該日到期的 `ToDo`（依 `dueDate` 歸屬當日）直接以附帶類型圖示（`ic_widget_cal_event_note` / `ic_widget_cal_event_todo` / `ic_widget_cal_event_todo_done`）之單行省略文字膠囊（`maxLines = 1, ellipsize = end`）呈現於日期格內，並以不同底色區分記事（暖琥珀底色）與待辦事項（湛藍底色／已完成翠綠底色）。
   - 每個日期格最多直接顯示 2 筆事項（`MAX_VISIBLE_EVENTS = 2`）；當同一天超過 2 筆事項時，自動計算剩餘筆數並顯示「`＋N 項`」標籤（例如共 5 筆時顯示前 2 筆及「`＋3 項`」）。
 - **四大桌面小工具擬真預覽版面與選單圖示（Widget Preview Layouts & Picker Icons）**：
-  - 於 `res/xml/*_widget_info.xml` 同時配置 Android 12+ 擬真即時預覽版面 `android:previewLayout`（`widget_preview_layout_quick_note`、`widget_preview_layout_todo`、`widget_preview_layout_today_schedule`、`widget_preview_layout_calendar`，自動隨系統淺／深色切換並還原實際排版）及 Android 8–11 備援預覽圖 `android:previewImage`（`widget_preview_*`）；並於 `AndroidManifest.xml` 配置貼近實際小工具外觀之迷你卡片選單圖示（`ic_widget_picker_*`）。
+  - 於 `res/xml/*_widget_info.xml` 同時配置 Android 12+ 擬真即時預覽版面 `android:previewLayout`（`widget_preview_layout_quick_note`、`widget_preview_layout_todo`、`widget_preview_layout_today_schedule`、`widget_preview_layout_calendar`，自動隨系統淺／深色切換並還原實際排版）及靜態備援預覽圖 `android:previewImage`（`widget_preview_*`）；並於 `AndroidManifest.xml` 配置貼近實際小工具外觀之迷你卡片選單圖示（`ic_widget_picker_*`）。
 - **點擊互動與深層連結**：
   - 點擊日期格或「`＋N 項`」：透過 `WidgetDeepLink.OpenCalendarDay(dateMillis, openQuickAdd = false)` 開啟 `CalendarRoute` 並跳轉至該日期，同時顯示該日記事清單、待辦清單與提醒清單。
   - 點擊格內記事膠囊：透過 `WidgetDeepLink.EditNote(noteId)` 直接開啟 `NoteEditorRoute` 編輯該篇記事。
