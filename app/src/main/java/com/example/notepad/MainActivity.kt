@@ -38,7 +38,9 @@ import com.example.notepad.widget.QuickNoteWidgetUpdater
 import com.example.notepad.widget.ToDoWidgetUpdater
 import com.example.notepad.widget.TodayScheduleWidgetUpdater
 import com.example.notepad.widget.WidgetDeepLink
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -115,6 +117,11 @@ class MainActivity : ComponentActivity() {
             cloudSyncManager.requestSyncOnDataChanged()
         }
         cloudSyncManager.startObserving(lifecycleScope)
+
+        // 啟動時於背景自動清除回收桶中已超過 30 天保留期限的過期記事
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { noteRepository.purgeExpiredTrashedNotes() }
+        }
 
         val calendarFacade = LunarCalendarFacade()
 

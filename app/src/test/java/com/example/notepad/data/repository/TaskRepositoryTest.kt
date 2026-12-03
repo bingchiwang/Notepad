@@ -8,6 +8,7 @@ import com.example.notepad.data.local.entity.PomodoroRecord
 import com.example.notepad.data.local.entity.Priority
 import com.example.notepad.data.local.entity.RecurrenceType
 import com.example.notepad.data.local.entity.Reminder
+import com.example.notepad.data.local.entity.Subtask
 import com.example.notepad.data.local.entity.SyncStatus
 import com.example.notepad.data.local.entity.TimeBlock
 import com.example.notepad.data.local.entity.ToDo
@@ -129,6 +130,44 @@ class TaskRepositoryTest {
         val duplicateCheck = repository.completeToDoWithRecurrence(toDo = unchecked, isCompleted = true)
         assertEquals(null, duplicateCheck)
         assertEquals(1, repository.activeToDos.first().size)
+    }
+
+    @Test
+    fun `toggling all subtasks completed keeps parent task manual and recurring rollover resets subtasks`() = runTest {
+        val cal = java.util.Calendar.getInstance().apply {
+            set(2026, java.util.Calendar.DECEMBER, 1, 0, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val firstDue = cal.timeInMillis
+
+        repository.insertToDo(
+            ToDo(
+                title = "每月報帳",
+                dueDate = firstDue,
+                recurrenceType = RecurrenceType.MONTHLY,
+                recurrenceDayOfMonth = 1,
+                subtasks = listOf(
+                    Subtask(id = "sub-1", title = "整理發票", isCompleted = false),
+                    Subtask(id = "sub-2", title = "送簽核", isCompleted = false)
+                )
+            )
+        )
+
+        var task = repository.activeToDos.first().single()
+        repository.toggleSubtask(task, "sub-1")
+        task = repository.activeToDos.first().single()
+        repository.toggleSubtask(task, "sub-2")
+        task = repository.activeToDos.first().single()
+
+        // 全部子任務勾選完成後，主待辦仍維持未完成（保留手動結案）
+        assertEquals(false, task.isCompleted)
+        assertTrue(task.subtasks.all { it.isCompleted })
+
+        // 手動勾選完成主待辦後，自動產生的下期任務應沿用步驟並全數重置為未完成
+        val nextTask = repository.completeToDoWithRecurrence(task, isCompleted = true, completedAtMillis = firstDue + 1000L)
+        assertTrue(nextTask != null)
+        assertEquals(listOf("整理發票", "送簽核"), nextTask!!.subtasks.map { it.title })
+        assertTrue(nextTask.subtasks.none { it.isCompleted })
     }
 }
 

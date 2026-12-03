@@ -1,6 +1,7 @@
 package com.example.notepad.widget
 
 import com.example.notepad.data.local.entity.Priority
+import com.example.notepad.data.local.entity.SubtaskLogic
 import com.example.notepad.data.local.entity.ToDo
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -80,6 +81,14 @@ object ToDoWidgetLogic {
                     dateFormatter = dateFormatter
                 )
                 val cleanTag = todo.tag.trim()
+                val subtaskLabel = if (todo.subtasks.isNotEmpty()) {
+                    val progress = SubtaskLogic.computeProgress(todo.subtasks)
+                    "☑ ${progress.summaryLabel}"
+                } else {
+                    null
+                }
+                val hashTag = if (cleanTag.isNotEmpty()) "#$cleanTag" else null
+                val combinedTagText = listOfNotNull(subtaskLabel, hashTag).joinToString(" · ")
                 WidgetToDoItem(
                     id = todo.id,
                     title = todo.title.trim().ifEmpty { "（無名稱任務）" },
@@ -87,7 +96,7 @@ object ToDoWidgetLogic {
                     priorityLabel = "${todo.priority.label}優先",
                     dueDateText = dueText,
                     dueDateUrgency = urgency,
-                    tagText = if (cleanTag.isNotEmpty()) "#$cleanTag" else ""
+                    tagText = combinedTagText
                 )
             }
 

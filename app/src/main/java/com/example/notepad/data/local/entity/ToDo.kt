@@ -29,6 +29,7 @@ data class ToDo(
     val recurrenceDayOfWeek: Int? = null,
     val recurrenceDayOfMonth: Int? = null,
     val nextOccurrenceGenerated: Boolean = false,
+    val subtasks: List<Subtask> = emptyList(),
     val syncId: String = UUID.randomUUID().toString(),
     val updatedAt: Long = System.currentTimeMillis(),
     val syncStatus: SyncStatus = SyncStatus.PENDING_UPLOAD

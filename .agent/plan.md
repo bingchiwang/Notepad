@@ -8,7 +8,7 @@
 - **離線農曆月曆與高精度天文節氣**：完整離線演算 1900–2100 年農曆日、天干地支生肖、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）、週日紅字與台灣節慶，支援 6 款自訂月曆樣式。
 - **即將到期特殊邊框警示**：針對明日到期的待辦事項，於卡片與月曆同步觸發橘紅呼吸動態發光虛線外框與 `⚠️ 明日到期！` 跳動徽章。
 - **現代化設計系統、個人化設定與 WCAG 防重色保護**：採用專屬靛藍冷灰 Material 3 設計系統、頂部一鍵主題切換與五大摺疊分類設定中心；支援淺色／深色／系統主題、自訂按鍵顏色、月曆樣式、4 段字體大小、通知開關與同步狀態管理；當文字與背景顏色相近或一致時自動切換高對比文字顏色。
-- **本地優先 Google 雲端硬碟雙向同步**：離線優先寫入本機 Room v6，連網時自動與 Google 雲端硬碟 `appDataFolder` 雙向同步並採最新修改時間優先（LWW）智慧合併。
+- **本地優先 Google 雲端硬碟雙向同步**：離線優先寫入本機 Room v7，連網時自動與 Google 雲端硬碟 `appDataFolder` 雙向同步並採最新修改時間優先（LWW）智慧合併。
 - **四大生產力桌面小工具與自動化交付**：支援 **Android 12（API 31）** 至 **Android API 37**，全面啟用原生 `RemoteCollectionItems` 與擬真 `previewLayout` 預覽；採用 Facade 與 Repository 模式，每次修改檔案後通過測試並同步推送至 GitHub。
 
 ---
@@ -32,10 +32,10 @@
 * **導航與自適應策略 (Navigation & Adaptive Strategy)**：**Jetpack Navigation 3** 與 **Compose Material Adaptive** (`NavigationSuiteScaffold`，4 項底部導覽)
 * **架構設計 (Architecture)**：**外觀模式 (Facade Pattern)** + **倉儲模式 (Repository Pattern)** + **Offline-First Cloud Sync**
 * **資料持久化 (Persistence)**：
-  * **Room Database v6 (`2.8.4`)**：包含 `Note`、`Category`、`ToDo`、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4`、`MIGRATION_4_5` 與 `MIGRATION_5_6`）。
+  * **Room Database v7 (`2.8.4`)**：包含 `Note`（含回收桶 `deletedAt`）、`Category`、`ToDo`（含子任務 `subtasks`）、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6` 與 `MIGRATION_6_7`）。
   * **DataStore Preferences (`1.2.1`)**：包含 `ThemePreferences`、`NotificationPreferences`、`NoteDraftPreferences`、`SyncPreferences`。
 * **雲端服務 (Cloud Backend)**：Google Play Services Auth (`21.3.0`) + OkHttp (`5.3.2`) + Moshi (`1.15.2`) + Google Drive REST v3 (`appDataFolder`)
-* **品質驗證與 CI/CD**：20 個單元測試套件（97 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
+* **品質驗證與 CI/CD**：21 個單元測試套件（106 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
 
 ---
 
@@ -372,6 +372,17 @@
   - 清除所有殘留之 `minSdk = 26`／Android 8.0、Room v5、Firebase Firestore 備援、5 項底部導覽及已刪除檔案（`FirebaseFirestoreDataSource`、`RoutingCloudRemoteDataSource`、`ToDoWidgetService`、`TodayScheduleWidgetService`）過時敘述，並修復失效相對連結。
 - **驗收標準 (Acceptance Criteria):**
   - 全專案 5 份 `.md` 文件 0 失效相對連結，版本號、架構圖、目錄樹與測試數據 100% 吻合現行程式碼並推送至 GitHub
+
+### Task_34_NoteTrashAndTaskSubtasks: 實作記事回收桶（30 天自動清除＋一鍵還原）與待辦任務拆解能力（子任務進度條、卡片展開勾選、詳情／對話框管理與重複任務重置）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 升級 `AppDatabase` 至 **Room v7（`MIGRATION_6_7`）**，新增 `Note.deletedAt`、`NoteTrashLogic`（30 天保留與啟動自動清理）、`ToDo.subtasks`、`Subtask`、`SubtaskLogic` 與 R8 安全 `SubtaskCodec`。
+  - 擴充 `NoteDao`、`NoteRepository`（移至回收桶／還原／永久刪除／清空回收桶／逾期自動清除）、`TaskRepository`（子任務勾選／新增／移除／排序）、`RecurringTaskLogic`（下期自動重置子任務）、`CloudSyncManager`（跨裝置雙向同步）與小工具（排除回收桶記事＋待辦小工具顯示 `☑ X/Y`）。
+  - 升級 `NotesScreen`／`NoteEditorScreen`（回收桶分頁、剩餘天數卡片、還原與雙重永久刪除確認）、`DeadlineAlertCard`（進度條與可展開直勾清單）、`ItemDialogs`（共用 `SubtasksEditorSection`）與 `TaskDetailScreen`（可捲動子步驟管理卡）。
+  - 新增 `SubtaskAndTrashLogicTest`（4 項）並擴充 `NoteRepositoryTest`（+3）、`TaskRepositoryTest`（+1）與 `CloudSyncManagerTest`（+1），達 **21 套件、106 項單元測試** 0 失敗、0 Lint 錯誤。
+- **驗收標準 (Acceptance Criteria):**
+  - 記事刪除移入回收桶保留 30 天可還原／永久刪除／清空；子任務可於卡片與詳情頁操作且維持手動結案主待辦、重複任務自動重置子任務
+  - `./gradlew test build`（106 項測試）、R8 Release、APK 簽章驗證通過並同步更新全部文件推送 GitHub
 
 ---
 

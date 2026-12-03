@@ -108,10 +108,11 @@ object QuickNoteWidgetLogic {
             else -> requestedFilter
         }
 
+        val activeNotes = notes.filterNot { it.isTrashed }
         val filteredNotes = when (effectiveFilter) {
-            WidgetCategoryFilter.All -> notes
-            WidgetCategoryFilter.Uncategorized -> notes.filter { it.categoryId == null }
-            is WidgetCategoryFilter.CategoryFilter -> notes.filter { it.categoryId == effectiveFilter.categoryId }
+            WidgetCategoryFilter.All -> activeNotes
+            WidgetCategoryFilter.Uncategorized -> activeNotes.filter { it.categoryId == null }
+            is WidgetCategoryFilter.CategoryFilter -> activeNotes.filter { it.categoryId == effectiveFilter.categoryId }
         }
 
         val sortedNotes = filteredNotes

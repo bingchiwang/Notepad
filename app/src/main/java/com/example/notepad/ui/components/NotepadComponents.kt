@@ -1,5 +1,6 @@
 package com.example.notepad.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -14,12 +15,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -39,6 +45,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.notepad.data.local.entity.Priority
+import com.example.notepad.data.local.entity.Subtask
+import com.example.notepad.data.local.entity.SubtaskLogic
 import com.example.notepad.ui.theme.ColorContrastUtils
 import com.example.notepad.ui.theme.LocalCustomButtonColors
 import java.text.SimpleDateFormat
@@ -307,7 +315,7 @@ fun BouncingBadge(
 }
 
 /**
- * 待辦事項卡片元件（整合優先級徽章、明日到期呼吸燈警示、完成狀態勾選與編輯／刪除操作）
+ * 待辦事項卡片元件（整合優先級徽章、子任務進度條與可展開勾選清單、明日到期呼吸燈警示與編輯／刪除操作）
  */
 @Composable
 fun DeadlineAlertCard(
@@ -321,12 +329,15 @@ fun DeadlineAlertCard(
     isCompleted: Boolean = false,
     dueDateText: String? = null,
     recurrenceText: String? = null,
+    subtasks: List<Subtask> = emptyList(),
+    onToggleSubtask: ((String) -> Unit)? = null,
     onCheckedChange: ((Boolean) -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null
 ) {
     val showImminentAlert = isDueTomorrow && !isCompleted
+    var subtasksExpanded by remember { mutableStateOf(false) }
 
     Box(modifier = modifier) {
         Card(
@@ -460,6 +471,118 @@ fun DeadlineAlertCard(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (showImminentAlert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
                             )
+                        }
+                    }
+                }
+
+                // 子任務進度條與可展開直接勾選清單
+                if (subtasks.isNotEmpty()) {
+                    val progress = remember(subtasks) { SubtaskLogic.computeProgress(subtasks) }
+                    val progressTint = if (progress.isAllCompleted) {
+                        Color(0xFF16A34A)
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { subtasksExpanded = !subtasksExpanded }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            LinearProgressIndicator(
+                                progress = { progress.fraction },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp)),
+                                color = progressTint,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = progressTint.copy(alpha = 0.12f)
+                            ) {
+                                Text(
+                                    text = if (progress.isAllCompleted) {
+                                        "✓ ${progress.summaryLabel}"
+                                    } else {
+                                        "步驟 ${progress.summaryLabel}"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = progressTint,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                            Icon(
+                                imageVector = if (subtasksExpanded) {
+                                    Icons.Default.KeyboardArrowUp
+                                } else {
+                                    Icons.Default.KeyboardArrowDown
+                                },
+                                contentDescription = if (subtasksExpanded) "收合子任務" else "展開子任務",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        AnimatedVisibility(visible = subtasksExpanded) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    subtasks.forEach { subtask ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .then(
+                                                    if (onToggleSubtask != null) {
+                                                        Modifier.clickable { onToggleSubtask(subtask.id) }
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                )
+                                                .padding(vertical = 2.dp, horizontal = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Checkbox(
+                                                checked = subtask.isCompleted,
+                                                onCheckedChange = if (onToggleSubtask != null) {
+                                                    { onToggleSubtask(subtask.id) }
+                                                } else null,
+                                                modifier = Modifier.size(28.dp)
+                                            )
+                                            Text(
+                                                text = subtask.title,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                textDecoration = if (subtask.isCompleted) {
+                                                    TextDecoration.LineThrough
+                                                } else {
+                                                    TextDecoration.None
+                                                },
+                                                color = if (subtask.isCompleted) {
+                                                    MaterialTheme.colorScheme.outline
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -605,18 +728,21 @@ fun ReminderCard(
 fun ConfirmDeleteDialog(
     itemName: String,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    title: String = "確認刪除",
+    message: String? = null,
+    confirmText: String = "確認刪除"
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("確認刪除", fontWeight = FontWeight.Bold) },
-        text = { Text("確定要刪除「$itemName」嗎？此操作將無法復原。") },
+        title = { Text(title, fontWeight = FontWeight.Bold) },
+        text = { Text(message ?: "確定要刪除「$itemName」嗎？此操作將無法復原。") },
         confirmButton = {
             Button(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             ) {
-                Text("確認刪除")
+                Text(confirmText)
             }
         },
         dismissButton = {

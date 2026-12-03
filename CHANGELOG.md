@@ -4,6 +4,21 @@
 
 ---
 
+## [1.17.0] - 2026-12-03
+### 新增 (Added)
+- **記事回收桶（30 天自動永久清除＋一鍵還原，`NoteTrashLogic` / `NoteRepository` / `NotesScreen` / `NoteEditorScreen`）**：
+  - 於 [Note.kt](app/src/main/java/com/example/notepad/data/local/entity/Note.kt) 新增軟刪除時間戳欄位 `deletedAt`，並建立 [NoteTrashLogic.kt](app/src/main/java/com/example/notepad/data/local/entity/NoteTrashLogic.kt)（`RETENTION_DAYS = 30`、剩餘天數計算與自動到期清除條件）。
+  - 刪除記事改為二次確認後「移至回收桶」（取消釘選、排除於正常列表／搜尋／桌面小工具與月曆外，並隨 Google 雲端硬碟跨裝置同步）；啟動時於背景自動清除逾 30 天之過期記事（`purgeExpiredTrashedNotes`）。
+  - 於 [NotesScreen.kt](app/src/main/java/com/example/notepad/ui/screens/NotesScreen.kt) 頂部篩選列新增「`回收桶`」切換入口與 `TrashedNoteCard`，顯示剩餘保留天數並支援「一鍵還原」、「永久刪除（二次確認＋墓碑）」與「清空回收桶（二次確認）」。
+- **待辦任務拆解能力（子任務步驟、`Subtask` / `SubtaskLogic` / `SubtaskCodec` / `MIGRATION_6_7`）**：
+  - 新增 [Subtask.kt](app/src/main/java/com/example/notepad/data/local/entity/Subtask.kt)（R8 安全顯式 Moshi `JsonReader`/`JsonWriter` 編解碼器、進度計算、增刪排序與下期重置），並完成 [AppDatabase.kt](app/src/main/java/com/example/notepad/data/local/AppDatabase.kt) 無損升級 **Room v6 → v7（`MIGRATION_6_7`）**。
+  - 升級 [DeadlineAlertCard](app/src/main/java/com/example/notepad/ui/components/NotepadComponents.kt) 顯示子任務進度條與「步驟 X/Y」徽章，點擊可直接於任務列表或月曆頁展開勾選子步驟；全部子步驟完成時維持手動勾選主待辦結案。
+  - 於 [ItemDialogs.kt](app/src/main/java/com/example/notepad/ui/components/ItemDialogs.kt) 抽取共用 `SubtasksEditorSection` 整合至 `AddToDoDialog` 與 `EditToDoDialog`，並於 [TaskScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TaskScreen.kt) 之 `TaskDetailScreen` 新增專屬任務拆解管理卡片（快速新增、勾選、上下排序、刪除）。
+  - 整合 [RecurrenceRule.kt](app/src/main/java/com/example/notepad/data/local/entity/RecurrenceRule.kt)（重複任務產生下一期時自動沿用步驟並全數重置為未完成）、[CloudSyncManager.kt](app/src/main/java/com/example/notepad/data/sync/CloudSyncManager.kt)（雙向同步 `subtasks` 與 `deletedAt`）與 [ToDoWidgetLogic.kt](app/src/main/java/com/example/notepad/widget/ToDoWidgetLogic.kt)（桌面小工具顯示 `☑ X/Y` 子任務進度）。
+- **測試覆蓋擴充**：新增 [SubtaskAndTrashLogicTest](app/src/test/java/com/example/notepad/data/local/entity/SubtaskAndTrashLogicTest.kt)（4 項）並擴充 `NoteRepositoryTest`（+3 項）、`TaskRepositoryTest`（+1 項）與 `CloudSyncManagerTest`（+1 項），全專案單元測試達 **21 個測試套件、106 項測試**（0 失敗、0 Lint `NewApi`/`ObsoleteSdkInt`/`UnusedResources`）。
+
+---
+
 ## [1.16.1] - 2026-12-01
 ### 文件同步 (Docs)
 - **全面稽核並同步專案全部五份 Markdown 文件（`AGENTS.md` / `README.md` / `SPECIFICATION.md` / `.agent/plan.md` / `CHANGELOG.md`）**：

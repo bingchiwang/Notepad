@@ -669,6 +669,16 @@ fun CalendarScreen(
                     isCompleted = toDo.isCompleted,
                     dueDateText = "📅 ${currentMonth}月${selectedDay}日 到期",
                     recurrenceText = recurrenceLabel.takeIf { it.isNotEmpty() },
+                    subtasks = toDo.subtasks,
+                    onToggleSubtask = { subtaskId ->
+                        coroutineScope.launch {
+                            try {
+                                taskRepository.toggleSubtask(toDo, subtaskId)
+                            } catch (e: Exception) {
+                                showFeedback(context, "子任務更新失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                            }
+                        }
+                    },
                     onClick = { onToDoClick(toDo.id) },
                     onCheckedChange = { checked ->
                         coroutineScope.launch {

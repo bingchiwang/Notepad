@@ -10,6 +10,7 @@ import com.example.notepad.data.local.entity.Priority
 import com.example.notepad.data.local.entity.RecurrenceType
 import com.example.notepad.data.local.entity.RecurringTaskLogic
 import com.example.notepad.data.local.entity.Reminder
+import com.example.notepad.data.local.entity.SubtaskLogic
 import com.example.notepad.data.local.entity.SyncEntityType
 import com.example.notepad.data.local.entity.SyncStatus
 import com.example.notepad.data.local.entity.SyncTombstone
@@ -124,6 +125,43 @@ class TaskRepository(
         }
         onLocalDataChanged?.invoke()
         return nextToDo
+    }
+
+    /**
+     * 切換單一子任務的勾選完成狀態（不自動勾選主待辦，保留使用者手動結案控制）
+     */
+    suspend fun toggleSubtask(toDo: ToDo, subtaskId: String) {
+        val updatedSubtasks = SubtaskLogic.toggleSubtask(toDo.subtasks, subtaskId)
+        if (updatedSubtasks == toDo.subtasks) return
+        updateToDo(toDo.copy(subtasks = updatedSubtasks))
+    }
+
+    /**
+     * 新增單一子任務步驟至指定待辦事項
+     */
+    suspend fun addSubtask(toDo: ToDo, rawTitle: String): Boolean {
+        val updatedSubtasks = SubtaskLogic.addSubtask(toDo.subtasks, rawTitle)
+        if (updatedSubtasks.size == toDo.subtasks.size) return false
+        updateToDo(toDo.copy(subtasks = updatedSubtasks))
+        return true
+    }
+
+    /**
+     * 移除指定待辦事項中的單一子任務
+     */
+    suspend fun removeSubtask(toDo: ToDo, subtaskId: String) {
+        val updatedSubtasks = SubtaskLogic.removeSubtask(toDo.subtasks, subtaskId)
+        if (updatedSubtasks.size == toDo.subtasks.size) return
+        updateToDo(toDo.copy(subtasks = updatedSubtasks))
+    }
+
+    /**
+     * 調整指定待辦事項中子任務的排序位置
+     */
+    suspend fun moveSubtask(toDo: ToDo, fromIndex: Int, toIndex: Int) {
+        val updatedSubtasks = SubtaskLogic.moveSubtask(toDo.subtasks, fromIndex, toIndex)
+        if (updatedSubtasks == toDo.subtasks) return
+        updateToDo(toDo.copy(subtasks = updatedSubtasks))
     }
 
     suspend fun deleteToDo(toDo: ToDo) {

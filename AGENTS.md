@@ -35,15 +35,16 @@
 - 標題（`title`）及內容（`content`）皆允許為空白。
 - 新增記事後必須保存資料至本機資料庫。
 - 修改記事後必須自動更新修改時間（`updatedAt`）。
-- 刪除記事必須同步更新資料狀態（並清理對應未保存草稿與記錄離線刪除墓碑）。
+- 刪除記事前必須先顯示二次確認並優先移至記事回收桶（保留 30 天後自動永久清除，期間支援一鍵還原；於回收桶內執行永久刪除或清空時須再次確認並記錄離線刪除墓碑）。
 - 釘選記事應顯示於列表前方（`ORDER BY isPinned DESC, updatedAt DESC`）。
 - 不得因切換頁面而遺失尚未保存的內容（透過 `NoteDraftPreferences` 自動持久化草稿並支援一鍵還原）。
 - 支援 Markdown 內嵌核取方塊清單（`- [ ]`／`- [x]`）即時互動勾選、換行自動延續，以及選取文字或清單項目一鍵轉為待辦事項或排入今日時間規劃。
 
-### 3.2 待辦事項規範 (`ToDo` / `Priority` / `RecurrenceRule` / `TaskRepository` / `TaskScreen`)
+### 3.2 待辦事項規範 (`ToDo` / `Priority` / `RecurrenceRule` / `Subtask` / `TaskRepository` / `TaskScreen`)
 - 每項任務必須具有唯一識別碼（Room `id` 主鍵與 `syncId` UUID）。
 - 任務名稱（`title`）不得為空白（UI 表單驗證與 `TaskRepository.requireValidTitle` 雙重防禦）。
 - 任務優先級分為高、中、低（`Priority.HIGH`, `Priority.MEDIUM`, `Priority.LOW`），並支援優先級排序與色彩徽章顯示。
+- 支援任務拆解子步驟（`Subtask`）：於待辦卡片顯示進度條且可展開直接勾選，並於新增／編輯／詳情頁支援增刪與排序；全部子步驟勾選完成時維持手動勾選主待辦結案，重複任務產生下期時自動沿用並重置子步驟。
 - 完成任務後必須立即更新完成狀態（`isCompleted`）；若設有自動化重複週期（`RecurrenceType`：每天／每週／每月），完成當期時必須自動產生下一期待辦並防止重複衍生（`nextOccurrenceGenerated`）。
 - 已完成任務不得繼續顯示為未完成（`activeToDos` 與 `completedToDos` 明確分流隔離）。
 - 任務截止日期（`ToDo.dueDate`）及提醒日期（`Reminder.triggerAt`）應分開獨立管理，並可透過 `linkedToDoId` 選擇性綁定。
@@ -74,7 +75,7 @@
 - **設定持久化與跨裝置同步**：所有使用者設定必須透過 DataStore Preferences 持久化保存，重新開啟 App 後仍然有效，並支援納入雲端同步。
 
 ### 3.6 雲端資料同步規範 (`CloudSyncManager` / `GoogleDriveRemoteDataSource` / `SyncConflictResolver`)
-- **本地優先儲存（Offline-First）**：新增、修改或刪除記事與待辦等資料時，應先寫入本機資料庫（Room v6 / DataStore），確保離線操作順暢無延遲。
+- **本地優先儲存（Offline-First）**：新增、修改或刪除記事與待辦等資料時，應先寫入本機資料庫（Room v7 / DataStore），確保離線操作順暢無延遲。
 - **Google 雲端硬碟雙向同步**：連線時透過 Google Play Services Auth（`drive.appdata` 權限）與 Google Drive REST v3，將記事、分類、待辦事項、提醒、時間規劃、番茄鐘與個人化設定雙向同步至使用者專屬雲端硬碟隱藏空間（`appDataFolder`）。
 - **離線狀態與刪除墓碑保留**：無網路連線時，必須保留待同步狀態（`SyncStatus.PENDING_UPLOAD`）與離線刪除墓碑紀錄（`SyncTombstone`）。
 - **網路恢復自動上傳**：透過 `AndroidNetworkMonitor` 監聽網路狀態，連線恢復後自動上傳尚未同步的變更。

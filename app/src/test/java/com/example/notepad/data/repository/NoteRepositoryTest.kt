@@ -4,6 +4,7 @@ import com.example.notepad.data.local.dao.CategoryDao
 import com.example.notepad.data.local.dao.NoteDao
 import com.example.notepad.data.local.entity.Category
 import com.example.notepad.data.local.entity.Note
+import com.example.notepad.data.local.entity.NoteTrashLogic
 import com.example.notepad.data.local.entity.SyncStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -124,6 +125,63 @@ class NoteRepositoryTest {
         val results = repository.searchNotes("不存在的關鍵字").first()
         assertTrue(results.isEmpty())
     }
+
+    @Test
+    fun `moveNoteToTrash hides note from active list and restoreNoteFromTrash recovers it`() = runTest {
+        val id = repository.insertNote(Note(title = "重要筆記", content = "內容", isPinned = true)).toInt()
+        val inserted = repository.getNoteById(id).first()!!
+
+        repository.moveNoteToTrash(inserted, trashedAt = 5_000L)
+        assertTrue(repository.allNotes.first().isEmpty())
+        val trashed = repository.trashedNotes.first()
+        assertEquals(1, trashed.size)
+        assertEquals(5_000L, trashed.first().deletedAt)
+        assertEquals(false, trashed.first().isPinned)
+
+        repository.restoreNoteFromTrash(trashed.first(), restoredAt = 8_000L)
+        assertTrue(repository.trashedNotes.first().isEmpty())
+        val restored = repository.allNotes.first()
+        assertEquals(1, restored.size)
+        assertNull(restored.first().deletedAt)
+        assertEquals(8_000L, restored.first().updatedAt)
+    }
+
+    @Test
+    fun `purgeExpiredTrashedNotes permanently removes only notes older than 30 days`() = runTest {
+        val now = 100L * NoteTrashLogic.MILLIS_PER_DAY
+        val expiredId = repository.insertNote(Note(title = "逾期記事")).toInt()
+        val freshId = repository.insertNote(Note(title = "近期刪除")).toInt()
+        repository.insertNote(Note(title = "正常記事"))
+
+        repository.moveNoteToTrash(
+            repository.getNoteById(expiredId).first()!!,
+            trashedAt = now - 31L * NoteTrashLogic.MILLIS_PER_DAY
+        )
+        repository.moveNoteToTrash(
+            repository.getNoteById(freshId).first()!!,
+            trashedAt = now - 10L * NoteTrashLogic.MILLIS_PER_DAY
+        )
+
+        val purged = repository.purgeExpiredTrashedNotes(nowMillis = now)
+        assertEquals(1, purged)
+        assertEquals(listOf("正常記事"), repository.allNotes.first().map { it.title })
+        assertEquals(listOf("近期刪除"), repository.trashedNotes.first().map { it.title })
+    }
+
+    @Test
+    fun `emptyTrash permanently removes all trashed notes while keeping active notes`() = runTest {
+        val id1 = repository.insertNote(Note(title = "垃圾一")).toInt()
+        val id2 = repository.insertNote(Note(title = "垃圾二")).toInt()
+        repository.insertNote(Note(title = "保留記事"))
+
+        repository.moveNoteToTrash(repository.getNoteById(id1).first()!!, trashedAt = 1_000L)
+        repository.moveNoteToTrash(repository.getNoteById(id2).first()!!, trashedAt = 2_000L)
+
+        val cleared = repository.emptyTrash(deletedAt = 3_000L)
+        assertEquals(2, cleared)
+        assertTrue(repository.trashedNotes.first().isEmpty())
+        assertEquals(listOf("保留記事"), repository.allNotes.first().map { it.title })
+    }
 }
 
 private class FakeNoteDao : NoteDao {
@@ -131,29 +189,42 @@ private class FakeNoteDao : NoteDao {
     private var nextId = 1
 
     override fun getAllNotes(): Flow<List<Note>> = notesFlow.map { list ->
-        list.sortedWith(compareByDescending<Note> { it.isPinned }.thenByDescending { it.updatedAt })
+        list.filterNot { it.isTrashed }
+            .sortedWith(compareByDescending<Note> { it.isPinned }.thenByDescending { it.updatedAt })
     }
 
+    override fun getTrashedNotes(): Flow<List<Note>> = notesFlow.map { list ->
+        list.filter { it.isTrashed }.sortedByDescending { it.deletedAt ?: 0L }
+    }
+
+    override suspend fun getTrashedNotesOnce(): List<Note> =
+        notesFlow.value.filter { it.isTrashed }.sortedByDescending { it.deletedAt ?: 0L }
+
+    override suspend fun getExpiredTrashedNotesOnce(cutoffMillis: Long): List<Note> =
+        notesFlow.value.filter { it.deletedAt != null && it.deletedAt <= cutoffMillis }
+
     override fun getNotesByCategory(categoryId: Int): Flow<List<Note>> = notesFlow.map { list ->
-        list.filter { it.categoryId == categoryId }
+        list.filter { !it.isTrashed && it.categoryId == categoryId }
             .sortedWith(compareByDescending<Note> { it.isPinned }.thenByDescending { it.updatedAt })
     }
 
     override fun getUncategorizedNotes(): Flow<List<Note>> = notesFlow.map { list ->
-        list.filter { it.categoryId == null }
+        list.filter { !it.isTrashed && it.categoryId == null }
             .sortedWith(compareByDescending<Note> { it.isPinned }.thenByDescending { it.updatedAt })
     }
 
     override fun searchNotes(query: String): Flow<List<Note>> = notesFlow.map { list ->
         list.filter {
-            it.title.contains(query, ignoreCase = true) ||
-                it.content.contains(query, ignoreCase = true)
+            !it.isTrashed && (
+                it.title.contains(query, ignoreCase = true) ||
+                    it.content.contains(query, ignoreCase = true)
+                )
         }.sortedByDescending { it.updatedAt }
     }
 
     override fun searchNotesByCategory(query: String, categoryId: Int): Flow<List<Note>> = notesFlow.map { list ->
         list.filter {
-            it.categoryId == categoryId &&
+            !it.isTrashed && it.categoryId == categoryId &&
                 (it.title.contains(query, ignoreCase = true) ||
                     it.content.contains(query, ignoreCase = true))
         }.sortedByDescending { it.updatedAt }

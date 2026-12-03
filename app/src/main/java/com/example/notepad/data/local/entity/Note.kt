@@ -37,6 +37,11 @@ data class Note(
     val color: Long = 0xFF2196F3L,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
+    val deletedAt: Long? = null,
     val syncId: String = UUID.randomUUID().toString(),
     val syncStatus: SyncStatus = SyncStatus.PENDING_UPLOAD
-)
+) {
+    /** 是否位於記事回收桶中（非 null 表示軟刪除時間戳，30 天後自動永久清除） */
+    val isTrashed: Boolean
+        get() = deletedAt != null
+}

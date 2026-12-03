@@ -3,6 +3,8 @@ package com.example.notepad.data.local
 import androidx.room.TypeConverter
 import com.example.notepad.data.local.entity.Priority
 import com.example.notepad.data.local.entity.RecurrenceType
+import com.example.notepad.data.local.entity.Subtask
+import com.example.notepad.data.local.entity.SubtaskCodec
 import com.example.notepad.data.local.entity.SyncEntityType
 import com.example.notepad.data.local.entity.SyncStatus
 
@@ -61,5 +63,21 @@ class DatabaseConverters {
     @TypeConverter
     fun toRecurrenceType(code: Int): RecurrenceType {
         return RecurrenceType.fromCode(code)
+    }
+
+    /**
+     * 將待辦子任務清單序列化為 JSON 字串儲存於 Room
+     */
+    @TypeConverter
+    fun fromSubtasks(subtasks: List<Subtask>): String {
+        return SubtaskCodec.encodeToJson(subtasks)
+    }
+
+    /**
+     * 將資料庫 JSON 字串反序列化還原為待辦子任務清單
+     */
+    @TypeConverter
+    fun toSubtasks(raw: String?): List<Subtask> {
+        return SubtaskCodec.decodeFromJson(raw)
     }
 }

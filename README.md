@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-97%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-106%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -28,12 +28,12 @@
 
 **Lunar To-Do & Notepad App** 是一款專為日常高效生產力設計的現代化 Android 應用程式（支援 **Android 12 API 31** 以上裝置）。本應用整合以下七大核心模組於單一清爽介面中：
 
-1. **📝 記事管理、核取清單與分類全文搜尋**：支援草稿自動保存、釘選置頂、Markdown 內嵌核取方塊（`- [ ]`）一鍵轉待辦／排程、防重複分類管理與標題／內文即時搜尋。
-2. **📋 雙軌待辦事項、重複任務與多日提醒**：將「待做任務（含高／中／低優先級、每天／每週／每月自動重複與截止日）」與「自由跨年月多日提醒（精確系統鬧鐘推播、開機自動復原）」分軌管理並支援完成連動取消。
+1. **📝 記事管理、核取清單、30 天回收桶與分類全文搜尋**：支援草稿自動保存、釘選置頂、Markdown 內嵌核取方塊（`- [ ]`）一鍵轉待辦／排程、30 天自動清除回收桶與一鍵還原、防重複分類管理與標題／內文即時搜尋。
+2. **📋 雙軌待辦事項、子任務拆解、重複任務與多日提醒**：將「待做任務（含高／中／低優先級、子任務步驟拆解與卡片展開勾選、每天／每週／每月自動重複與截止日）」與「自由跨年月多日提醒（精確系統鬧鐘推播、開機自動復原）」分軌管理並支援完成連動取消。
 3. **📅 1900–2100 離線農曆月曆**：結合離線農曆位元演算法與 VSOP87D 高精度天文太陽黃經計算二十四節氣（對齊台灣中央氣象署 UTC+8）、天干地支生肖、週日紅字與台灣節慶，支援 6 款自訂月曆視覺風格。
 4. **⏰ 每日時間規劃表**：直觀管理每日時段區塊、即時計算完成進度百分比、提供「回到今天」快捷鍵，並可一鍵帶入番茄鐘。
 5. **🍅 番茄鐘專注計時器**：整合內嵌於「時間規畫表」分頁中，內建 25 / 5 / 15 分鐘三段式專注循環、待辦目標綁定與每日完成統計。
-6. **☁️ 本地優先 Google 雲端硬碟同步與個人化設定中心**：離線優先寫入 Room v6，連網自動與 Google 雲端硬碟 `appDataFolder` 雙向智慧合併（LWW）；內建摺疊式五大分類設定、WCAG 自動防重色對比引擎、自訂按鍵色、月曆樣式與 4 段全局字體大小調整。
+6. **☁️ 本地優先 Google 雲端硬碟同步與個人化設定中心**：離線優先寫入 Room v7，連網自動與 Google 雲端硬碟 `appDataFolder` 雙向智慧合併（LWW）；內建摺疊式五大分類設定、WCAG 自動防重色對比引擎、自訂按鍵色、月曆樣式與 4 段全局字體大小調整。
 7. **📲 四大生產力桌面小工具（快速記事／待辦事項／今日行程／月曆）**：於手機桌面直接瀏覽與操作最近記事（分類切換、一鍵新增／編輯）、未完成待辦（直接勾選完成、截止日、高中低優先級）、今日行程概覽（今天到期待辦、今日完成進度條、即將到來的提醒）與完整月份月曆（動態週數列、每週橫線區隔、可調日期字體大小、週日紅字、格內直接顯示記事與待辦文字、超過 2 筆顯示 `＋N 項`、切換月份與快速新增）。
 
 ---
@@ -43,15 +43,16 @@
 ### 1. 📝 記事管理與草稿不遺失編輯器 (`NotesScreen` / `NoteEditorScreen`)
 - **無阻礙快速記事**：每篇記事具備唯一 `id` 與跨裝置 `syncId`，標題與內文均允許留白；儲存或編輯時自動更新 `updatedAt` 時間戳。
 - **釘選置頂排序**：支援一鍵釘選／取消釘選，釘選記事固定置於列表最前方（`isPinned DESC, updatedAt DESC`）。
-- **草稿即時持久化**：透過 `NoteDraftPreferences`（DataStore）於輸入期間即時備份未保存內容；切換分頁或系統回收後返回，皆可由列表頂部橫幅一鍵恢復編輯。
+- **草稿即時持久化與 30 天記事回收桶**：透過 `NoteDraftPreferences`（DataStore）於輸入期間即時備份未保存內容；刪除記事先移入回收桶保留 30 天（到期自動永久清除），期間支援隨時一鍵還原、單篇永久刪除與清空回收桶。
 - **內嵌核取方塊清單與一鍵轉換**：編輯器支援 Markdown 核取清單（`- [ ]`／`- [x]`）即時勾選、換行自動延續，以及選取文字或清單項目一鍵「轉為待辦事項（ToDo）」或「排入今日時間規劃（TimeBlock）」。
 - **防重分類與全文檢索**：分類具資料庫唯一索引與不分大小寫防重檢查；刪除分類時可選擇將所屬記事移至「未分類」或轉移至其他分類。全文搜尋同時比對標題與內文，查無結果時提供清晰 Empty State 與一鍵重置。
 
-### 2. 📋 雙軌任務與自由多日提醒 (`TaskScreen` / `TaskDetailScreen` / `ReminderScheduler`)
+### 2. 📋 雙軌任務、子任務拆解與自由多日提醒 (`TaskScreen` / `TaskDetailScreen` / `ReminderScheduler`)
 - **待辦事項（To-Dos）**：
   - 強制檢核任務名稱不得為空白，支援 **高（`HIGH`）／中（`MEDIUM`）／低（`LOW`）** 三段優先級選擇與高對比色彩徽章。
   - 「進行中」與「已完成」清單嚴格分離，已完成任務絕不混入未完成視圖。
-  - **自動化重複任務（Recurring Tasks）**：支援每天、每週（一～日）與每月（1～31 日含月底自動截斷不偏移）例行規則設定；於主應用或桌面小工具勾選完成當期任務時，自動產生下一期待辦並防止重複衍生。
+  - **任務拆解子步驟（Subtasks）**：支援於新增／編輯／詳情頁新增、勾選、上下排序與移除子步驟；待辦卡片顯示完成進度條並可展開直接勾選（全步驟完成仍保留手動結案避免誤觸），桌面小工具同步顯示 `☑ X/Y` 進度。
+  - **自動化重複任務（Recurring Tasks）**：支援每天、每週（一～日）與每月（1～31 日含月底自動截斷不偏移）例行規則設定；於主應用或桌面小工具勾選完成當期任務時，自動產生下一期待辦（自動沿用子任務步驟並全數重置為未完成）並防止重複衍生。
   - 任務截止日期（`dueDate`）與提醒通知時間（`Reminder.triggerAt`）分離管理，可獨立排定或透過 `linkedToDoId` 綁定。
   - **明日到期動態警示**：次日到期且未完成的任務，於任務列表與萬年曆同步觸發橘紅呼吸虛線外框（`breathingDashedBorder`）與彈跳「`⚠️ 明日到期！`」徽章（`BouncingBadge`）。
 - **提醒通知（Reminders）**：
@@ -68,7 +69,7 @@
 - **通知開關與同步狀態儀表板**：於同一設定視窗內整合通知權限狀態（支援 `ON_RESUME` 自動刷新）與雲端同步儀表板。
 
 ### 4. ☁️ 本地優先 Google 雲端硬碟雙向同步 (`CloudSyncManager` / `GoogleDriveRemoteDataSource`)
-- **Offline-First 本地優先**：所有新增、修改、刪除操作皆優先寫入本機 Room v6 / DataStore，離線操作零延遲。
+- **Offline-First 本地優先**：所有新增、修改、刪除操作皆優先寫入本機 Room v7 / DataStore，離線操作零延遲。
 - **Google 帳號一鍵授權與全類型同步**：透過 Google Play Services 申請 `drive.appdata` 隱藏空間權限，自動於 Google 雲端硬碟保存與合併記事、分類、待辦、提醒、時間規劃、番茄鐘紀錄與個人化／通知設定。
 - **離線墓碑與斷線自動補傳**：離線刪除自動寫入 `SyncTombstone`（`sync_tombstones` 表），待網路恢復時由 `AndroidNetworkMonitor` 自動觸發背景同步並記錄 `lastSyncAt` 最後同步時間。
 - **智慧衝突解決（`SyncConflictResolver`）**：雙端異動衝突時採最新修改時間優先（Last-Write-Wins, `updatedAt`）智慧合併。
@@ -120,7 +121,7 @@
                 │                               │
                 ▼                               ▼
 ┌───────────────────────────────────────────────┐ ┌─────────────────────────┐
-│    Local Persistence (Room Database v6)       │ │   Remote Cloud Store    │
+│    Local Persistence (Room Database v7)       │ │   Remote Cloud Store    │
 │  notes | categories | todos | reminders       │ │  Google Drive REST v3   │
 │  time_blocks | pomodoro_records | tombstones  │ │  (appDataFolder Sync)   │
 └───────────────────────────────────────────────┘ └─────────────────────────┘
@@ -136,11 +137,11 @@
 | **系統相容版本** | `minSdk = 31` / `targetSdk = 37` | 完整支援 Android 12 至 Android API 37，全面啟用原生 `RemoteCollectionItems` 與 `previewLayout` |
 | **UI 框架** | Jetpack Compose + Material 3 | 宣告式 UI、專屬靛藍冷灰設計系統、自訂 Canvas 呼吸邊框與深淺色適應 |
 | **自適應導覽** | Jetpack Navigation 3 + M3 Adaptive | `NavigationSuiteScaffold` 全局一致 4 項底部導覽與平板雙欄支援 |
-| **本機資料庫** | Room Persistence Library `2.8.4` (v6) | 7 張核心資料表，含 `MIGRATION_3_4`、`MIGRATION_4_5` 與 `MIGRATION_5_6` 無損升級 |
+| **本機資料庫** | Room Persistence Library `2.8.4` (v7) | 7 張核心資料表，含 `MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6` 與 `MIGRATION_6_7` 無損升級 |
 | **偏好設定** | AndroidX DataStore Preferences `1.2.1` | 持久化儲存個人化主題、通知總開關、記事草稿與雲端同步設定 |
 | **雲端同步** | Play Services Auth `21.3.0` + OkHttp `5.3.2` + Moshi `1.15.2` | Google Drive REST v3（`appDataFolder`）本地優先雙向同步、離線墓碑追蹤與網路恢復自動上傳 |
 | **系統提醒排程** | `AlarmManager` + `BroadcastReceiver` | 精確喚醒鬧鐘排程、開機／更新後 `BootCompletedReceiver` 自動復原、通知頻道管理與待辦完成連動取消 |
-| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、Android Lint 靜態分析與 97 項單元測試 |
+| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、Android Lint 靜態分析與 106 項單元測試 |
 
 ---
 
@@ -156,10 +157,10 @@ com.example.notepad/
 │   └── LunarDate.kt                        # 農曆年月日、天干地支生肖與繁體中文格式化資料模型
 ├── data/                                   # 資料持久層、偏好設定與雲端同步層
 │   ├── local/
-│   │   ├── AppDatabase.kt                  # Room v6 資料庫定義與 MIGRATION_3_4 / 4_5 / 5_6
-│   │   ├── DatabaseConverters.kt           # Priority、RecurrenceType、SyncStatus、SyncEntityType 型別轉換器
+│   │   ├── AppDatabase.kt                  # Room v7 資料庫定義與 MIGRATION_3_4 / 4_5 / 5_6 / 6_7
+│   │   ├── DatabaseConverters.kt           # Priority、RecurrenceType、Subtask、SyncStatus、SyncEntityType 型別轉換器
 │   │   ├── dao/                            # NoteDao, CategoryDao, ToDoDao, ReminderDao, TimeBlockDao, PomodoroDao, SyncTombstoneDao
-│   │   └── entity/                         # Note, Category, ToDo, Priority, RecurrenceRule, Reminder, TimeBlock, PomodoroRecord, SyncTombstone, SyncMetadata
+│   │   └── entity/                         # Note, NoteTrashLogic, Category, ToDo, Subtask, Priority, RecurrenceRule, Reminder, TimeBlock, PomodoroRecord, SyncTombstone, SyncMetadata
 │   ├── preferences/                        # DataStore 持久化封裝
 │   │   ├── ThemePreferences.kt             # 主題模式、按鍵色、月曆樣式、字體大小 (PersonalizationSettings)
 │   │   ├── NotificationPreferences.kt      # 全域通知總開關持久化
@@ -229,22 +230,23 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **20 個單元測試套件、共 97 項自動化測試案例**，涵蓋所有核心演算法、自動化重複任務計算、記事核取方塊解析、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化與合併、WCAG 色彩對比計算與桌面小工具邏輯：
+本專案包含 **21 個單元測試套件、共 106 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、待辦子任務拆解、自動化重複任務計算、記事核取方塊解析、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化與合併、WCAG 色彩對比計算與桌面小工具邏輯：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
 | `LunarCalendarFacadeTest` | 7 | 農曆全年換算、2024–2028 全部 120 個 VSOP87D 天文二十四節氣、閏月初一標籤、2060 位元表修正、台灣節慶與明日到期判定 |
 | `PriorityAndConvertersTest` | 5 | 優先級權重排序與 Room `DatabaseConverters`（含 `RecurrenceType`）雙向轉換 |
 | `RecurringTaskLogicTest` | 5 | 每天／每週／每月（含月底 31 日保留不偏移）下期計算、標籤格式與防重生成保護 |
-| `NoteRepositoryTest` | 9 | 記事空白標題/內文保存、`updatedAt` 更新、釘選排序、分類防重、刪除分類記事歸屬、全文搜尋與離線刪除墓碑 |
+| `SubtaskAndTrashLogicTest` | 4 | 30 天回收桶期限與剩餘天數、子任務增刪改排序與重複下期重置、`SubtaskCodec` JSON／雲端轉換、小工具排除回收桶與進度摘要 |
+| `NoteRepositoryTest` | 12 | 記事空白標題/內文保存、`updatedAt` 更新、釘選排序、回收桶軟刪除／一鍵還原／30 天自動清除／清空、分類防重、全文搜尋與離線墓碑 |
 | `NoteChecklistLogicTest` | 5 | 記事內嵌 Markdown 核取清單（`- [ ]` / `- [x]`）解析、切換、游標插入、換行延續與選字轉待辦標題萃取 |
-| `TaskRepositoryTest` | 5 | 待辦空白名稱攔截、進行中/已完成分離、優先級排序、重複任務完成自動建下期與防重複衍生、離線刪除墓碑 |
+| `TaskRepositoryTest` | 6 | 待辦空白名稱攔截、進行中/已完成分離、優先級排序、子任務勾選保留手動結案、重複任務自動建下期並重置子任務、離線刪除墓碑 |
 | `ReminderSchedulerLogicTest` | 5 | 過期時間攔截、未來時間允許、通知總開關關閉攔截與開機／更新後未過期提醒重排篩選測試 |
 | `ThemePreferencesTest` | 6 | 淺色/深色/系統模式、自訂按鍵色、月曆樣式、字體大小持久化與一鍵重設預設值 |
 | `NotificationPreferencesTest` | 1 | 全域通知總開關預設值與切換持久化驗證 |
 | `NoteDraftPreferencesTest` | 1 | 未保存記事草稿寫入、跨頁面讀取還原與儲存後清除驗證 |
 | `SyncConflictResolverTest` | 8 | 本機與雲端雙向新增、LWW 時間戳比對、本機/雲端刪除墓碑衝突與離線編輯復活決策 |
-| `CloudSyncManagerTest` | 4 | 本地優先上傳、雲端拉取合併、離線墓碑排隊與網路恢復自動上傳、個人化設定雲端同步 |
+| `CloudSyncManagerTest` | 5 | 本地優先上傳、雲端拉取合併、離線墓碑排隊與恢復自動上傳、回收桶狀態與子任務跨裝置同步、個人化設定雲端同步 |
 | `GoogleDriveSyncPayloadSerializerTest` | 2 | Google 雲端硬碟 JSON 快照之 64 位元整數、空值與各實體／墓碑來回序列化與異常防護 |
 | `GoogleDriveRemoteDataSourceTest` | 2 | Google Drive `appDataFolder` 建立與增量更新保留既有文件及 HTTP 401 授權提示 |
 | `ColorContrastUtilsTest` | 5 | WCAG 相對明度與對比度、淺底深字/深底白字自動切換、同色邊框判定、Hex 色碼解析、6 款月曆樣式防重色與週日紅字保持 |
@@ -269,9 +271,9 @@ com.example.notepad/
 ## 📚 專案文件導覽 (Documentation)
 
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
-- **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v6 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
+- **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v7 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_33`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_34`）之實作細節與驗收標準。
 
 ---
 
@@ -284,7 +286,7 @@ com.example.notepad/
 
 ### 常用 Gradle 指令
 ```bash
-# 1. 執行全部 97 項單元測試
+# 1. 執行全部 106 項單元測試
 ./gradlew testDebugUnitTest
 
 # 2. 建置 Debug APK

@@ -12,6 +12,7 @@ import com.example.notepad.data.local.entity.Note
 import com.example.notepad.data.local.entity.PomodoroRecord
 import com.example.notepad.data.local.entity.Priority
 import com.example.notepad.data.local.entity.Reminder
+import com.example.notepad.data.local.entity.Subtask
 import com.example.notepad.data.local.entity.SyncEntityType
 import com.example.notepad.data.local.entity.SyncStatus
 import com.example.notepad.data.local.entity.SyncTombstone
@@ -85,6 +86,10 @@ class CloudSyncManagerTest {
                     id = 1,
                     title = "提交報表",
                     priority = Priority.HIGH,
+                    subtasks = listOf(
+                        Subtask(id = "st-1", title = "彙整數據", isCompleted = true),
+                        Subtask(id = "st-2", title = "主管審核", isCompleted = false)
+                    ),
                     syncId = "todo-1"
                 )
             )
@@ -137,6 +142,50 @@ class CloudSyncManagerTest {
             assertFalse(device.syncPreferences.getSyncSettingsOnce().settingsSyncPending)
         } finally {
             device.close()
+        }
+    }
+
+    @Test
+    fun `trashed note state and todo subtasks sync bidirectionally between devices`() = runTest {
+        val remote = FakeCloudRemoteDataSource()
+        val deviceA = createDevice("deviceA", remote, initialOnline = true, sharedAccountId = "shared-trash-subtasks")
+        val deviceB = createDevice("deviceB", remote, initialOnline = true, sharedAccountId = "shared-trash-subtasks")
+        try {
+            val noteId = deviceA.noteRepository.insertNote(
+                Note(title = "回收桶測試記事", content = "內容", syncId = "note-trash-sync")
+            ).toInt()
+            val savedNote = deviceA.noteDao.getNoteByIdOnce(noteId)!!
+            deviceA.noteRepository.moveNoteToTrash(savedNote, trashedAt = 123_456L)
+
+            deviceA.taskRepository.insertToDo(
+                ToDo(
+                    title = "多步驟任務",
+                    subtasks = listOf(
+                        Subtask(id = "s-1", title = "步驟一", isCompleted = true),
+                        Subtask(id = "s-2", title = "步驟二", isCompleted = false)
+                    ),
+                    syncId = "todo-subtasks-sync"
+                )
+            )
+
+            assertTrue(deviceA.syncManager.syncNow(isManual = true).succeeded)
+            assertTrue(deviceB.syncManager.syncNow(isManual = true).succeeded)
+
+            val syncedNoteOnB = deviceB.noteDao.getNoteBySyncIdOnce("note-trash-sync")
+            assertNotNull(syncedNoteOnB)
+            assertEquals(123_456L, syncedNoteOnB?.deletedAt)
+            assertTrue(deviceB.noteRepository.allNotes.first().isEmpty())
+            assertEquals(1, deviceB.noteRepository.trashedNotes.first().size)
+
+            val syncedToDoOnB = deviceB.toDoDao.getToDoBySyncIdOnce("todo-subtasks-sync")
+            assertNotNull(syncedToDoOnB)
+            assertEquals(2, syncedToDoOnB?.subtasks?.size)
+            assertEquals("步驟一", syncedToDoOnB?.subtasks?.get(0)?.title)
+            assertTrue(syncedToDoOnB?.subtasks?.get(0)?.isCompleted == true)
+            assertFalse(syncedToDoOnB?.subtasks?.get(1)?.isCompleted == true)
+        } finally {
+            deviceA.close()
+            deviceB.close()
         }
     }
 
@@ -493,13 +542,18 @@ private class InMemoryNoteDao : NoteDao {
     private val flow = MutableStateFlow<List<Note>>(emptyList())
     private var nextId = 1
 
-    override fun getAllNotes(): Flow<List<Note>> = flow
+    override fun getAllNotes(): Flow<List<Note>> = flow.map { it.filterNot { n -> n.isTrashed } }
+    override fun getTrashedNotes(): Flow<List<Note>> = flow.map { it.filter { n -> n.isTrashed } }
+    override suspend fun getTrashedNotesOnce(): List<Note> = flow.value.filter { it.isTrashed }
+    override suspend fun getExpiredTrashedNotesOnce(cutoffMillis: Long): List<Note> =
+        flow.value.filter { it.deletedAt != null && it.deletedAt <= cutoffMillis }
     override fun getNotesByCategory(categoryId: Int): Flow<List<Note>> =
-        flow.map { it.filter { n -> n.categoryId == categoryId } }
+        flow.map { it.filter { n -> !n.isTrashed && n.categoryId == categoryId } }
     override fun getUncategorizedNotes(): Flow<List<Note>> =
-        flow.map { it.filter { n -> n.categoryId == null } }
-    override fun searchNotes(query: String): Flow<List<Note>> = flow
-    override fun searchNotesByCategory(query: String, categoryId: Int): Flow<List<Note>> = flow
+        flow.map { it.filter { n -> !n.isTrashed && n.categoryId == null } }
+    override fun searchNotes(query: String): Flow<List<Note>> = flow.map { it.filterNot { n -> n.isTrashed } }
+    override fun searchNotesByCategory(query: String, categoryId: Int): Flow<List<Note>> =
+        flow.map { it.filter { n -> !n.isTrashed && n.categoryId == categoryId } }
     override fun getNoteById(id: Int): Flow<Note?> = flow.map { it.find { n -> n.id == id } }
     override suspend fun getNoteByIdOnce(id: Int): Note? = flow.value.find { it.id == id }
 

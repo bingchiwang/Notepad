@@ -5,6 +5,7 @@ import com.example.notepad.data.local.dao.NoteDao
 import com.example.notepad.data.local.dao.SyncTombstoneDao
 import com.example.notepad.data.local.entity.Category
 import com.example.notepad.data.local.entity.Note
+import com.example.notepad.data.local.entity.NoteTrashLogic
 import com.example.notepad.data.local.entity.SyncEntityType
 import com.example.notepad.data.local.entity.SyncStatus
 import com.example.notepad.data.local.entity.SyncTombstone
@@ -26,8 +27,11 @@ class NoteRepository(
 
     // === 記事查詢與管理 ===
 
-    /** 所有記事串流（釘選優先，其次依最新修改時間降冪排列） */
+    /** 所有有效記事串流（排除回收桶；釘選優先，其次依最新修改時間降冪排列） */
     val allNotes: Flow<List<Note>> = noteDao.getAllNotes()
+
+    /** 回收桶記事串流（依移入回收桶時間降冪排列，保留 30 天後自動永久清除） */
+    val trashedNotes: Flow<List<Note>> = noteDao.getTrashedNotes()
 
     fun getNotesByCategory(categoryId: Int): Flow<List<Note>> {
         return noteDao.getNotesByCategory(categoryId)
@@ -108,9 +112,44 @@ class NoteRepository(
     }
 
     /**
-     * 刪除記事（同步記錄刪除墓碑供雲端同步刪除）
+     * 將記事移至回收桶（軟刪除：保留 30 天，取消釘選並標記待同步，使跨裝置同步反映回收桶狀態）
      */
-    suspend fun deleteNote(
+    suspend fun moveNoteToTrash(
+        note: Note,
+        trashedAt: Long = System.currentTimeMillis()
+    ) {
+        noteDao.updateNote(
+            note.copy(
+                isPinned = false,
+                deletedAt = trashedAt,
+                updatedAt = trashedAt,
+                syncStatus = SyncStatus.PENDING_UPLOAD
+            )
+        )
+        onLocalDataChanged?.invoke()
+    }
+
+    /**
+     * 從回收桶一鍵還原記事至正常清單（清除 deletedAt 並標記待同步）
+     */
+    suspend fun restoreNoteFromTrash(
+        note: Note,
+        restoredAt: Long = System.currentTimeMillis()
+    ) {
+        noteDao.updateNote(
+            note.copy(
+                deletedAt = null,
+                updatedAt = restoredAt,
+                syncStatus = SyncStatus.PENDING_UPLOAD
+            )
+        )
+        onLocalDataChanged?.invoke()
+    }
+
+    /**
+     * 永久刪除單篇記事（同步記錄刪除墓碑供雲端永久刪除，無法復原）
+     */
+    suspend fun permanentlyDeleteNote(
         note: Note,
         deletedAt: Long = System.currentTimeMillis()
     ) {
@@ -123,6 +162,63 @@ class NoteRepository(
         )
         noteDao.deleteNote(note)
         onLocalDataChanged?.invoke()
+    }
+
+    /**
+     * 清空回收桶中所有記事（寫入刪除墓碑並永久移除）
+     * @return 實際永久清除的記事筆數
+     */
+    suspend fun emptyTrash(
+        deletedAt: Long = System.currentTimeMillis()
+    ): Int {
+        val trashed = noteDao.getTrashedNotesOnce()
+        if (trashed.isEmpty()) return 0
+        trashed.forEach { note ->
+            syncTombstoneDao?.upsertTombstone(
+                SyncTombstone(
+                    entityType = SyncEntityType.NOTE,
+                    syncId = note.syncId,
+                    deletedAt = deletedAt
+                )
+            )
+            noteDao.deleteNote(note)
+        }
+        onLocalDataChanged?.invoke()
+        return trashed.size
+    }
+
+    /**
+     * 自動清除回收桶中已超過 30 天保留期限的過期記事
+     * @return 本次自動永久清除的記事筆數
+     */
+    suspend fun purgeExpiredTrashedNotes(
+        nowMillis: Long = System.currentTimeMillis()
+    ): Int {
+        val cutoff = NoteTrashLogic.expirationCutoffMillis(nowMillis)
+        val expired = noteDao.getExpiredTrashedNotesOnce(cutoff)
+        if (expired.isEmpty()) return 0
+        expired.forEach { note ->
+            syncTombstoneDao?.upsertTombstone(
+                SyncTombstone(
+                    entityType = SyncEntityType.NOTE,
+                    syncId = note.syncId,
+                    deletedAt = nowMillis
+                )
+            )
+            noteDao.deleteNote(note)
+        }
+        onLocalDataChanged?.invoke()
+        return expired.size
+    }
+
+    /**
+     * 永久刪除記事（相容舊呼叫端，委派至 [permanentlyDeleteNote]）
+     */
+    suspend fun deleteNote(
+        note: Note,
+        deletedAt: Long = System.currentTimeMillis()
+    ) {
+        permanentlyDeleteNote(note, deletedAt)
     }
 
     // === 分類查詢與管理 ===

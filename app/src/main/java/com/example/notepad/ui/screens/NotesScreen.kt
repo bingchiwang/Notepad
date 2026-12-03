@@ -13,11 +13,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.*
@@ -33,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.notepad.data.local.entity.Category
 import com.example.notepad.data.local.entity.Note
+import com.example.notepad.data.local.entity.NoteTrashLogic
 import com.example.notepad.data.preferences.NoteDraft
 import com.example.notepad.data.preferences.NoteDraftPreferences
 import com.example.notepad.data.repository.NoteRepository
@@ -64,16 +68,20 @@ fun NotesScreen(
     val coroutineScope = rememberCoroutineScope()
 
     var searchQuery by remember { mutableStateOf("") }
-    // null = 全部, -1 = 未分類, >0 = 特定分類 ID
+    // null = 全部, -1 = 未分類, -2 = 回收桶, >0 = 特定分類 ID
     var selectedCategoryFilter by remember { mutableStateOf<Int?>(null) }
+    val isTrashMode = selectedCategoryFilter == -2
 
     val categories by noteRepository.allCategories.collectAsState(initial = emptyList())
     val categoryMap = remember(categories) { categories.associateBy { it.id } }
+    val trashedNotes by noteRepository.trashedNotes.collectAsState(initial = emptyList())
 
     val activeDraft by noteDraftPreferences.draftFlow.collectAsState(initial = NoteDraft())
 
     val notesFlow = remember(searchQuery, selectedCategoryFilter) {
-        if (searchQuery.isNotBlank()) {
+        if (selectedCategoryFilter == -2) {
+            noteRepository.trashedNotes
+        } else if (searchQuery.isNotBlank()) {
             val targetCategoryId = selectedCategoryFilter?.takeIf { it > 0 }
             noteRepository.searchNotes(searchQuery, targetCategoryId)
         } else {
@@ -86,29 +94,43 @@ fun NotesScreen(
     }
     val rawNotes by notesFlow.collectAsState(initial = emptyList())
 
-    // 若使用者在「未分類」篩選條件下進行搜尋，於端側精確保留未分類結果
+    // 端側細部篩選（未分類搜尋／回收桶搜尋）
     val displayedNotes = remember(rawNotes, searchQuery, selectedCategoryFilter) {
-        if (searchQuery.isNotBlank() && selectedCategoryFilter == -1) {
-            rawNotes.filter { it.categoryId == null }
-        } else {
-            rawNotes
+        val trimmed = searchQuery.trim()
+        when {
+            selectedCategoryFilter == -2 && trimmed.isNotEmpty() -> {
+                rawNotes.filter {
+                    it.title.contains(trimmed, ignoreCase = true) ||
+                        it.content.contains(trimmed, ignoreCase = true)
+                }
+            }
+
+            trimmed.isNotEmpty() && selectedCategoryFilter == -1 -> {
+                rawNotes.filter { it.categoryId == null }
+            }
+
+            else -> rawNotes
         }
     }
 
     var showCategoryManagerDialog by remember { mutableStateOf(false) }
     var deletingNote by remember { mutableStateOf<Note?>(null) }
+    var permanentlyDeletingNote by remember { mutableStateOf<Note?>(null) }
+    var showEmptyTrashConfirm by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onAddNoteClick,
-                containerColor = AppButtonThemeDefaults.fabContainerColor(),
-                contentColor = AppButtonThemeDefaults.fabContentColor(),
-                icon = { Icon(Icons.Default.Add, contentDescription = "新增記事") },
-                text = { Text("新增記事") }
-            )
+            if (!isTrashMode) {
+                ExtendedFloatingActionButton(
+                    onClick = onAddNoteClick,
+                    containerColor = AppButtonThemeDefaults.fabContainerColor(),
+                    contentColor = AppButtonThemeDefaults.fabContentColor(),
+                    icon = { Icon(Icons.Default.Add, contentDescription = "新增記事") },
+                    text = { Text("新增記事") }
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -122,7 +144,9 @@ fun NotesScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("搜尋記事標題或內文...") },
+                placeholder = {
+                    Text(if (isTrashMode) "搜尋回收桶記事..." else "搜尋記事標題或內文...")
+                },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.Search,
@@ -183,6 +207,30 @@ fun NotesScreen(
                     )
                 }
                 item {
+                    FilterChip(
+                        selected = isTrashMode,
+                        onClick = {
+                            selectedCategoryFilter = if (isTrashMode) null else -2
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.DeleteSweep,
+                                contentDescription = "回收桶",
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                if (trashedNotes.isNotEmpty()) {
+                                    "回收桶 (${trashedNotes.size})"
+                                } else {
+                                    "回收桶"
+                                }
+                            )
+                        }
+                    )
+                }
+                item {
                     AssistChip(
                         onClick = { showCategoryManagerDialog = true },
                         leadingIcon = {
@@ -197,8 +245,49 @@ fun NotesScreen(
                 }
             }
 
+            // === 回收桶保留期限與清空提示橫幅 ===
+            if (isTrashMode) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "🗑️ 記事回收桶",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = "移入回收桶的記事將保留 ${NoteTrashLogic.RETENTION_DAYS} 天，逾期自動永久清除。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                        if (trashedNotes.isNotEmpty()) {
+                            TextButton(
+                                onClick = { showEmptyTrashConfirm = true },
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                )
+                            ) {
+                                Text("清空回收桶", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
+
             // === 4.1 未保存草稿恢復提示橫幅 ===
-            if (activeDraft.hasActiveDraft) {
+            if (!isTrashMode && activeDraft.hasActiveDraft) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
@@ -277,8 +366,16 @@ fun NotesScreen(
                             actionLabel = "清除搜尋條件",
                             onActionClick = {
                                 searchQuery = ""
-                                selectedCategoryFilter = null
+                                if (!isTrashMode) selectedCategoryFilter = null
                             }
+                        )
+                    } else if (isTrashMode) {
+                        AppEmptyStateCard(
+                            icon = Icons.Default.DeleteSweep,
+                            title = "回收桶目前是空的",
+                            subtitle = "刪除的記事會先保留於此 ${NoteTrashLogic.RETENTION_DAYS} 天，期間隨時可一鍵還原。",
+                            actionLabel = "返回全部記事",
+                            onActionClick = { selectedCategoryFilter = null }
                         )
                     } else {
                         AppEmptyStateCard(
@@ -304,26 +401,45 @@ fun NotesScreen(
                 ) {
                     items(displayedNotes, key = { it.id }) { note ->
                         val category = note.categoryId?.let { categoryMap[it] }
-                        NoteCard(
-                            note = note,
-                            categoryName = category?.name,
-                            categoryColor = category?.color?.let { Color(it) },
-                            onClick = { onNoteClick(note.id) },
-                            onTogglePin = {
-                                coroutineScope.launch {
-                                    try {
-                                        noteRepository.toggleNotePinned(note)
-                                        showFeedback(
-                                            context,
-                                            if (!note.isPinned) "已釘選至列表前方" else "已取消釘選"
-                                        )
-                                    } catch (e: Exception) {
-                                        showFeedback(context, "操作失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                        if (isTrashMode) {
+                            TrashedNoteCard(
+                                note = note,
+                                categoryName = category?.name,
+                                categoryColor = category?.color?.let { Color(it) },
+                                onRestore = {
+                                    coroutineScope.launch {
+                                        try {
+                                            noteRepository.restoreNoteFromTrash(note)
+                                            showFeedback(context, "已從回收桶還原記事")
+                                        } catch (e: Exception) {
+                                            showFeedback(context, "還原失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                                        }
                                     }
-                                }
-                            },
-                            onDelete = { deletingNote = note }
-                        )
+                                },
+                                onPermanentDelete = { permanentlyDeletingNote = note }
+                            )
+                        } else {
+                            NoteCard(
+                                note = note,
+                                categoryName = category?.name,
+                                categoryColor = category?.color?.let { Color(it) },
+                                onClick = { onNoteClick(note.id) },
+                                onTogglePin = {
+                                    coroutineScope.launch {
+                                        try {
+                                            noteRepository.toggleNotePinned(note)
+                                            showFeedback(
+                                                context,
+                                                if (!note.isPinned) "已釘選至列表前方" else "已取消釘選"
+                                            )
+                                        } catch (e: Exception) {
+                                            showFeedback(context, "操作失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                                        }
+                                    }
+                                },
+                                onDelete = { deletingNote = note }
+                            )
+                        }
                     }
 
                     item {
@@ -334,25 +450,74 @@ fun NotesScreen(
         }
     }
 
-    // === 刪除記事二次確認對話框（操作規範 3） ===
+    // === 移至回收桶二次確認對話框（操作規範 3） ===
     deletingNote?.let { noteToDelete ->
+        val displayName = noteToDelete.title.ifBlank { "無標題記事" }
         ConfirmDeleteDialog(
-            itemName = noteToDelete.title.ifBlank { "無標題記事" },
+            itemName = displayName,
+            title = "移至回收桶",
+            message = "確定要將「$displayName」移至回收桶嗎？記事將於回收桶保留 ${NoteTrashLogic.RETENTION_DAYS} 天，期間隨時可一鍵還原。",
+            confirmText = "移至回收桶",
             onConfirm = {
                 coroutineScope.launch {
                     try {
-                        noteRepository.deleteNote(noteToDelete)
+                        noteRepository.moveNoteToTrash(noteToDelete)
                         if (activeDraft.hasActiveDraft && activeDraft.editingNoteId == noteToDelete.id) {
                             noteDraftPreferences.clearDraft()
                         }
-                        showFeedback(context, "已刪除記事")
+                        showFeedback(context, "已移至回收桶（${NoteTrashLogic.RETENTION_DAYS} 天內可還原）")
                         deletingNote = null
+                    } catch (e: Exception) {
+                        showFeedback(context, "移至回收桶失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                    }
+                }
+            },
+            onDismiss = { deletingNote = null }
+        )
+    }
+
+    // === 回收桶永久刪除單篇記事二次確認對話框 ===
+    permanentlyDeletingNote?.let { noteToPurge ->
+        val displayName = noteToPurge.title.ifBlank { "無標題記事" }
+        ConfirmDeleteDialog(
+            itemName = displayName,
+            title = "永久刪除記事",
+            message = "確定要永久刪除「$displayName」嗎？此操作將無法復原。",
+            confirmText = "永久刪除",
+            onConfirm = {
+                coroutineScope.launch {
+                    try {
+                        noteRepository.permanentlyDeleteNote(noteToPurge)
+                        showFeedback(context, "已永久刪除記事")
+                        permanentlyDeletingNote = null
                     } catch (e: Exception) {
                         showFeedback(context, "刪除失敗: ${e.localizedMessage ?: "發生錯誤"}")
                     }
                 }
             },
-            onDismiss = { deletingNote = null }
+            onDismiss = { permanentlyDeletingNote = null }
+        )
+    }
+
+    // === 清空回收桶二次確認對話框 ===
+    if (showEmptyTrashConfirm) {
+        ConfirmDeleteDialog(
+            itemName = "回收桶內全部 ${trashedNotes.size} 篇記事",
+            title = "清空回收桶",
+            message = "確定要永久刪除回收桶內的全部 ${trashedNotes.size} 篇記事嗎？此操作將無法復原。",
+            confirmText = "全部永久刪除",
+            onConfirm = {
+                coroutineScope.launch {
+                    try {
+                        val removedCount = noteRepository.emptyTrash()
+                        showFeedback(context, "已永久清空 $removedCount 篇回收桶記事")
+                        showEmptyTrashConfirm = false
+                    } catch (e: Exception) {
+                        showFeedback(context, "清空失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                    }
+                }
+            },
+            onDismiss = { showEmptyTrashConfirm = false }
         )
     }
 
@@ -368,6 +533,132 @@ fun NotesScreen(
             },
             onDismiss = { showCategoryManagerDialog = false }
         )
+    }
+}
+
+/**
+ * 回收桶記事卡片元件（顯示剩餘保留天數、分類標籤，並提供「還原」與「永久刪除」快捷操作）
+ */
+@Composable
+fun TrashedNoteCard(
+    note: Note,
+    categoryName: String?,
+    categoryColor: Color?,
+    onRestore: () -> Unit,
+    onPermanentDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val deletedAtMillis = note.deletedAt ?: note.updatedAt
+    val remainingLabel = remember(deletedAtMillis) {
+        NoteTrashLogic.formatRemainingLabel(deletedAtMillis)
+    }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = note.title.ifBlank { "（無標題）" },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                ) {
+                    Text(
+                        text = remainingLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            if (note.content.isNotBlank()) {
+                Text(
+                    text = note.content,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (categoryName != null && categoryColor != null) {
+                        ColorTag(text = categoryName, tagColor = categoryColor)
+                    }
+                    Text(
+                        text = "移入於 ${DateFormatter.formatDateTime(deletedAtMillis)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onPermanentDelete,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteForever,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("永久刪除")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                FilledTonalButton(
+                    onClick = onRestore,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Restore,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("還原記事")
+                }
+            }
+        }
     }
 }
 

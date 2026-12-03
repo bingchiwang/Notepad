@@ -247,6 +247,7 @@ object RecurringTaskLogic {
             recurrenceDayOfWeek = effectiveDayOfWeek,
             recurrenceDayOfMonth = effectiveDayOfMonth,
             nextOccurrenceGenerated = false,
+            subtasks = SubtaskLogic.resetForNextOccurrence(completedToDo.subtasks),
             syncId = UUID.randomUUID().toString(),
             updatedAt = completedAtMillis,
             syncStatus = SyncStatus.PENDING_UPLOAD

@@ -13,6 +13,7 @@ import com.example.notepad.data.local.entity.PomodoroRecord
 import com.example.notepad.data.local.entity.Priority
 import com.example.notepad.data.local.entity.RecurrenceType
 import com.example.notepad.data.local.entity.Reminder
+import com.example.notepad.data.local.entity.SubtaskCodec
 import com.example.notepad.data.local.entity.SyncEntityType
 import com.example.notepad.data.local.entity.SyncStatus
 import com.example.notepad.data.local.entity.SyncTombstone
@@ -940,7 +941,8 @@ class CloudSyncManager(
             "isPinned" to isPinned,
             "categorySyncId" to categorySyncId,
             "color" to color,
-            "createdAt" to createdAt
+            "createdAt" to createdAt,
+            "deletedAt" to deletedAt
         )
     )
 
@@ -958,6 +960,7 @@ class CloudSyncManager(
             color = (payload["color"] as? Number)?.toLong() ?: 0xFF2196F3L,
             createdAt = (payload["createdAt"] as? Number)?.toLong() ?: updatedAt,
             updatedAt = updatedAt,
+            deletedAt = (payload["deletedAt"] as? Number)?.toLong(),
             syncId = syncId,
             syncStatus = SyncStatus.SYNCED
         )
@@ -980,7 +983,8 @@ class CloudSyncManager(
             "recurrenceType" to recurrenceType.code,
             "recurrenceDayOfWeek" to recurrenceDayOfWeek,
             "recurrenceDayOfMonth" to recurrenceDayOfMonth,
-            "nextOccurrenceGenerated" to nextOccurrenceGenerated
+            "nextOccurrenceGenerated" to nextOccurrenceGenerated,
+            "subtasks" to SubtaskCodec.toPayloadList(subtasks)
         )
     )
 
@@ -1002,6 +1006,7 @@ class CloudSyncManager(
             recurrenceDayOfWeek = (payload["recurrenceDayOfWeek"] as? Number)?.toInt(),
             recurrenceDayOfMonth = (payload["recurrenceDayOfMonth"] as? Number)?.toInt(),
             nextOccurrenceGenerated = (payload["nextOccurrenceGenerated"] as? Boolean) ?: false,
+            subtasks = SubtaskCodec.fromPayload(payload["subtasks"]),
             syncId = syncId,
             updatedAt = updatedAt,
             syncStatus = SyncStatus.SYNCED

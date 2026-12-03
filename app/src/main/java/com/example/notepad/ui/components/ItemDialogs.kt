@@ -9,9 +9,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,7 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -27,6 +34,8 @@ import com.example.notepad.data.local.entity.Priority
 import com.example.notepad.data.local.entity.RecurrenceType
 import com.example.notepad.data.local.entity.RecurringTaskLogic
 import com.example.notepad.data.local.entity.Reminder
+import com.example.notepad.data.local.entity.Subtask
+import com.example.notepad.data.local.entity.SubtaskLogic
 import com.example.notepad.data.local.entity.TimeBlock
 import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.ui.theme.CalendarThemeResolver
@@ -550,7 +559,145 @@ fun RecurrenceSelectorSection(
 }
 
 /**
- * 新增待辦事項共用對話框（支援規範 4.2：非空驗證、高/中/低優先級、截止日期分離管理與重複規則）
+ * 共用待辦子任務編輯區段（供新增與編輯待辦對話框重用，支援新增、勾選、上下排序與刪除）
+ */
+@Composable
+private fun SubtasksEditorSection(
+    subtasks: List<Subtask>,
+    onSubtasksChange: (List<Subtask>) -> Unit,
+    allowToggle: Boolean = false
+) {
+    var draftSubtaskTitle by remember { mutableStateOf("") }
+
+    fun submitDraft() {
+        val next = SubtaskLogic.addSubtask(subtasks, draftSubtaskTitle)
+        if (next.size != subtasks.size) {
+            onSubtasksChange(next)
+            draftSubtaskTitle = ""
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "🧩 任務拆解步驟 (${subtasks.size})",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            OutlinedTextField(
+                value = draftSubtaskTitle,
+                onValueChange = { draftSubtaskTitle = it },
+                placeholder = { Text("輸入子任務步驟（選填）") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submitDraft() }),
+                modifier = Modifier.weight(1f)
+            )
+            FilledTonalIconButton(
+                onClick = { submitDraft() },
+                enabled = draftSubtaskTitle.isNotBlank()
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "新增子任務")
+            }
+        }
+
+        if (subtasks.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    subtasks.forEachIndexed { index, subtask ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (allowToggle) {
+                                Checkbox(
+                                    checked = subtask.isCompleted,
+                                    onCheckedChange = {
+                                        onSubtasksChange(SubtaskLogic.toggleSubtask(subtasks, subtask.id))
+                                    },
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            } else {
+                                Text(
+                                    text = "${index + 1}.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(start = 4.dp, end = 2.dp)
+                                )
+                            }
+
+                            Text(
+                                text = subtask.title,
+                                style = MaterialTheme.typography.bodySmall,
+                                textDecoration = if (subtask.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                                color = if (subtask.isCompleted) {
+                                    MaterialTheme.colorScheme.outline
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            if (subtasks.size > 1) {
+                                IconButton(
+                                    onClick = { onSubtasksChange(SubtaskLogic.moveSubtask(subtasks, index, index - 1)) },
+                                    enabled = index > 0,
+                                    modifier = Modifier.size(26.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardArrowUp,
+                                        contentDescription = "上移步驟",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onSubtasksChange(SubtaskLogic.moveSubtask(subtasks, index, index + 1)) },
+                                    enabled = index < subtasks.lastIndex,
+                                    modifier = Modifier.size(26.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardArrowDown,
+                                        contentDescription = "下移步驟",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+
+                            IconButton(
+                                onClick = { onSubtasksChange(SubtaskLogic.removeSubtask(subtasks, subtask.id)) },
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "移除子任務",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 新增待辦事項共用對話框（支援規範 4.2：非空驗證、高/中/低優先級、截止日期分離管理、重複規則與子任務拆解）
  */
 @Composable
 fun AddToDoDialog(
@@ -565,6 +712,7 @@ fun AddToDoDialog(
     var tag by remember { mutableStateOf("日常") }
     var selectedColor by remember { mutableLongStateOf(PRESET_COLORS.first().colorLong) }
     var selectedPriority by remember { mutableStateOf(Priority.MEDIUM) }
+    var subtasks by remember { mutableStateOf<List<Subtask>>(emptyList()) }
     var showTitleError by remember { mutableStateOf(false) }
 
     val defaultCal = remember(initialDueDateMillis) {
@@ -755,6 +903,12 @@ fun AddToDoDialog(
                     }
                 )
 
+                SubtasksEditorSection(
+                    subtasks = subtasks,
+                    onSubtasksChange = { subtasks = it },
+                    allowToggle = false
+                )
+
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = "色彩標記：",
@@ -804,7 +958,8 @@ fun AddToDoDialog(
                                         } else null,
                                         recurrenceDayOfMonth = if (recurrenceType == RecurrenceType.MONTHLY) {
                                             recurrenceDayOfMonth
-                                        } else null
+                                        } else null,
+                                        subtasks = subtasks
                                     )
                                 )
                             }
@@ -1495,6 +1650,7 @@ fun EditToDoDialog(
     var tag by remember { mutableStateOf(toDo.tag) }
     var selectedColor by remember { mutableLongStateOf(toDo.color) }
     var selectedPriority by remember { mutableStateOf(toDo.priority) }
+    var subtasks by remember { mutableStateOf(toDo.subtasks) }
     var showTitleError by remember { mutableStateOf(false) }
 
     val initialCal = remember(toDo.dueDate) {
@@ -1611,6 +1767,12 @@ fun EditToDoDialog(
                     onDayOfMonthChange = { recurrenceDayOfMonth = it }
                 )
 
+                SubtasksEditorSection(
+                    subtasks = subtasks,
+                    onSubtasksChange = { subtasks = it },
+                    allowToggle = true
+                )
+
                 OutlinedTextField(
                     value = tag,
                     onValueChange = { tag = it },
@@ -1673,7 +1835,8 @@ fun EditToDoDialog(
                                             toDo.nextOccurrenceGenerated
                                         } else {
                                             false
-                                        }
+                                        },
+                                        subtasks = subtasks
                                     )
                                 )
                             }

@@ -4,31 +4,44 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.notepad.calendar.LunarCalendarFacade
 import com.example.notepad.data.local.entity.Priority
 import com.example.notepad.data.local.entity.RecurringTaskLogic
 import com.example.notepad.data.local.entity.Reminder
+import com.example.notepad.data.local.entity.SubtaskLogic
 import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.data.repository.TaskRepository
 import com.example.notepad.reminder.ReminderScheduler
@@ -289,6 +302,16 @@ fun TaskScreen(
                                 isCompleted = toDo.isCompleted,
                                 dueDateText = dueDateString,
                                 recurrenceText = recurrenceLabel.takeIf { it.isNotEmpty() },
+                                subtasks = toDo.subtasks,
+                                onToggleSubtask = { subtaskId ->
+                                    coroutineScope.launch {
+                                        try {
+                                            taskRepository.toggleSubtask(toDo, subtaskId)
+                                        } catch (e: Exception) {
+                                            showFeedback(context, "子任務更新失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                                        }
+                                    }
+                                },
                                 onClick = { onTaskClick(toDo.id) },
                                 onCheckedChange = { checked ->
                                     coroutineScope.launch {
@@ -559,6 +582,7 @@ fun TaskDetailScreen(
     var editingLinkedReminder by remember { mutableStateOf<Reminder?>(null) }
     var deletingLinkedReminder by remember { mutableStateOf<Reminder?>(null) }
     var showAddLinkedReminder by remember { mutableStateOf(false) }
+    var newSubtaskTitle by remember { mutableStateOf("") }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -568,6 +592,7 @@ fun TaskDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -674,6 +699,216 @@ fun TaskDetailScreen(
                         text = if (task.isCompleted) "已完成" else "尚未完成",
                         style = MaterialTheme.typography.bodyMedium
                     )
+                }
+
+                // === 任務拆解子步驟管理區段 ===
+                val subtaskProgress = remember(task.subtasks) { SubtaskLogic.computeProgress(task.subtasks) }
+                val progressTint = if (subtaskProgress.isAllCompleted) {
+                    Color(0xFF16A34A)
+                } else {
+                    MaterialTheme.colorScheme.primary
+                }
+                fun submitNewSubtask() {
+                    val draft = newSubtaskTitle.trim()
+                    if (draft.isEmpty()) return
+                    coroutineScope.launch {
+                        try {
+                            if (taskRepository.addSubtask(task, draft)) {
+                                newSubtaskTitle = ""
+                                showFeedback(context, "已新增子任務步驟")
+                            }
+                        } catch (e: Exception) {
+                            showFeedback(context, "新增子任務失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                        }
+                    }
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🧩 任務拆解步驟 (${task.subtasks.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (task.subtasks.isNotEmpty()) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = progressTint.copy(alpha = 0.12f)
+                                ) {
+                                    Text(
+                                        text = if (subtaskProgress.isAllCompleted) {
+                                            "✓ 全部完成 (${subtaskProgress.summaryLabel})"
+                                        } else {
+                                            "進度 ${subtaskProgress.summaryLabel}"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = progressTint,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (task.subtasks.isNotEmpty()) {
+                            LinearProgressIndicator(
+                                progress = { subtaskProgress.fraction },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(7.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                                color = progressTint,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = newSubtaskTitle,
+                                onValueChange = { newSubtaskTitle = it },
+                                placeholder = { Text("輸入並拆解下一個步驟...") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { submitNewSubtask() }),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            FilledTonalIconButton(
+                                onClick = { submitNewSubtask() },
+                                enabled = newSubtaskTitle.isNotBlank()
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = "新增子步驟")
+                            }
+                        }
+
+                        if (task.subtasks.isEmpty()) {
+                            Text(
+                                text = "尚未拆解子步驟（完成所有子步驟後仍需手動勾選主待辦結案）",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                task.subtasks.forEachIndexed { index, subtask ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                coroutineScope.launch {
+                                                    try {
+                                                        taskRepository.toggleSubtask(task, subtask.id)
+                                                    } catch (e: Exception) {
+                                                        showFeedback(context, "更新子步驟失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                                                    }
+                                                }
+                                            }
+                                            .padding(vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Checkbox(
+                                            checked = subtask.isCompleted,
+                                            onCheckedChange = {
+                                                coroutineScope.launch {
+                                                    try {
+                                                        taskRepository.toggleSubtask(task, subtask.id)
+                                                    } catch (e: Exception) {
+                                                        showFeedback(context, "更新子步驟失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.size(32.dp)
+                                        )
+                                        Text(
+                                            text = subtask.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            textDecoration = if (subtask.isCompleted) {
+                                                TextDecoration.LineThrough
+                                            } else {
+                                                TextDecoration.None
+                                            },
+                                            color = if (subtask.isCompleted) {
+                                                MaterialTheme.colorScheme.outline
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (task.subtasks.size > 1) {
+                                            IconButton(
+                                                onClick = {
+                                                    coroutineScope.launch {
+                                                        taskRepository.moveSubtask(task, index, index - 1)
+                                                    }
+                                                },
+                                                enabled = index > 0,
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.KeyboardArrowUp,
+                                                    contentDescription = "上移",
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    coroutineScope.launch {
+                                                        taskRepository.moveSubtask(task, index, index + 1)
+                                                    }
+                                                },
+                                                enabled = index < task.subtasks.lastIndex,
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.KeyboardArrowDown,
+                                                    contentDescription = "下移",
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                coroutineScope.launch {
+                                                    try {
+                                                        taskRepository.removeSubtask(task, subtask.id)
+                                                        showFeedback(context, "已移除子步驟")
+                                                    } catch (e: Exception) {
+                                                        showFeedback(context, "移除失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = "刪除子步驟",
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 HorizontalDivider()

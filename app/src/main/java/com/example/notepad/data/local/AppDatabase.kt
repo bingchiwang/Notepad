@@ -23,7 +23,7 @@ import com.example.notepad.data.local.entity.TimeBlock
 import com.example.notepad.data.local.entity.ToDo
 
 /**
- * 應用程式核心 Room 資料庫（v5：新增雲端同步欄位 syncId / syncStatus / updatedAt 與離線刪除墓碑表）
+ * 應用程式核心 Room 資料庫（v7：新增記事回收桶 `deletedAt` 與待辦子任務拆解 `subtasks` 欄位）
  */
 @Database(
     entities = [
@@ -35,7 +35,7 @@ import com.example.notepad.data.local.entity.ToDo
         Category::class,
         SyncTombstone::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(DatabaseConverters::class)
@@ -173,6 +173,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v6 升級至 v7 之結構遷移：
+         * - 為記事 (`notes`) 新增回收桶軟刪除時間戳欄位 (`deletedAt`)
+         * - 為待辦事項 (`todos`) 新增子任務拆解 JSON 欄位 (`subtasks`)
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `notes` ADD COLUMN `deletedAt` INTEGER")
+                db.execSQL("ALTER TABLE `todos` ADD COLUMN `subtasks` TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -180,7 +192,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "notepad_database"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                 INSTANCE = instance

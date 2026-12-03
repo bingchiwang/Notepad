@@ -761,20 +761,24 @@ fun NoteEditorScreen(
 
     if (showDeleteConfirm) {
         loadedNote?.let { targetNote ->
+            val displayName = targetNote.title.ifBlank { "無標題記事" }
             ConfirmDeleteDialog(
-                itemName = targetNote.title.ifBlank { "無標題記事" },
+                itemName = displayName,
+                title = "移至回收桶",
+                message = "確定要將「$displayName」移至回收桶嗎？記事將於回收桶保留 30 天，期間隨時可一鍵還原。",
+                confirmText = "移至回收桶",
                 onConfirm = {
                     coroutineScope.launch {
                         try {
                             hasSavedOrDiscarded = true
-                            noteRepository.deleteNote(targetNote)
+                            noteRepository.moveNoteToTrash(targetNote)
                             noteDraftPreferences.clearDraft()
-                            showFeedback(context, "已刪除記事")
+                            showFeedback(context, "已移至回收桶（30 天內可還原）")
                             showDeleteConfirm = false
                             onNavigateBack()
                         } catch (e: Exception) {
                             hasSavedOrDiscarded = false
-                            showFeedback(context, "刪除失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                            showFeedback(context, "移至回收桶失敗: ${e.localizedMessage ?: "發生錯誤"}")
                         }
                     }
                 },

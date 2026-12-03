@@ -237,6 +237,7 @@ object CalendarWidgetLogic {
             .groupBy { dateNormalizer(it.dueDate!!) }
 
         val groupedNotes = notes
+            .filterNot { it.isTrashed }
             .groupBy { dateNormalizer(it.createdAt) }
 
         val allDays = (groupedTodos.keys + groupedNotes.keys).distinct()
