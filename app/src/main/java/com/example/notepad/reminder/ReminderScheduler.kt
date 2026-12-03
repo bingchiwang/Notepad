@@ -2,6 +2,7 @@ package com.example.notepad.reminder
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -107,6 +108,7 @@ object ReminderScheduler {
             putExtra(ReminderReceiver.EXTRA_REMINDER_ID, reminder.id)
             putExtra(ReminderReceiver.EXTRA_REMINDER_TITLE, reminder.title)
             putExtra(ReminderReceiver.EXTRA_REMINDER_MESSAGE, reminder.message)
+            putExtra(ReminderReceiver.EXTRA_LINKED_TODO_ID, reminder.linkedToDoId ?: -1)
         }
 
         val pendingIntent = PendingIntent.getBroadcast(
@@ -138,7 +140,7 @@ object ReminderScheduler {
     }
 
     /**
-     * 取消指定 ID 之鬧鐘通知排程
+     * 取消指定 ID 之鬧鐘通知排程並一併清除通知列上已顯示之對應通知
      */
     fun cancelReminder(context: Context, reminderId: Int) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
@@ -155,6 +157,47 @@ object ReminderScheduler {
             alarmManager.cancel(pendingIntent)
             pendingIntent.cancel()
         }
+        dismissNotification(context, reminderId)
+    }
+
+    /**
+     * 關閉通知列上對應 reminderId 之通知卡片
+     */
+    fun dismissNotification(context: Context, reminderId: Int) {
+        val notificationManager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        notificationManager.cancel(reminderId)
+    }
+
+    /**
+     * 快速延後提醒（Snooze）：更新提醒時間、重置 `isFired = false` 並重新排定系統鬧鐘
+     * @return 更新後的 [Reminder] 與是否已成功重新排程鬧鐘
+     */
+    suspend fun snoozeReminder(
+        context: Context,
+        taskRepository: TaskRepository,
+        reminder: Reminder,
+        option: SnoozeOption,
+        notificationsEnabled: Boolean = true,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Pair<Reminder, Boolean> {
+        val newTriggerAt = ReminderActionLogic.calculateSnoozeTriggerAt(
+            option = option,
+            nowMillis = nowMillis
+        )
+        val snoozed = ReminderActionLogic.buildSnoozedReminder(
+            reminder = reminder,
+            newTriggerAt = newTriggerAt,
+            updatedAt = nowMillis
+        )
+        cancelReminder(context, reminder.id)
+        taskRepository.updateReminder(snoozed)
+        val scheduled = scheduleReminder(
+            context = context,
+            reminder = snoozed,
+            notificationsEnabled = notificationsEnabled
+        )
+        return snoozed to scheduled
     }
 
     /**

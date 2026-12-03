@@ -250,6 +250,9 @@ private class FakeReminderDao : ReminderDao {
     override fun getReminderById(id: Int): Flow<Reminder?> =
         flow.map { it.find { r -> r.id == id } }
 
+    override suspend fun getReminderByIdOnce(id: Int): Reminder? =
+        flow.value.find { it.id == id }
+
     override suspend fun getPendingRemindersByToDoId(toDoId: Int): List<Reminder> =
         flow.value.filter { it.linkedToDoId == toDoId && !it.isFired }
 

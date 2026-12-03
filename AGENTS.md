@@ -58,12 +58,13 @@
 - 搜尋結果應依照最新修改時間排序（`ORDER BY updatedAt DESC`）。
 - 搜尋無結果時必須顯示明確提示（Empty State 圖示、說明文字與「清除搜尋條件」按鈕）。
 
-### 3.4 提醒通知規範 (`Reminder` / `ReminderScheduler` / `ReminderReceiver`)
+### 3.4 提醒通知規範 (`Reminder` / `ReminderScheduler` / `ReminderReceiver` / `ReminderActionReceiver`)
 - 提醒時間必須符合有效日期及時間格式。
 - 提醒時間已過時，不應安排過去的通知（`triggerAt > System.currentTimeMillis()`）。
 - 關閉通知功能後，不得繼續發送新提醒（提供 `NotificationPreferences` 全域通知總開關控制，關閉時立即取消待觸發鬧鐘）。
-- 任務完成後應自動取消尚未觸發的相關提醒（`ReminderScheduler.updateToDoCompletionAndSyncReminders` 連動 `AlarmManager.cancel`）。
-- 修改提醒時間時，必須更新原本的通知排程（先取消舊 `PendingIntent`，重置 `isFired = false` 並重新排定）。
+- 任務完成後應自動取消尚未觸發的相關提醒（`ReminderScheduler.updateToDoCompletionAndSyncReminders` 連動 `AlarmManager.cancel` 與通知列清除）。
+- 通知列須提供免開 App 快捷動作按鈕（「`✓ 標記完成`」、「`延後 15 分`」、「`延後 1 小時`」）及點擊通知本體直達關聯待辦詳情（或提醒事項分頁）；App 內提醒卡片亦提供快速延後選單（15 分鐘／1 小時／明早 09:00）。
+- 修改或延後提醒時間時，必須更新原本的通知排程（先取消舊 `PendingIntent`，重置 `isFired = false` 並重新排定）。
 - 重開機或 App 更新後，必須透過 `BootCompletedReceiver` 自動復原所有未觸發、未過期且關聯待辦未完成的提醒排程。
 - 必須妥善處理 Android 通知權限（Android 13+ `POST_NOTIFICATIONS` 動態權限申請、Android 12+ `NotificationManagerCompat.areNotificationsEnabled()` 檢查與 `ON_RESUME` 自動重整）。
 

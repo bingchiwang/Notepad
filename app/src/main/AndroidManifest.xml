@@ -60,6 +60,15 @@
         </receiver>
 
         <receiver
+            android:name=".reminder.ReminderActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.example.notepad.ACTION_COMPLETE_REMINDER" />
+                <action android:name="com.example.notepad.ACTION_SNOOZE_REMINDER" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".reminder.BootCompletedReceiver"
             android:exported="true">
             <intent-filter>

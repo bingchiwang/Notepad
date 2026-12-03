@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.example.notepad.data.local.entity.Priority
 import com.example.notepad.data.local.entity.Subtask
 import com.example.notepad.data.local.entity.SubtaskLogic
+import com.example.notepad.reminder.SnoozeOption
 import com.example.notepad.ui.theme.ColorContrastUtils
 import com.example.notepad.ui.theme.LocalCustomButtonColors
 import java.text.SimpleDateFormat
@@ -601,7 +603,7 @@ fun DeadlineAlertCard(
 }
 
 /**
- * 提醒事項卡片元件（顯示預定提醒時間、通知發送狀態、色彩標籤與編輯／刪除操作）
+ * 提醒事項卡片元件（顯示預定提醒時間、通知發送狀態、色彩標籤、快速延後 Snooze 與編輯／刪除操作）
  */
 @Composable
 fun ReminderCard(
@@ -612,9 +614,12 @@ fun ReminderCard(
     tagColor: Color,
     isFired: Boolean,
     modifier: Modifier = Modifier,
+    onSnooze: ((SnoozeOption) -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null
 ) {
+    var snoozeMenuExpanded by remember { mutableStateOf(false) }
+
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -661,6 +666,42 @@ fun ReminderCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     ColorTag(text = tag, tagColor = tagColor)
+                    if (onSnooze != null) {
+                        Box {
+                            IconButton(
+                                onClick = { snoozeMenuExpanded = true },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Snooze,
+                                    contentDescription = "快速延後提醒",
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = snoozeMenuExpanded,
+                                onDismissRequest = { snoozeMenuExpanded = false }
+                            ) {
+                                SnoozeOption.entries.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option.menuLabel) },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Snooze,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        onClick = {
+                                            snoozeMenuExpanded = false
+                                            onSnooze(option)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                     if (onEdit != null) {
                         IconButton(
                             onClick = onEdit,

@@ -4,6 +4,18 @@
 
 ---
 
+## [1.19.0] - 2026-12-03
+### 新增與優化 (Added / Improved)
+- **通知體驗升級：通知列免開 App 快捷動作＋深層連結直達＋App 內提醒卡片快速延後（`ReminderActionLogic` / `ReminderActionReceiver` / `ReminderReceiver` / `ReminderScheduler`）**：
+  - 新增 [ReminderActionLogic.kt](app/src/main/java/com/example/notepad/reminder/ReminderActionLogic.kt)（`SnoozeOption`：延後 15 分鐘／延後 1 小時／明天早上 09:00、無碰撞 `PendingIntent` requestCode 計算與提示格式化）與 [ReminderActionReceiver.kt](app/src/main/java/com/example/notepad/reminder/ReminderActionReceiver.kt)（註冊於 [AndroidManifest.xml](app/src/main/AndroidManifest.xml)）。
+  - 升級 [ReminderReceiver.kt](app/src/main/java/com/example/notepad/reminder/ReminderReceiver.kt) 系統通知：
+    - 內建三顆免開 App 快捷按鈕：**「`✓ 標記完成`」**（連動完成關聯待辦、重複任務自動產生下期、取消其餘未觸發提醒並刷新桌面小工具）、**「`延後 15 分`」**、**「`延後 1 小時`」**（重置 `isFired = false` 並立即重新排程系統鬧鐘）。
+    - 點擊通知本體改為深層連結直達：若有關聯待辦直接進入 `TaskDetailScreen`，否則直達「提醒事項」分頁。
+  - 升級 [ReminderCard](app/src/main/java/com/example/notepad/ui/components/NotepadComponents.kt) 加入快速延後按鈕（`Icons.Default.Snooze` 下拉選單：延後 15 分鐘／延後 1 小時／明天早上 09:00），並串接至 [TaskScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TaskScreen.kt)（提醒列表＋待辦詳情關聯提醒）與 [CalendarScreen.kt](app/src/main/java/com/example/notepad/ui/screens/CalendarScreen.kt)；同步強化 [ReminderScheduler.kt](app/src/main/java/com/example/notepad/reminder/ReminderScheduler.kt)（取消排程時一併清除通知列卡片，新增共用 `snoozeReminder`）。
+- **測試覆蓋擴充**：擴充 [ReminderSchedulerLogicTest](app/src/test/java/com/example/notepad/reminder/ReminderSchedulerLogicTest.kt)（+3 項，達 8 項），全專案單元測試達 **22 個測試套件、115 項測試**（0 失敗、0 Lint `NewApi`/`ObsoleteSdkInt`/`UnusedResources`）。
+
+---
+
 ## [1.18.0] - 2026-12-03
 ### 新增 (Added)
 - **記事圖片附件（Android 原生 Photo Picker，`NoteAttachmentLogic` / `NoteImageStorage` / `MIGRATION_7_8`）**：

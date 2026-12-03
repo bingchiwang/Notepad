@@ -75,12 +75,13 @@
   - 支援 **不重複（`NONE`）**、**每天（`DAILY`）**、**每週（`WEEKLY`，自選週一至週日）** 與 **每月（`MONTHLY`，自選每月 1–31 日且於短月自動截斷、次期恢復原日期）**。
   - 無論從主應用待辦列表、任務詳情頁、農曆萬年曆或桌面小工具勾選完成當期重複任務，皆經由 `TaskRepository.completeToDoWithRecurrence` 自動建立下一期待辦項目（自動沿用子任務步驟並全數重置為未完成）並標記 `nextOccurrenceGenerated = true` 防止重複產生。
 
-### 3.3 提醒通知排程（`ReminderScheduler` / `ReminderReceiver` / `BootCompletedReceiver`）
+### 3.3 提醒通知排程與通知列快捷互動（`ReminderScheduler` / `ReminderReceiver` / `ReminderActionReceiver` / `ReminderActionLogic` / `BootCompletedReceiver`）
 - 支援自選任意未來年份與月份的多日提醒（`AddMultiDayReminderDialog`）及日期時間編輯（`EditReminderDialog`）。
 - 嚴格攔截過去時間（`triggerAt > System.currentTimeMillis()`），不安排已過期的系統鬧鐘。
 - 整合通知總開關（`NotificationPreferences`）：關閉時立即取消待觸發鬧鐘且廣播端不再發出通知；重新開啟時自動補排尚未過期之未來提醒。
-- 當關聯之待辦任務完成時，透過 `ReminderScheduler.updateToDoCompletionAndSyncReminders` 自動取消所有尚未觸發之關聯提醒排程並標記已處理。
-- 修改提醒時間時先取消舊 `PendingIntent`，再以最新時間重新排程並重置 `isFired = false`。
+- 當關聯之待辦任務完成時，透過 `ReminderScheduler.updateToDoCompletionAndSyncReminders` 自動取消所有尚未觸發之關聯提醒排程、清除通知列卡片並標記已處理。
+- **通知列免開 App 快捷動作與深層連結**：`ReminderReceiver` 發送之高優先級通知內建三顆動作按鈕（`✓ 標記完成`、`延後 15 分`、`延後 1 小時`），由 `ReminderActionReceiver` 於背景直接完成關聯待辦（重複任務同步建立下期並刷新小工具）或更新時間重新排程；點擊通知本體則直達對應 `TaskDetailScreen` 或「提醒事項」分頁。App 內所有 `ReminderCard`（提醒頁、任務詳情頁、月曆頁）亦提供「快速延後（15 分鐘／1 小時／明早 09:00）」下拉選單。
+- 修改或延後提醒時間時先取消舊 `PendingIntent`，再以最新時間重新排程並重置 `isFired = false`。
 - **重開機與 App 更新自動復原排程**：透過已註冊於 `AndroidManifest.xml` 之 `BootCompletedReceiver` 監聽 `ACTION_BOOT_COMPLETED`、`ACTION_MY_PACKAGE_REPLACED` 與快速開機事件，於開機或更新完成後非同步呼叫 `ReminderScheduler.rescheduleUpcomingReminders`，從 Room 資料庫（`ReminderDao.getUpcomingUnfiredRemindersOnce`）撈取所有未觸發、未過期且關聯待辦未完成之提醒重新向 `AlarmManager` 排程，並同步刷新桌面小工具。
 - 完整處理 Android 12+（`minSdk = 31`）通知頻道與權限：Android 13+ 動態申請 `POST_NOTIFICATIONS`，並結合 `NotificationManagerCompat.areNotificationsEnabled()` 與 `AppSettingsDialog` 的 `ON_RESUME` 生命週期監聽即時反映系統授權狀態。
 
@@ -152,7 +153,7 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **22 個測試類別、112 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **22 個測試類別、115 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -162,7 +163,7 @@
 6. `TaskRepositoryTest`（6 項）：驗證待辦非空檢核、完成狀態分離、優先級排序、子任務勾選保留手動結案與重複任務下期重置子任務、截止日與提醒分離及離線墓碑。
 7. `RecurringTaskLogicTest`（5 項）：驗證每天／每週／每月（含月底 31 日保留）下期計算、標籤格式與防重複衍生。
 8. `SubtaskAndTrashLogicTest`（4 項）：驗證 30 天回收桶到期計算與剩餘天數標籤、子任務增刪改排序進度與下期重置、`SubtaskCodec` R8 安全編解碼與小工具排除回收桶／顯示子任務進度。
-9. `ReminderSchedulerLogicTest`（5 項）：驗證過期時間攔截、通知總開關、開機／更新後重排篩選與系統廣播動作白名單。
+9. `ReminderSchedulerLogicTest`（8 項）：驗證過期時間攔截、通知總開關、開機／更新後重排篩選、系統廣播動作白名單、延後 15 分／1 小時／明早 09:00 時間計算、`buildSnoozedReminder` 狀態重置與無碰撞通知動作 requestCode。
 10. `ThemePreferencesTest`（6 項）：驗證主題模式、按鍵色、月曆樣式、字體大小持久化與重設預設值。
 11. `NotificationPreferencesTest`（1 項）：驗證通知總開關 DataStore 持久化。
 12. `NoteDraftPreferencesTest`（1 項）：驗證未儲存記事草稿（含 `imagePaths`）保存、讀取與清除。

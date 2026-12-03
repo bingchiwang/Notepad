@@ -44,6 +44,7 @@ import com.example.notepad.data.local.entity.Reminder
 import com.example.notepad.data.local.entity.SubtaskLogic
 import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.data.repository.TaskRepository
+import com.example.notepad.reminder.ReminderActionLogic
 import com.example.notepad.reminder.ReminderScheduler
 import com.example.notepad.ui.components.*
 import kotlinx.coroutines.launch
@@ -399,6 +400,30 @@ fun TaskScreen(
                                 tag = reminder.tag,
                                 tagColor = Color(reminder.color),
                                 isFired = reminder.isFired,
+                                onSnooze = { option ->
+                                    coroutineScope.launch {
+                                        try {
+                                            val (snoozed, scheduled) = ReminderScheduler.snoozeReminder(
+                                                context = context,
+                                                taskRepository = taskRepository,
+                                                reminder = reminder,
+                                                option = option,
+                                                notificationsEnabled = notificationsEnabled
+                                            )
+                                            val baseMsg = ReminderActionLogic.formatSnoozeFeedback(
+                                                title = snoozed.title,
+                                                newTriggerAt = snoozed.triggerAt,
+                                                dateTimeFormatter = DateFormatter::formatDateTime
+                                            )
+                                            showFeedback(
+                                                context,
+                                                if (scheduled) baseMsg else "$baseMsg（通知目前暫停）"
+                                            )
+                                        } catch (e: Exception) {
+                                            showFeedback(context, "延後提醒失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                                        }
+                                    }
+                                },
                                 onEdit = { editingReminder = reminder },
                                 onDelete = { deletingReminder = reminder }
                             )
@@ -946,6 +971,30 @@ fun TaskDetailScreen(
                                 tag = rem.tag,
                                 tagColor = Color(rem.color),
                                 isFired = rem.isFired,
+                                onSnooze = { option ->
+                                    coroutineScope.launch {
+                                        try {
+                                            val (snoozed, scheduled) = ReminderScheduler.snoozeReminder(
+                                                context = context,
+                                                taskRepository = taskRepository,
+                                                reminder = rem,
+                                                option = option,
+                                                notificationsEnabled = notificationsEnabled
+                                            )
+                                            val baseMsg = ReminderActionLogic.formatSnoozeFeedback(
+                                                title = snoozed.title,
+                                                newTriggerAt = snoozed.triggerAt,
+                                                dateTimeFormatter = DateFormatter::formatDateTime
+                                            )
+                                            showFeedback(
+                                                context,
+                                                if (scheduled) baseMsg else "$baseMsg（通知目前暫停）"
+                                            )
+                                        } catch (e: Exception) {
+                                            showFeedback(context, "延後提醒失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                                        }
+                                    }
+                                },
                                 onEdit = { editingLinkedReminder = rem },
                                 onDelete = { deletingLinkedReminder = rem }
                             )

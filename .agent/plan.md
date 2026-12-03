@@ -35,7 +35,7 @@
   * **Room Database v8 (`2.8.4`)**：包含 `Note`（含回收桶 `deletedAt` 與圖片附件 `imagePaths`）、`Category`、`ToDo`（含子任務 `subtasks`）、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6`、`MIGRATION_6_7` 與 `MIGRATION_7_8`）。
   * **DataStore Preferences (`1.2.1`)**：包含 `ThemePreferences`、`NotificationPreferences`、`NoteDraftPreferences`、`SyncPreferences`。
 * **雲端服務 (Cloud Backend)**：Google Play Services Auth (`21.3.0`) + OkHttp (`5.3.2`) + Moshi (`1.15.2`) + Google Drive REST v3 (`appDataFolder`)
-* **品質驗證與 CI/CD**：22 個單元測試套件（112 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
+* **品質驗證與 CI/CD**：22 個單元測試套件（115 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
 
 ---
 
@@ -394,6 +394,17 @@
 - **驗收標準 (Acceptance Criteria):**
   - 零新增第三方套件與權限，圖片自動壓縮保存於 App 專屬空間且於永久刪除／清空回收桶／移除時自動清理；編輯器與列表頁皆支援繁體中文語音轉文字
   - `./gradlew test build`（112 項測試）、R8 Release、APK 簽章驗證通過並同步更新全部文件與提交 Git
+
+### Task_36_NotificationActionsAndQuickSnooze: 升級提醒通知體驗（通知列免開 App「標記完成／延後 15 分／延後 1 小時」、點擊直達與 App 內提醒卡片快速延後）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 新增 `ReminderActionLogic`（`SnoozeOption`、延後時間計算、狀態重置與無碰撞 `PendingIntent` requestCode）與 `ReminderActionReceiver`（註冊於 `AndroidManifest.xml`），並擴充 `ReminderDao.getReminderByIdOnce` 與 `ReminderScheduler`（`dismissNotification`、`snoozeReminder`）。
+  - 升級 `ReminderReceiver` 通知：內建「`✓ 標記完成`」（連動完成關聯待辦、重複任務自動建下期並刷新桌面小工具）、「`延後 15 分`」、「`延後 1 小時`」三顆動作按鈕，且點擊通知本體直達 `TaskDetailScreen`（有關聯待辦時）或「提醒事項」分頁。
+  - 升級 `ReminderCard`（串接至 `TaskScreen`、`TaskDetailScreen`、`CalendarScreen`）加入「快速延後（15 分鐘／1 小時／明早 09:00）」下拉選單。
+  - 擴充 `ReminderSchedulerLogicTest`（+3 項，達 8 項），全專案達 **22 套件、115 項單元測試** 0 失敗、0 Lint 錯誤。
+- **驗收標準 (Acceptance Criteria):**
+  - 通知列三按鈕可於背景直接標記完成或延後重排，點擊通知直達對應頁面，App 內提醒卡片皆支援一鍵快速延後
+  - `./gradlew test build`（115 項測試）、R8 Release、APK 簽章驗證通過並同步更新文件透過 SSH 自動推送至 GitHub
 
 ---
 

@@ -40,6 +40,7 @@ import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.data.preferences.PersonalizationSettings
 import com.example.notepad.data.repository.NoteRepository
 import com.example.notepad.data.repository.TaskRepository
+import com.example.notepad.reminder.ReminderActionLogic
 import com.example.notepad.reminder.ReminderScheduler
 import com.example.notepad.ui.components.*
 import com.example.notepad.ui.theme.CalendarThemeResolver
@@ -740,6 +741,30 @@ fun CalendarScreen(
                     tag = reminder.tag,
                     tagColor = Color(reminder.color),
                     isFired = reminder.isFired,
+                    onSnooze = { option ->
+                        coroutineScope.launch {
+                            try {
+                                val (snoozed, scheduled) = ReminderScheduler.snoozeReminder(
+                                    context = context,
+                                    taskRepository = taskRepository,
+                                    reminder = reminder,
+                                    option = option,
+                                    notificationsEnabled = notificationsEnabled
+                                )
+                                val baseMsg = ReminderActionLogic.formatSnoozeFeedback(
+                                    title = snoozed.title,
+                                    newTriggerAt = snoozed.triggerAt,
+                                    dateTimeFormatter = DateFormatter::formatDateTime
+                                )
+                                showFeedback(
+                                    context,
+                                    if (scheduled) baseMsg else "$baseMsg（通知目前暫停）"
+                                )
+                            } catch (e: Exception) {
+                                showFeedback(context, "延後提醒失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                            }
+                        }
+                    },
                     onEdit = {
                         editingReminder = reminder
                     },
