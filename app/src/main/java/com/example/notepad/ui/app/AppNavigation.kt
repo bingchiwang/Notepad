@@ -222,6 +222,15 @@ fun AppNavigation(
                 onAddNoteClick = {
                     navigator.navigate(NoteEditorRoute(noteId = null))
                 },
+                onVoiceQuickNoteClick = { transcript, categoryId ->
+                    navigator.navigate(
+                        NoteEditorRoute(
+                            noteId = null,
+                            initialCategoryId = categoryId,
+                            initialContent = transcript
+                        )
+                    )
+                },
                 onNoteClick = { noteId ->
                     navigator.navigate(NoteEditorRoute(noteId = noteId))
                 }
@@ -238,7 +247,8 @@ fun AppNavigation(
                 taskRepository = taskRepository,
                 onNavigateBack = { navigator.goBack() },
                 initialCategoryId = key.initialCategoryId,
-                initialCreatedAtMillis = key.initialCreatedAtMillis
+                initialCreatedAtMillis = key.initialCreatedAtMillis,
+                initialContent = key.initialContent
             )
         }
 

@@ -1,20 +1,28 @@
 package com.example.notepad.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Schedule
@@ -32,7 +40,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.notepad.data.local.NoteImageStorage
 import com.example.notepad.data.local.entity.Note
+import com.example.notepad.data.local.entity.NoteAttachmentLogic
 import com.example.notepad.data.local.entity.RecurringTaskLogic
 import com.example.notepad.data.preferences.NoteDraft
 import com.example.notepad.data.preferences.NoteDraftPreferences
@@ -45,11 +55,16 @@ import com.example.notepad.ui.components.AppButtonThemeDefaults
 import com.example.notepad.ui.components.ColorPickerRow
 import com.example.notepad.ui.components.ConfirmDeleteDialog
 import com.example.notepad.ui.components.DateFormatter
+import com.example.notepad.ui.components.FullScreenImagePreviewDialog
+import com.example.notepad.ui.components.LocalNoteThumbnail
 import com.example.notepad.ui.components.PRESET_COLORS
+import com.example.notepad.ui.components.VoiceInputHelper
 import com.example.notepad.ui.components.showFeedback
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 記事新增與編輯畫面（遵循規範 4.1 記事管理規範）
@@ -67,7 +82,8 @@ fun NoteEditorScreen(
     taskRepository: TaskRepository? = null,
     onNavigateBack: () -> Unit,
     initialCategoryId: Int? = null,
-    initialCreatedAtMillis: Long? = null
+    initialCreatedAtMillis: Long? = null,
+    initialContent: String? = null
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -85,17 +101,72 @@ fun NoteEditorScreen(
     var selectedCategoryId by remember { mutableStateOf<Int?>(null) }
     var selectedColor by remember { mutableLongStateOf(PRESET_COLORS.first().colorLong) }
     var isPinned by remember { mutableStateOf(false) }
+    var imagePaths by remember { mutableStateOf<List<String>>(emptyList()) }
 
     var baselineTitle by remember { mutableStateOf("") }
     var baselineContent by remember { mutableStateOf("") }
     var baselineCategoryId by remember { mutableStateOf<Int?>(null) }
     var baselineColor by remember { mutableLongStateOf(PRESET_COLORS.first().colorLong) }
     var baselinePinned by remember { mutableStateOf(false) }
+    var baselineImagePaths by remember { mutableStateOf<List<String>>(emptyList()) }
 
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showSelectionMenu by remember { mutableStateOf(false) }
     var pendingConvertToDoTitle by remember { mutableStateOf<String?>(null) }
     var pendingConvertTimeBlockTitle by remember { mutableStateOf<String?>(null) }
+    var isImportingImages by remember { mutableStateOf(false) }
+    var previewImagePath by remember { mutableStateOf<String?>(null) }
+    var pendingRemoveImagePath by remember { mutableStateOf<String?>(null) }
+
+    // 系統 Photo Picker（Android 12+ 原生多圖挑選，免申請相簿儲存權限）
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(
+            maxItems = NoteAttachmentLogic.MAX_ATTACHMENTS_PER_NOTE
+        )
+    ) { selectedUris ->
+        if (selectedUris.isEmpty()) return@rememberLauncherForActivityResult
+        val remainingSlots = (NoteAttachmentLogic.MAX_ATTACHMENTS_PER_NOTE - imagePaths.size).coerceAtLeast(0)
+        if (remainingSlots <= 0) {
+            showFeedback(context, "單篇記事最多可附加 ${NoteAttachmentLogic.MAX_ATTACHMENTS_PER_NOTE} 張圖片")
+            return@rememberLauncherForActivityResult
+        }
+        val urisToImport = selectedUris.take(remainingSlots)
+        coroutineScope.launch {
+            isImportingImages = true
+            try {
+                val importedPaths = withContext(Dispatchers.IO) {
+                    urisToImport.mapNotNull { uri -> NoteImageStorage.importFromUri(context, uri) }
+                }
+                if (importedPaths.isNotEmpty()) {
+                    imagePaths = NoteAttachmentLogic.normalizeAttachmentPaths(imagePaths + importedPaths)
+                    val trimmedNote = if (selectedUris.size > remainingSlots) {
+                        "（已達單篇 ${NoteAttachmentLogic.MAX_ATTACHMENTS_PER_NOTE} 張上限）"
+                    } else ""
+                    showFeedback(context, "已附加 ${importedPaths.size} 張圖片$trimmedNote")
+                } else {
+                    showFeedback(context, "匯入圖片失敗，請重試")
+                }
+            } finally {
+                isImportingImages = false
+            }
+        }
+    }
+
+    // 系統語音轉文字（RecognizerIntent，預設繁體中文插入至游標處）
+    val voiceInputLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val transcript = VoiceInputHelper.extractTranscript(result) ?: return@rememberLauncherForActivityResult
+        val (updatedText, newCursor) = NoteAttachmentLogic.insertVoiceTranscript(
+            content = contentFieldValue.text,
+            selectionStart = contentFieldValue.selection.start,
+            selectionEnd = contentFieldValue.selection.end,
+            transcript = transcript
+        )
+        content = updatedText
+        contentFieldValue = TextFieldValue(updatedText, TextRange(newCursor))
+        showFeedback(context, "已插入語音辨識文字")
+    }
 
     // 載入既有記事或恢復草稿
     LaunchedEffect(noteId) {
@@ -110,10 +181,11 @@ fun NoteEditorScreen(
             baselineCategoryId = existingNote.categoryId
             baselineColor = existingNote.color
             baselinePinned = existingNote.isPinned
+            baselineImagePaths = existingNote.imagePaths
         }
 
         val draft = noteDraftPreferences.getDraftOnce()
-        val matchesCurrentDraft = draft.hasActiveDraft && draft.editingNoteId == noteId
+        val matchesCurrentDraft = draft.hasActiveDraft && draft.editingNoteId == noteId && initialContent.isNullOrBlank()
 
         if (matchesCurrentDraft) {
             title = draft.title
@@ -122,6 +194,7 @@ fun NoteEditorScreen(
             selectedCategoryId = draft.categoryId
             selectedColor = draft.color
             isPinned = draft.isPinned
+            imagePaths = draft.imagePaths
             restoredFromDraft = true
         } else if (existingNote != null) {
             title = existingNote.title
@@ -130,10 +203,17 @@ fun NoteEditorScreen(
             selectedCategoryId = existingNote.categoryId
             selectedColor = existingNote.color
             isPinned = existingNote.isPinned
-        } else if (initialCategoryId != null) {
-            // 從指定分類的小工具點擊新增時，預帶對應分類標籤
-            selectedCategoryId = initialCategoryId
-            baselineCategoryId = initialCategoryId
+            imagePaths = existingNote.imagePaths
+        } else {
+            if (initialCategoryId != null) {
+                // 從指定分類的小工具或篩選列點擊新增時，預帶對應分類標籤
+                selectedCategoryId = initialCategoryId
+                baselineCategoryId = initialCategoryId
+            }
+            if (!initialContent.isNullOrBlank()) {
+                content = initialContent
+                contentFieldValue = TextFieldValue(initialContent, TextRange(initialContent.length))
+            }
         }
 
         isInitialized = true
@@ -144,11 +224,12 @@ fun NoteEditorScreen(
             content != baselineContent ||
             selectedCategoryId != baselineCategoryId ||
             selectedColor != baselineColor ||
-            isPinned != baselinePinned
+            isPinned != baselinePinned ||
+            imagePaths != baselineImagePaths
         )
 
     // 即時自動保存草稿，防止切換頁面或背景回收造成資料遺失
-    LaunchedEffect(isInitialized, title, content, selectedCategoryId, selectedColor, isPinned) {
+    LaunchedEffect(isInitialized, title, content, selectedCategoryId, selectedColor, isPinned, imagePaths) {
         if (!isInitialized || hasSavedOrDiscarded) return@LaunchedEffect
         delay(120L)
         if (hasUnsavedChanges) {
@@ -160,7 +241,8 @@ fun NoteEditorScreen(
                     content = content,
                     categoryId = selectedCategoryId,
                     color = selectedColor,
-                    isPinned = isPinned
+                    isPinned = isPinned,
+                    imagePaths = imagePaths
                 )
             )
         } else if (restoredFromDraft) {
@@ -226,7 +308,8 @@ fun NoteEditorScreen(
                                             content = content,
                                             categoryId = selectedCategoryId,
                                             color = selectedColor,
-                                            isPinned = isPinned
+                                            isPinned = isPinned,
+                                            imagePaths = imagePaths
                                         )
                                     )
                                     showFeedback(context, "已自動暫存未保存草稿")
@@ -274,6 +357,15 @@ fun NoteEditorScreen(
                             onClick = {
                                 coroutineScope.launch {
                                     hasSavedOrDiscarded = true
+                                    val unsavedImages = NoteAttachmentLogic.findOrphanedPaths(
+                                        previousPaths = imagePaths,
+                                        currentPaths = baselineImagePaths
+                                    )
+                                    if (unsavedImages.isNotEmpty()) {
+                                        withContext(Dispatchers.IO) {
+                                            NoteImageStorage.deleteFiles(context, unsavedImages)
+                                        }
+                                    }
                                     noteDraftPreferences.clearDraft()
                                     showFeedback(context, "已捨棄未保存內容")
                                     onNavigateBack()
@@ -293,6 +385,11 @@ fun NoteEditorScreen(
                                     hasSavedOrDiscarded = true
                                     val now = System.currentTimeMillis()
                                     val existing = loadedNote
+                                    val normalizedImages = NoteAttachmentLogic.normalizeAttachmentPaths(imagePaths)
+                                    val removedBaselineImages = NoteAttachmentLogic.findOrphanedPaths(
+                                        previousPaths = baselineImagePaths,
+                                        currentPaths = normalizedImages
+                                    )
                                     if (existing != null) {
                                         noteRepository.updateNote(
                                             existing.copy(
@@ -300,7 +397,8 @@ fun NoteEditorScreen(
                                                 content = content,
                                                 isPinned = isPinned,
                                                 categoryId = selectedCategoryId,
-                                                color = selectedColor
+                                                color = selectedColor,
+                                                imagePaths = normalizedImages
                                             ),
                                             updatedAt = now
                                         )
@@ -312,10 +410,16 @@ fun NoteEditorScreen(
                                                 isPinned = isPinned,
                                                 categoryId = selectedCategoryId,
                                                 color = selectedColor,
+                                                imagePaths = normalizedImages,
                                                 createdAt = initialCreatedAtMillis ?: now,
                                                 updatedAt = now
                                             )
                                         )
+                                    }
+                                    if (removedBaselineImages.isNotEmpty()) {
+                                        withContext(Dispatchers.IO) {
+                                            NoteImageStorage.deleteFiles(context, removedBaselineImages)
+                                        }
                                     }
                                     noteDraftPreferences.clearDraft()
                                     showFeedback(context, "記事儲存成功")
@@ -425,78 +529,137 @@ fun NoteEditorScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // === 核取方塊清單工具與選取文字一鍵轉換工具列 ===
+                // === 編輯器快捷工具列（核取方塊／語音輸入／附加圖片／轉待辦排程） ===
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    LazyRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FilledTonalButton(
-                            onClick = {
-                                val (updatedText, newCursor) = NoteChecklistLogic.insertChecklistItem(
-                                    content = contentFieldValue.text,
-                                    selectionStart = contentFieldValue.selection.start,
-                                    selectionEnd = contentFieldValue.selection.end
+                        item {
+                            FilledTonalButton(
+                                onClick = {
+                                    val (updatedText, newCursor) = NoteChecklistLogic.insertChecklistItem(
+                                        content = contentFieldValue.text,
+                                        selectionStart = contentFieldValue.selection.start,
+                                        selectionEnd = contentFieldValue.selection.end
+                                    )
+                                    content = updatedText
+                                    contentFieldValue = TextFieldValue(updatedText, TextRange(newCursor))
+                                },
+                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckBox,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
                                 )
-                                content = updatedText
-                                contentFieldValue = TextFieldValue(updatedText, TextRange(newCursor))
-                            },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CheckBox,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("插入核取項目 (- [ ])", style = MaterialTheme.typography.labelMedium)
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text("核取項目", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+
+                        item {
+                            FilledTonalButton(
+                                onClick = {
+                                    VoiceInputHelper.launchSpeechRecognizer(
+                                        context = context,
+                                        launcher = voiceInputLauncher,
+                                        prompt = "請說出要插入記事的內容（繁體中文）..."
+                                    )
+                                },
+                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Mic,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text("語音輸入", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+
+                        item {
+                            FilledTonalButton(
+                                onClick = {
+                                    if (imagePaths.size >= NoteAttachmentLogic.MAX_ATTACHMENTS_PER_NOTE) {
+                                        showFeedback(context, "單篇記事最多可附加 ${NoteAttachmentLogic.MAX_ATTACHMENTS_PER_NOTE} 張圖片")
+                                    } else {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    }
+                                },
+                                enabled = !isImportingImages,
+                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp)
+                            ) {
+                                if (isImportingImages) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(14.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.AddPhotoAlternate,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = if (imagePaths.isEmpty()) "附加圖片" else "圖片 (${imagePaths.size})",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
                         }
 
                         if (taskRepository != null) {
-                            Box {
-                                OutlinedButton(
-                                    onClick = {
-                                        if (cursorLineTitle.isBlank()) {
-                                            showFeedback(context, "請先選取文字或將游標移至要轉換的文字行")
-                                        } else {
-                                            showSelectionMenu = true
-                                        }
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Text("轉待辦 / 排程", style = MaterialTheme.typography.labelMedium)
-                                }
-                                DropdownMenu(
-                                    expanded = showSelectionMenu,
-                                    onDismissRequest = { showSelectionMenu = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("轉換為待辦事項 (ToDo)") },
-                                        leadingIcon = {
-                                            Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = null)
-                                        },
+                            item {
+                                Box {
+                                    OutlinedButton(
                                         onClick = {
-                                            showSelectionMenu = false
-                                            pendingConvertToDoTitle = cursorLineTitle
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("排入今日時間規劃 (TimeBlock)") },
-                                        leadingIcon = {
-                                            Icon(Icons.Default.Schedule, contentDescription = null)
+                                            if (cursorLineTitle.isBlank()) {
+                                                showFeedback(context, "請先選取文字或將游標移至要轉換的文字行")
+                                            } else {
+                                                showSelectionMenu = true
+                                            }
                                         },
-                                        onClick = {
-                                            showSelectionMenu = false
-                                            pendingConvertTimeBlockTitle = cursorLineTitle
-                                        }
-                                    )
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Text("轉待辦 / 排程", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                    DropdownMenu(
+                                        expanded = showSelectionMenu,
+                                        onDismissRequest = { showSelectionMenu = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("轉換為待辦事項 (ToDo)") },
+                                            leadingIcon = {
+                                                Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = null)
+                                            },
+                                            onClick = {
+                                                showSelectionMenu = false
+                                                pendingConvertToDoTitle = cursorLineTitle
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("排入今日時間規劃 (TimeBlock)") },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.Schedule, contentDescription = null)
+                                            },
+                                            onClick = {
+                                                showSelectionMenu = false
+                                                pendingConvertTimeBlockTitle = cursorLineTitle
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -582,6 +745,75 @@ fun NoteEditorScreen(
                     minLines = 7,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                // === 記事圖片附件縮圖牆（點擊放大預覽、右上角移除） ===
+                if (imagePaths.isNotEmpty()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "🖼️ 圖片附件 (${imagePaths.size}/${NoteAttachmentLogic.MAX_ATTACHMENTS_PER_NOTE})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "點擊縮圖可放大檢視",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
+                            }
+
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(imagePaths, key = { it }) { path ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(92.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { previewImagePath = path }
+                                    ) {
+                                        LocalNoteThumbnail(
+                                            imagePath = path,
+                                            maxLongEdgePx = 320,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                        IconButton(
+                                            onClick = { pendingRemoveImagePath = path },
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(4.dp)
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.Black.copy(alpha = 0.62f))
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = "移除圖片",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 // === 互動式核取方塊清單卡片（可即時勾選並同步回 Markdown 內文）===
                 if (checklistItems.isNotEmpty()) {
@@ -757,6 +989,38 @@ fun NoteEditorScreen(
                 }
             )
         }
+    }
+
+    previewImagePath?.let { pathToView ->
+        FullScreenImagePreviewDialog(
+            imagePath = pathToView,
+            onDismiss = { previewImagePath = null },
+            onRemoveRequest = {
+                previewImagePath = null
+                pendingRemoveImagePath = pathToView
+            }
+        )
+    }
+
+    pendingRemoveImagePath?.let { pathToRemove ->
+        ConfirmDeleteDialog(
+            itemName = "此圖片附件",
+            title = "移除圖片附件",
+            message = "確定要從這篇記事移除此圖片附件嗎？",
+            confirmText = "確認移除",
+            onConfirm = {
+                imagePaths = imagePaths.filterNot { it == pathToRemove }
+                // 若為尚未儲存過之新匯入圖片，立即刪除避免殘留孤兒檔案
+                if (pathToRemove !in baselineImagePaths) {
+                    coroutineScope.launch(Dispatchers.IO) {
+                        NoteImageStorage.deleteFiles(context, listOf(pathToRemove))
+                    }
+                }
+                showFeedback(context, "已移除圖片附件")
+                pendingRemoveImagePath = null
+            },
+            onDismiss = { pendingRemoveImagePath = null }
+        )
     }
 
     if (showDeleteConfirm) {

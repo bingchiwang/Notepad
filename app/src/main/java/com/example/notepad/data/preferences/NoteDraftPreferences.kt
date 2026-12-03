@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.notepad.data.local.entity.NoteAttachmentLogic
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -27,7 +28,8 @@ data class NoteDraft(
     val content: String = "",
     val categoryId: Int? = null,
     val color: Long = 0xFF2196F3L,
-    val isPinned: Boolean = false
+    val isPinned: Boolean = false,
+    val imagePaths: List<String> = emptyList()
 )
 
 /**
@@ -46,6 +48,7 @@ class NoteDraftPreferences(
         private val KEY_CATEGORY_ID = intPreferencesKey("draft_category_id")
         private val KEY_COLOR = longPreferencesKey("draft_color")
         private val KEY_IS_PINNED = booleanPreferencesKey("draft_is_pinned")
+        private val KEY_IMAGE_PATHS = stringPreferencesKey("draft_image_paths")
     }
 
     /**
@@ -65,7 +68,8 @@ class NoteDraftPreferences(
                 content = preferences[KEY_CONTENT] ?: "",
                 categoryId = if (rawCategoryId != null && rawCategoryId > 0) rawCategoryId else null,
                 color = preferences[KEY_COLOR] ?: 0xFF2196F3L,
-                isPinned = preferences[KEY_IS_PINNED] ?: false
+                isPinned = preferences[KEY_IS_PINNED] ?: false,
+                imagePaths = NoteAttachmentLogic.decodePathsFromJson(preferences[KEY_IMAGE_PATHS])
             )
         }
     }
@@ -95,6 +99,7 @@ class NoteDraftPreferences(
             }
             preferences[KEY_COLOR] = draft.color
             preferences[KEY_IS_PINNED] = draft.isPinned
+            preferences[KEY_IMAGE_PATHS] = NoteAttachmentLogic.encodePathsToJson(draft.imagePaths)
         }
     }
 

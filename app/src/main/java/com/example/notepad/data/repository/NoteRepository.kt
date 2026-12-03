@@ -25,6 +25,9 @@ class NoteRepository(
     /** 本機資料異動通知鉤子，供雲端同步協調器即時觸發同步 */
     var onLocalDataChanged: (() -> Unit)? = null
 
+    /** 當記事永久刪除或過期自動清除時，通知上層清理對應之本機圖片附件檔案 */
+    var onNoteFilesRemoved: ((List<String>) -> Unit)? = null
+
     // === 記事查詢與管理 ===
 
     /** 所有有效記事串流（排除回收桶；釘選優先，其次依最新修改時間降冪排列） */
@@ -147,7 +150,7 @@ class NoteRepository(
     }
 
     /**
-     * 永久刪除單篇記事（同步記錄刪除墓碑供雲端永久刪除，無法復原）
+     * 永久刪除單篇記事（同步記錄刪除墓碑供雲端永久刪除，並自動清理本機附件圖檔）
      */
     suspend fun permanentlyDeleteNote(
         note: Note,
@@ -161,11 +164,14 @@ class NoteRepository(
             )
         )
         noteDao.deleteNote(note)
+        if (note.imagePaths.isNotEmpty()) {
+            onNoteFilesRemoved?.invoke(note.imagePaths)
+        }
         onLocalDataChanged?.invoke()
     }
 
     /**
-     * 清空回收桶中所有記事（寫入刪除墓碑並永久移除）
+     * 清空回收桶中所有記事（寫入刪除墓碑、永久移除並清理全部附件圖檔）
      * @return 實際永久清除的記事筆數
      */
     suspend fun emptyTrash(
@@ -173,6 +179,7 @@ class NoteRepository(
     ): Int {
         val trashed = noteDao.getTrashedNotesOnce()
         if (trashed.isEmpty()) return 0
+        val removedImages = mutableListOf<String>()
         trashed.forEach { note ->
             syncTombstoneDao?.upsertTombstone(
                 SyncTombstone(
@@ -182,13 +189,17 @@ class NoteRepository(
                 )
             )
             noteDao.deleteNote(note)
+            removedImages.addAll(note.imagePaths)
+        }
+        if (removedImages.isNotEmpty()) {
+            onNoteFilesRemoved?.invoke(removedImages)
         }
         onLocalDataChanged?.invoke()
         return trashed.size
     }
 
     /**
-     * 自動清除回收桶中已超過 30 天保留期限的過期記事
+     * 自動清除回收桶中已超過 30 天保留期限的過期記事（同步清理對應附件圖檔）
      * @return 本次自動永久清除的記事筆數
      */
     suspend fun purgeExpiredTrashedNotes(
@@ -197,6 +208,7 @@ class NoteRepository(
         val cutoff = NoteTrashLogic.expirationCutoffMillis(nowMillis)
         val expired = noteDao.getExpiredTrashedNotesOnce(cutoff)
         if (expired.isEmpty()) return 0
+        val removedImages = mutableListOf<String>()
         expired.forEach { note ->
             syncTombstoneDao?.upsertTombstone(
                 SyncTombstone(
@@ -206,6 +218,10 @@ class NoteRepository(
                 )
             )
             noteDao.deleteNote(note)
+            removedImages.addAll(note.imagePaths)
+        }
+        if (removedImages.isNotEmpty()) {
+            onNoteFilesRemoved?.invoke(removedImages)
         }
         onLocalDataChanged?.invoke()
         return expired.size

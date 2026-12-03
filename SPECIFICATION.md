@@ -6,16 +6,16 @@
 - **開發語言與框架**：Kotlin 2.2.10、Jetpack Compose（Material Design 3）、Jetpack Navigation 3、Compose Material Adaptive
 - **SDK 支援範圍**：`minSdk = 31`（Android 12）、`compileSdk = 37`、`targetSdk = 37`
 - **架構設計模式**：Facade Pattern（`LunarCalendarFacade`）+ Repository Pattern（`TaskRepository`、`NoteRepository`）+ DataStore Preferences + Offline-First Google Drive Cloud Sync（`CloudSyncManager` / `GoogleDriveRemoteDataSource`）
-- **目前應用版本**：`versionName = "1.0"`（`versionCode = 1`）／Room 資料庫版本：`version = 7`
+- **目前應用版本**：`versionName = "1.0"`（`versionCode = 1`）／Room 資料庫版本：`version = 8`
 
 ---
 
 ## 2. 系統模組架構與資料模型
 
-### 2.1 本機資料庫結構（Room Database v7 - `AppDatabase`）
+### 2.1 本機資料庫結構（Room Database v8 - `AppDatabase`）
 | 資料表名稱 | 實體類別 | 主要欄位 | 索引與關聯規則 |
 | :--- | :--- | :--- | :--- |
-| `notes` | `Note` | `id` (PK), `title`, `content`, `isPinned`, `categoryId`, `color`, `createdAt`, `updatedAt`, `deletedAt`, `syncId`, `syncStatus` | 外鍵參照 `categories(id)`，`onDelete = ForeignKey.SET_NULL`；`deletedAt` 非空表示位於回收桶（30 天自動清除）；索引 `index_notes_categoryId`、唯一索引 `syncId` |
+| `notes` | `Note` | `id` (PK), `title`, `content`, `isPinned`, `categoryId`, `color`, `createdAt`, `updatedAt`, `deletedAt`, `imagePaths`, `syncId`, `syncStatus` | 外鍵參照 `categories(id)`，`onDelete = ForeignKey.SET_NULL`；`deletedAt` 非空表示位於回收桶（30 天自動清除）；`imagePaths` 透過 `DatabaseConverters` 儲存本機壓縮圖檔路徑 JSON；索引 `index_notes_categoryId`、唯一索引 `syncId` |
 | `categories` | `Category` | `id` (PK), `name`, `color`, `createdAt`, `syncId`, `updatedAt`, `syncStatus` | `index_categories_name` 與 `syncId` 唯一索引（`unique = true`） |
 | `todos` | `ToDo` | `id` (PK), `title`, `description`, `isCompleted`, `dueDate`, `tag`, `color`, `createdAt`, `priority`, `recurrenceType`, `recurrenceDayOfWeek`, `recurrenceDayOfMonth`, `nextOccurrenceGenerated`, `subtasks`, `syncId`, `updatedAt`, `syncStatus` | `priority`、`recurrenceType` 與 `subtasks`（R8 安全顯式 JSON 編解碼）透過 `DatabaseConverters` 轉換；唯一索引 `syncId` |
 | `reminders` | `Reminder` | `id` (PK), `title`, `message`, `triggerAt`, `tag`, `color`, `isFired`, `createdAt`, `linkedToDoId`, `syncId`, `updatedAt`, `syncStatus` | `linkedToDoId` 用於待辦完成時連動取消未觸發通知；唯一索引 `syncId` |
@@ -23,18 +23,19 @@
 | `pomodoro_records` | `PomodoroRecord` | `id` (PK), `timestamp`, `durationMinutes`, `taskTitle`, `date`, `syncId`, `updatedAt`, `syncStatus` | 記錄每日專注完成次數與歷史紀錄；唯一索引 `syncId` |
 | `sync_tombstones` | `SyncTombstone` | `id` (PK), `entityType`, `syncId`, `deletedAt` | 複合唯一索引 `(entityType, syncId)`，記錄離線刪除動作供連網後推播刪除與衝突比對 |
 
-* **資料庫無損版本遷移（`MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6` & `MIGRATION_6_7`）**：
+* **資料庫無損版本遷移（`MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6`、`MIGRATION_6_7` & `MIGRATION_7_8`）**：
   * `MIGRATION_3_4`：自 v3 無損升級至 v4，建立 `notes`、`categories` 資料表與 `todos.priority`、`reminders.linkedToDoId` 欄位。
   * `MIGRATION_4_5`：自 v4 無損升級至 v5，為上述 6 張資料表補齊 `syncId`（為舊資料自動產生唯一識別字串）、`updatedAt`、`syncStatus` 欄位與唯一索引，並建立 `sync_tombstones` 離線刪除墓碑表。
   * `MIGRATION_5_6`：自 v5 無損升級至 v6，為 `todos` 補齊自動化重複任務欄位（`recurrenceType`、`recurrenceDayOfWeek`、`recurrenceDayOfMonth`、`nextOccurrenceGenerated`）。
   * `MIGRATION_6_7`：自 v6 無損升級至 v7，為 `notes` 新增回收桶軟刪除時間戳欄位 `deletedAt`，並為 `todos` 新增子任務拆解 JSON 欄位 `subtasks`。
+  * `MIGRATION_7_8`：自 v7 無損升級至 v8，為 `notes` 新增圖片附件路徑清單 JSON 欄位 `imagePaths`。
 
 ### 2.2 偏好設定持久化（DataStore Preferences）
 | 類別 | DataStore 檔名 | 儲存資料結構與預設狀態 | 功能說明 |
 | :--- | :--- | :--- | :--- |
 | `ThemePreferences` | `theme_preferences` | `PersonalizationSettings`（`themeMode = SYSTEM`, `buttonColorLong = null`, `calendarStyle = CLASSIC`, `calendarAccentColorLong = null`, `fontScale = MEDIUM`） | 支援淺／深／系統模式、自訂按鍵顏色、6 款月曆樣式／選色及全局字體大小倍率（`0.85x ~ 1.30x`），跨頁面一致且重開 App 維持有效 |
 | `NotificationPreferences` | `notification_preferences` | `notifications_enabled`（預設 `true`） | 全域通知總開關；關閉時取消所有待觸發鬧鐘且接收器不再顯示通知 |
-| `NoteDraftPreferences` | `note_draft_preferences` | `NoteDraft`（`hasActiveDraft`, `editingNoteId`, `title`, `content`, `categoryId`, `color`, `isPinned`） | 即時保存尚未儲存之記事編輯內容，避免切換分頁或系統回收遺失草稿 |
+| `NoteDraftPreferences` | `note_draft_preferences` | `NoteDraft`（`hasActiveDraft`, `editingNoteId`, `title`, `content`, `categoryId`, `color`, `isPinned`, `imagePaths`） | 即時保存尚未儲存之記事編輯內容與圖片附件清單，避免切換分頁或系統回收遺失草稿 |
 | `SyncPreferences` | `cloud_sync_preferences` | `SyncSettings`（`cloudProvider = GOOGLE_DRIVE`, `syncEnabled`, `syncAccountId`, `googleAccountEmail`, `googleDisplayName`, `googleDriveSpaceKey`, `googleDriveAccessToken`, `lastSyncAt`, `lastSyncMessage`, `settingsUpdatedAt`, `settingsSyncPending`；保留歷史相容欄位鍵位） | 保存 Google 雲端硬碟同步開關、授權帳號資訊、備份檔區別代號、待同步設定時間戳與最後同步時間 (`lastSyncAt`) |
 
 ---
@@ -50,6 +51,7 @@
   - 刪除記事前必須經由 `ConfirmDeleteDialog` 二次確認並先移至「記事回收桶」（`deletedAt != null`、自動取消釘選且不顯示於主清單／搜尋／月曆與桌面小工具），保留 30 天後於啟動時自動永久清除；回收桶內支援一鍵還原、單篇永久刪除（寫入 `SyncTombstone`）與一鍵清空回收桶。
   - 編輯器自動保存未儲存變更至 `NoteDraftPreferences`，離開未儲存時於記事列表頂部顯示草稿恢復橫幅。
   - 支援 Markdown 風格內嵌核取方塊清單（`- [ ]` / `- [x]`）即時互動勾選、Enter 自動延續與結束清單，以及選取文字或清單項目一鍵「轉換為待辦事項 (`ToDo`)」或「排入今日時間規劃 (`TimeBlock`)」。
+  - 支援 Android 12+ 原生 Photo Picker（`PickMultipleVisualMedia`）附加圖片（單篇最多 9 張、透過 `NoteImageStorage` 以 `ImageDecoder` 自動縮放至最長邊 `1600px` JPEG 保存於 `filesDir/note_images/`、縮圖牆與全螢幕預覽、移除或永久刪除時自動清理圖檔）與系統語音轉文字快記（`VoiceInputHelper` 預設 `zh-TW`，支援編輯器游標插入與列表頁一鍵語音建立新記事）。
 - **分類管理**：
   - 每個分類具有唯一 `id`，新增與編輯時透過資料庫唯一索引及忽略大小寫／前後空白比對（`CategoryDao.getCategoryByName`）防止名稱重複。
   - 刪除分類時提供確認對話框，讓使用者選擇將該分類下記事轉移至「未分類（`categoryId = null`）」或移轉至其他既有分類。
@@ -150,29 +152,30 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **21 個測試類別、106 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **22 個測試類別、112 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
-3. `NoteRepositoryTest`（12 項）：驗證記事 CRUD、釘選排序、回收桶軟刪除／一鍵還原／30 天過期自動清除／清空回收桶、分類防重、分類刪除記事重歸類、全文搜尋與離線墓碑。
+3. `NoteRepositoryTest`（13 項）：驗證記事 CRUD、釘選排序、回收桶軟刪除／一鍵還原／30 天過期自動清除／清空回收桶、圖檔保留與永久刪除清理鉤子、分類防重、分類刪除記事重歸類、全文搜尋與離線墓碑。
 4. `NoteChecklistLogicTest`（5 項）：驗證 Markdown 核取方塊（`- [ ]` / `- [x]`）解析、切換、游標插入、換行延續與選字轉待辦標題萃取。
-5. `TaskRepositoryTest`（6 項）：驗證待辦非空檢核、完成狀態分離、優先級排序、子任務勾選保留手動結案與重複任務下期重置子任務、截止日與提醒分離及離線墓碑。
-6. `RecurringTaskLogicTest`（5 項）：驗證每天／每週／每月（含月底 31 日保留）下期計算、標籤格式與防重複衍生。
-7. `SubtaskAndTrashLogicTest`（4 項）：驗證 30 天回收桶到期計算與剩餘天數標籤、子任務增刪改排序進度與下期重置、`SubtaskCodec` R8 安全編解碼與小工具排除回收桶／顯示子任務進度。
-8. `ReminderSchedulerLogicTest`（5 項）：驗證過期時間攔截、通知總開關、開機／更新後重排篩選與系統廣播動作白名單。
-9. `ThemePreferencesTest`（6 項）：驗證主題模式、按鍵色、月曆樣式、字體大小持久化與重設預設值。
-10. `NotificationPreferencesTest`（1 項）：驗證通知總開關 DataStore 持久化。
-11. `NoteDraftPreferencesTest`（1 項）：驗證未儲存記事草稿保存、讀取與清除。
-12. `SyncConflictResolverTest`（8 項）：驗證 LWW 雙向合併與刪除墓碑衝突決策。
-13. `CloudSyncManagerTest`（5 項）：驗證本地優先上傳、雲端下載合併、離線恢復補傳、回收桶狀態與子任務跨裝置雙向同步及個人化設定同步。
-14. `GoogleDriveSyncPayloadSerializerTest`（2 項）：驗證 Google 雲端硬碟快照 JSON 之 64 位元整數、空值、各實體與墓碑來回序列化與異常防護。
-15. `GoogleDriveRemoteDataSourceTest`（2 項）：驗證 Google Drive `appDataFolder` 建立與增量更新合併保留未異動文件及 HTTP 401 提示。
-16. `ColorContrastUtilsTest`（5 項）：驗證 WCAG 對比度計算、同色防隱形文字翻轉、Hex 解析、6 款月曆樣式對比度與星期日紅字保持。
-17. `ExampleUnitTest`（1 項）：驗證基礎測試框架運作。
-18. `QuickNoteWidgetLogicTest`（7 項）：驗證桌面記事小工具分類篩選編解碼、釘選與更新時間排序、分類遺失安全退回、空白標題／多行摘要格式化與新增／編輯深度連結解析。
-19. `ToDoWidgetLogicTest`（5 項）：驗證待辦小工具未完成任務過濾、高中低優先級與截止日排序、徽章與標籤格式、逾期／今日／明日／未來截止日判別與深度連結解析。
-20. `TodayScheduleWidgetLogicTest`（5 項）：驗證今日行程小工具今天到期待辦過濾、今日完成進度統計（含時間規劃與到期任務）、即將到來提醒篩選與時間格式及深度連結解析。
-21. `CalendarWidgetLogicTest`（9 項）：驗證月曆小工具跨年月份進退位、4／5／6 週動態週數列與週日紅字標記、四段日期字體大小解析與傳遞、非當月快速新增預設日、記事與待辦同日歸類排序、超過 2 筆截斷與「`＋3 項`」顯示規則、台灣節慶與農曆顯示切換及深度連結解析。
+5. `NoteAttachmentLogicTest`（5 項）：驗證圖片等比縮放（不放大）、路徑正規化與上限、孤兒圖檔比對、`DatabaseConverters` JSON 編解碼與繁中／英文語音文字游標插入。
+6. `TaskRepositoryTest`（6 項）：驗證待辦非空檢核、完成狀態分離、優先級排序、子任務勾選保留手動結案與重複任務下期重置子任務、截止日與提醒分離及離線墓碑。
+7. `RecurringTaskLogicTest`（5 項）：驗證每天／每週／每月（含月底 31 日保留）下期計算、標籤格式與防重複衍生。
+8. `SubtaskAndTrashLogicTest`（4 項）：驗證 30 天回收桶到期計算與剩餘天數標籤、子任務增刪改排序進度與下期重置、`SubtaskCodec` R8 安全編解碼與小工具排除回收桶／顯示子任務進度。
+9. `ReminderSchedulerLogicTest`（5 項）：驗證過期時間攔截、通知總開關、開機／更新後重排篩選與系統廣播動作白名單。
+10. `ThemePreferencesTest`（6 項）：驗證主題模式、按鍵色、月曆樣式、字體大小持久化與重設預設值。
+11. `NotificationPreferencesTest`（1 項）：驗證通知總開關 DataStore 持久化。
+12. `NoteDraftPreferencesTest`（1 項）：驗證未儲存記事草稿（含 `imagePaths`）保存、讀取與清除。
+13. `SyncConflictResolverTest`（8 項）：驗證 LWW 雙向合併與刪除墓碑衝突決策。
+14. `CloudSyncManagerTest`（5 項）：驗證本地優先上傳、雲端下載合併、離線恢復補傳、回收桶狀態與子任務跨裝置雙向同步及個人化設定同步。
+15. `GoogleDriveSyncPayloadSerializerTest`（2 項）：驗證 Google 雲端硬碟快照 JSON 之 64 位元整數、空值、各實體與墓碑來回序列化與異常防護。
+16. `GoogleDriveRemoteDataSourceTest`（2 項）：驗證 Google Drive `appDataFolder` 建立與增量更新合併保留未異動文件及 HTTP 401 提示。
+17. `ColorContrastUtilsTest`（5 項）：驗證 WCAG 對比度計算、同色防隱形文字翻轉、Hex 解析、6 款月曆樣式對比度與星期日紅字保持。
+18. `ExampleUnitTest`（1 項）：驗證基礎測試框架運作。
+19. `QuickNoteWidgetLogicTest`（7 項）：驗證桌面記事小工具分類篩選編解碼、釘選與更新時間排序、分類遺失安全退回、空白標題／多行摘要格式化與新增／編輯深度連結解析。
+20. `ToDoWidgetLogicTest`（5 項）：驗證待辦小工具未完成任務過濾、高中低優先級與截止日排序、徽章與標籤格式、逾期／今日／明日／未來截止日判別與深度連結解析。
+21. `TodayScheduleWidgetLogicTest`（5 項）：驗證今日行程小工具今天到期待辦過濾、今日完成進度統計（含時間規劃與到期任務）、即將到來提醒篩選與時間格式及深度連結解析。
+22. `CalendarWidgetLogicTest`（9 項）：驗證月曆小工具跨年月份進退位、4／5／6 週動態週數列與週日紅字標記、四段日期字體大小解析與傳遞、非當月快速新增預設日、記事與待辦同日歸類排序、超過 2 筆截斷與「`＋3 項`」顯示規則、台灣節慶與農曆顯示切換及深度連結解析。
 
 ---
 

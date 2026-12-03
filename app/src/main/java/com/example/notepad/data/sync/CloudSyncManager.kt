@@ -485,7 +485,11 @@ class CloudSyncManager(
 
                     EntityConflictDecision.ACCEPT_REMOTE -> {
                         if (local.syncStatus == SyncStatus.PENDING_UPLOAD) acc.conflicts++
-                        val updated = remote.toNote(existingId = local.id, catSyncIdToId = catSyncIdToId)
+                        val updated = remote.toNote(
+                            existingId = local.id,
+                            catSyncIdToId = catSyncIdToId,
+                            existingImagePaths = local.imagePaths
+                        )
                         if (updated != null) {
                             noteDao.updateNote(updated)
                             acc.downloaded++
@@ -948,7 +952,8 @@ class CloudSyncManager(
 
     private fun CloudSyncDocument.toNote(
         existingId: Int,
-        catSyncIdToId: Map<String, Int>
+        catSyncIdToId: Map<String, Int>,
+        existingImagePaths: List<String> = emptyList()
     ): Note? {
         val catSyncId = payload["categorySyncId"] as? String
         return Note(
@@ -961,6 +966,7 @@ class CloudSyncManager(
             createdAt = (payload["createdAt"] as? Number)?.toLong() ?: updatedAt,
             updatedAt = updatedAt,
             deletedAt = (payload["deletedAt"] as? Number)?.toLong(),
+            imagePaths = existingImagePaths,
             syncId = syncId,
             syncStatus = SyncStatus.SYNCED
         )

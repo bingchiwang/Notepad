@@ -23,7 +23,7 @@ import com.example.notepad.data.local.entity.TimeBlock
 import com.example.notepad.data.local.entity.ToDo
 
 /**
- * 應用程式核心 Room 資料庫（v7：新增記事回收桶 `deletedAt` 與待辦子任務拆解 `subtasks` 欄位）
+ * 應用程式核心 Room 資料庫（v8：新增記事圖片附件 `imagePaths`、記事回收桶 `deletedAt` 與待辦子任務拆解 `subtasks` 欄位）
  */
 @Database(
     entities = [
@@ -35,7 +35,7 @@ import com.example.notepad.data.local.entity.ToDo
         Category::class,
         SyncTombstone::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 @TypeConverters(DatabaseConverters::class)
@@ -185,6 +185,15 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v7 升級至 v8 之結構遷移：為記事 (`notes`) 新增本機圖片附件路徑清單 JSON 欄位 (`imagePaths`)。
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `notes` ADD COLUMN `imagePaths` TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -192,7 +201,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "notepad_database"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                 INSTANCE = instance

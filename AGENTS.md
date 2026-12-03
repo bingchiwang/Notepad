@@ -39,6 +39,7 @@
 - 釘選記事應顯示於列表前方（`ORDER BY isPinned DESC, updatedAt DESC`）。
 - 不得因切換頁面而遺失尚未保存的內容（透過 `NoteDraftPreferences` 自動持久化草稿並支援一鍵還原）。
 - 支援 Markdown 內嵌核取方塊清單（`- [ ]`／`- [x]`）即時互動勾選、換行自動延續，以及選取文字或清單項目一鍵轉為待辦事項或排入今日時間規劃。
+- 支援 Android 原生 Photo Picker 記事圖片附件（單篇最多 9 張、自動最長邊 1600px JPEG 壓縮保存於本機專屬目錄、縮圖與全螢幕預覽、移除或永久刪除記事時自動清理圖檔）及系統語音轉文字快記（編輯器游標插入與列表頁一鍵語音快記，預設繁體中文 `zh-TW`）。
 
 ### 3.2 待辦事項規範 (`ToDo` / `Priority` / `RecurrenceRule` / `Subtask` / `TaskRepository` / `TaskScreen`)
 - 每項任務必須具有唯一識別碼（Room `id` 主鍵與 `syncId` UUID）。
@@ -75,7 +76,7 @@
 - **設定持久化與跨裝置同步**：所有使用者設定必須透過 DataStore Preferences 持久化保存，重新開啟 App 後仍然有效，並支援納入雲端同步。
 
 ### 3.6 雲端資料同步規範 (`CloudSyncManager` / `GoogleDriveRemoteDataSource` / `SyncConflictResolver`)
-- **本地優先儲存（Offline-First）**：新增、修改或刪除記事與待辦等資料時，應先寫入本機資料庫（Room v7 / DataStore），確保離線操作順暢無延遲。
+- **本地優先儲存（Offline-First）**：新增、修改或刪除記事與待辦等資料時，應先寫入本機資料庫（Room v8 / DataStore），確保離線操作順暢無延遲。
 - **Google 雲端硬碟雙向同步**：連線時透過 Google Play Services Auth（`drive.appdata` 權限）與 Google Drive REST v3，將記事、分類、待辦事項、提醒、時間規劃、番茄鐘與個人化設定雙向同步至使用者專屬雲端硬碟隱藏空間（`appDataFolder`）。
 - **離線狀態與刪除墓碑保留**：無網路連線時，必須保留待同步狀態（`SyncStatus.PENDING_UPLOAD`）與離線刪除墓碑紀錄（`SyncTombstone`）。
 - **網路恢復自動上傳**：透過 `AndroidNetworkMonitor` 監聽網路狀態，連線恢復後自動上傳尚未同步的變更。

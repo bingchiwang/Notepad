@@ -4,6 +4,19 @@
 
 ---
 
+## [1.18.0] - 2026-12-03
+### 新增 (Added)
+- **記事圖片附件（Android 原生 Photo Picker，`NoteAttachmentLogic` / `NoteImageStorage` / `MIGRATION_7_8`）**：
+  - 新增 [NoteAttachment.kt](app/src/main/java/com/example/notepad/data/local/entity/NoteAttachment.kt) 與 [NoteImageStorage.kt](app/src/main/java/com/example/notepad/data/local/NoteImageStorage.kt)，使用 Android 12+ 原生 `PickMultipleVisualMedia` 與 `ImageDecoder`（零額外套件與相簿權限），自動套用 EXIF 方向並將圖片依最長邊 `1600px` 等比壓縮為 JPEG 保存於 App 專屬目錄 `filesDir/note_images/`（單篇最多 9 張）。
+  - 完成 [AppDatabase.kt](app/src/main/java/com/example/notepad/data/local/AppDatabase.kt) 無損升級 **Room v7 → v8（`MIGRATION_7_8`）** 新增 `notes.imagePaths`，同步擴充 [NoteDraftPreferences.kt](app/src/main/java/com/example/notepad/data/preferences/NoteDraftPreferences.kt) 草稿持久化與 [CloudSyncManager.kt](app/src/main/java/com/example/notepad/data/sync/CloudSyncManager.kt)（遠端合併文字時保留本機圖片附件）。
+  - 新增共用縮圖與全螢幕預覽元件 [NoteAttachmentImage.kt](app/src/main/java/com/example/notepad/ui/components/NoteAttachmentImage.kt)：於 [NoteEditorScreen.kt](app/src/main/java/com/example/notepad/ui/screens/NoteEditorScreen.kt) 顯示圖片縮圖牆、點擊全螢幕放大預覽與二次確認移除；於 [NotesScreen.kt](app/src/main/java/com/example/notepad/ui/screens/NotesScreen.kt) `NoteCard` 顯示最多 3 張縮圖預覽與數量徽章；永久刪除記事、清空回收桶、30 天過期清理或捨棄未存圖片時自動清理本機圖檔。
+- **語音轉文字快記（系統原生 `RecognizerIntent`，`VoiceInputHelper`）**：
+  - 新增 [VoiceInputHelper.kt](app/src/main/java/com/example/notepad/ui/components/VoiceInputHelper.kt)（預設繁體中文 `zh-TW`，無語音服務裝置安全提示不閃退）。
+  - 於 [NoteEditorScreen.kt](app/src/main/java/com/example/notepad/ui/screens/NoteEditorScreen.kt) 編輯器工具列加入「`語音輸入`」按鈕，將辨識文字智慧插入游標處（或取代選取文字）；於 [NotesScreen.kt](app/src/main/java/com/example/notepad/ui/screens/NotesScreen.kt) 加入「`語音快記`」懸浮快捷鈕，說完直接帶入新記事編輯器（[NavigationKeys.kt](app/src/main/java/com/example/notepad/ui/app/NavigationKeys.kt) 新增 `NoteEditorRoute.initialContent`）。
+- **測試覆蓋擴充**：新增 [NoteAttachmentLogicTest](app/src/test/java/com/example/notepad/data/local/entity/NoteAttachmentLogicTest.kt)（5 項）並擴充 `NoteRepositoryTest`（+1 項，驗證移至回收桶保留圖檔／永久刪除自動清理）與 `NoteDraftPreferencesTest`（驗證 `imagePaths` 草稿持久化），全專案達 **22 個測試套件、112 項單元測試**（0 失敗、0 Lint `NewApi`/`ObsoleteSdkInt`/`UnusedResources`）。
+
+---
+
 ## [1.17.0] - 2026-12-03
 ### 新增 (Added)
 - **記事回收桶（30 天自動永久清除＋一鍵還原，`NoteTrashLogic` / `NoteRepository` / `NotesScreen` / `NoteEditorScreen`）**：

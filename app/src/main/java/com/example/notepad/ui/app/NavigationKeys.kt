@@ -13,7 +13,8 @@ data object NotesRoute : NavKey
 data class NoteEditorRoute(
     val noteId: Int? = null,
     val initialCategoryId: Int? = null,
-    val initialCreatedAtMillis: Long? = null
+    val initialCreatedAtMillis: Long? = null,
+    val initialContent: String? = null
 ) : NavKey
 
 @Serializable

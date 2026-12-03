@@ -38,6 +38,7 @@ data class Note(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val deletedAt: Long? = null,
+    val imagePaths: List<String> = emptyList(),
     val syncId: String = UUID.randomUUID().toString(),
     val syncStatus: SyncStatus = SyncStatus.PENDING_UPLOAD
 ) {

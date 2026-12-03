@@ -1,6 +1,7 @@
 package com.example.notepad.data.local
 
 import androidx.room.TypeConverter
+import com.example.notepad.data.local.entity.NoteAttachmentLogic
 import com.example.notepad.data.local.entity.Priority
 import com.example.notepad.data.local.entity.RecurrenceType
 import com.example.notepad.data.local.entity.Subtask
@@ -79,5 +80,21 @@ class DatabaseConverters {
     @TypeConverter
     fun toSubtasks(raw: String?): List<Subtask> {
         return SubtaskCodec.decodeFromJson(raw)
+    }
+
+    /**
+     * 將記事圖片附件路徑清單序列化為 JSON 字串儲存於 Room
+     */
+    @TypeConverter
+    fun fromStringList(paths: List<String>): String {
+        return NoteAttachmentLogic.encodePathsToJson(paths)
+    }
+
+    /**
+     * 將資料庫 JSON 字串反序列化還原為記事圖片附件路徑清單
+     */
+    @TypeConverter
+    fun toStringList(raw: String?): List<String> {
+        return NoteAttachmentLogic.decodePathsFromJson(raw)
     }
 }

@@ -182,6 +182,32 @@ class NoteRepositoryTest {
         assertTrue(repository.trashedNotes.first().isEmpty())
         assertEquals(listOf("保留記事"), repository.allNotes.first().map { it.title })
     }
+
+    @Test
+    fun `image files are kept when moved to trash and cleaned up only on permanent deletion`() = runTest {
+        val removedFiles = mutableListOf<String>()
+        repository.onNoteFilesRemoved = { paths -> removedFiles.addAll(paths) }
+
+        val id1 = repository.insertNote(
+            Note(title = "附圖記事一", imagePaths = listOf("/img/a.jpg", "/img/b.jpg"))
+        ).toInt()
+        val id2 = repository.insertNote(
+            Note(title = "附圖記事二", imagePaths = listOf("/img/c.jpg"))
+        ).toInt()
+
+        // 移至回收桶不得清理圖檔（確保還原後圖片完整）
+        repository.moveNoteToTrash(repository.getNoteById(id1).first()!!, trashedAt = 1_000L)
+        repository.moveNoteToTrash(repository.getNoteById(id2).first()!!, trashedAt = 2_000L)
+        assertTrue(removedFiles.isEmpty())
+
+        // 單篇永久刪除觸發清理對應圖檔
+        repository.permanentlyDeleteNote(repository.getNoteById(id1).first()!!, deletedAt = 3_000L)
+        assertEquals(listOf("/img/a.jpg", "/img/b.jpg"), removedFiles)
+
+        // 清空回收桶清理剩餘圖檔
+        repository.emptyTrash(deletedAt = 4_000L)
+        assertEquals(listOf("/img/a.jpg", "/img/b.jpg", "/img/c.jpg"), removedFiles)
+    }
 }
 
 private class FakeNoteDao : NoteDao {

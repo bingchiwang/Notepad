@@ -1,5 +1,7 @@
 package com.example.notepad.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,6 +21,8 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Search
@@ -46,7 +50,9 @@ import com.example.notepad.ui.components.ColorPickerRow
 import com.example.notepad.ui.components.ColorTag
 import com.example.notepad.ui.components.ConfirmDeleteDialog
 import com.example.notepad.ui.components.DateFormatter
+import com.example.notepad.ui.components.LocalNoteThumbnail
 import com.example.notepad.ui.components.PRESET_COLORS
+import com.example.notepad.ui.components.VoiceInputHelper
 import com.example.notepad.ui.components.showFeedback
 import kotlinx.coroutines.launch
 
@@ -62,7 +68,8 @@ fun NotesScreen(
     noteRepository: NoteRepository,
     noteDraftPreferences: NoteDraftPreferences,
     onAddNoteClick: () -> Unit,
-    onNoteClick: (Int) -> Unit
+    onNoteClick: (Int) -> Unit,
+    onVoiceQuickNoteClick: ((transcript: String, categoryId: Int?) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -118,18 +125,48 @@ fun NotesScreen(
     var permanentlyDeletingNote by remember { mutableStateOf<Note?>(null) }
     var showEmptyTrashConfirm by remember { mutableStateOf(false) }
 
+    // 記事列表頁一鍵「語音快記」：說完直接帶入新記事編輯器
+    val voiceQuickNoteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val transcript = VoiceInputHelper.extractTranscript(result) ?: return@rememberLauncherForActivityResult
+        showFeedback(context, "語音辨識完成，已帶入新記事")
+        val prefillCategoryId = selectedCategoryFilter?.takeIf { it > 0 }
+        onVoiceQuickNoteClick?.invoke(transcript, prefillCategoryId)
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             if (!isTrashMode) {
-                ExtendedFloatingActionButton(
-                    onClick = onAddNoteClick,
-                    containerColor = AppButtonThemeDefaults.fabContainerColor(),
-                    contentColor = AppButtonThemeDefaults.fabContentColor(),
-                    icon = { Icon(Icons.Default.Add, contentDescription = "新增記事") },
-                    text = { Text("新增記事") }
-                )
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (onVoiceQuickNoteClick != null) {
+                        SmallFloatingActionButton(
+                            onClick = {
+                                VoiceInputHelper.launchSpeechRecognizer(
+                                    context = context,
+                                    launcher = voiceQuickNoteLauncher,
+                                    prompt = "請說出要快速記錄的內容（繁體中文）..."
+                                )
+                            },
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        ) {
+                            Icon(Icons.Default.Mic, contentDescription = "語音快記")
+                        }
+                    }
+                    ExtendedFloatingActionButton(
+                        onClick = onAddNoteClick,
+                        containerColor = AppButtonThemeDefaults.fabContainerColor(),
+                        contentColor = AppButtonThemeDefaults.fabContentColor(),
+                        icon = { Icon(Icons.Default.Add, contentDescription = "新增記事") },
+                        text = { Text("新增記事") }
+                    )
+                }
             }
         }
     ) { innerPadding ->
@@ -775,7 +812,9 @@ fun NoteCard(
                 }
 
                 Text(
-                    text = note.content.ifBlank { "（尚無內文）" },
+                    text = note.content.ifBlank {
+                        if (note.imagePaths.isNotEmpty()) "（含 ${note.imagePaths.size} 張圖片附件）" else "（尚無內文）"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -786,19 +825,77 @@ fun NoteCard(
                     }
                 )
 
+                // 圖片附件縮圖預覽列（最多顯示 3 張縮圖＋剩餘數量徽章）
+                if (note.imagePaths.isNotEmpty()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        note.imagePaths.take(3).forEach { path ->
+                            LocalNoteThumbnail(
+                                imagePath = path,
+                                maxLongEdgePx = 180,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                            )
+                        }
+                        if (note.imagePaths.size > 3) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "+${note.imagePaths.size - 3}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (categoryName != null && categoryColor != null) {
-                        ColorTag(text = categoryName, tagColor = categoryColor)
-                    } else {
-                        Text(
-                            text = "未分類",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (categoryName != null && categoryColor != null) {
+                            ColorTag(text = categoryName, tagColor = categoryColor)
+                        } else {
+                            Text(
+                                text = "未分類",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+                        if (note.imagePaths.isNotEmpty()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Image,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "${note.imagePaths.size}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
                     }
 
                     Text(

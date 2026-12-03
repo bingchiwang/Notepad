@@ -43,7 +43,8 @@ class NoteDraftPreferencesTest {
             content = "還沒儲存的筆記內容",
             categoryId = 3,
             color = 0xFF4CAF50L,
-            isPinned = true
+            isPinned = true,
+            imagePaths = listOf("/files/note_images/img1.jpg", "/files/note_images/img2.jpg")
         )
         prefs1.saveDraft(draft)
         scope1.cancel()
@@ -60,6 +61,7 @@ class NoteDraftPreferencesTest {
         assertEquals(3, restored.categoryId)
         assertEquals(0xFF4CAF50L, restored.color)
         assertTrue(restored.isPinned)
+        assertEquals(listOf("/files/note_images/img1.jpg", "/files/note_images/img2.jpg"), restored.imagePaths)
 
         prefs2.saveDraft(draft.copy(editingNoteId = null, categoryId = null))
         val newNoteDraft = prefs2.getDraftOnce()

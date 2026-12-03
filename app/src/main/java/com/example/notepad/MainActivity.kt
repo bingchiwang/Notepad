@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
 import com.example.notepad.calendar.LunarCalendarFacade
 import com.example.notepad.data.local.AppDatabase
+import com.example.notepad.data.local.NoteImageStorage
 import com.example.notepad.data.preferences.NoteDraftPreferences
 import com.example.notepad.data.preferences.NotificationPreferences
 import com.example.notepad.data.preferences.PersonalizationSettings
@@ -110,6 +111,11 @@ class MainActivity : ComponentActivity() {
             TodayScheduleWidgetUpdater.notifyDataChanged(this)
             CalendarWidgetUpdater.notifyDataChanged(this)
             cloudSyncManager.requestSyncOnDataChanged()
+        }
+        noteRepository.onNoteFilesRemoved = { removedPaths ->
+            lifecycleScope.launch(Dispatchers.IO) {
+                NoteImageStorage.deleteFiles(this@MainActivity, removedPaths)
+            }
         }
         noteRepository.onLocalDataChanged = {
             QuickNoteWidgetUpdater.notifyDataChanged(this)

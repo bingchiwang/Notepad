@@ -8,7 +8,7 @@
 - **離線農曆月曆與高精度天文節氣**：完整離線演算 1900–2100 年農曆日、天干地支生肖、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）、週日紅字與台灣節慶，支援 6 款自訂月曆樣式。
 - **即將到期特殊邊框警示**：針對明日到期的待辦事項，於卡片與月曆同步觸發橘紅呼吸動態發光虛線外框與 `⚠️ 明日到期！` 跳動徽章。
 - **現代化設計系統、個人化設定與 WCAG 防重色保護**：採用專屬靛藍冷灰 Material 3 設計系統、頂部一鍵主題切換與五大摺疊分類設定中心；支援淺色／深色／系統主題、自訂按鍵顏色、月曆樣式、4 段字體大小、通知開關與同步狀態管理；當文字與背景顏色相近或一致時自動切換高對比文字顏色。
-- **本地優先 Google 雲端硬碟雙向同步**：離線優先寫入本機 Room v7，連網時自動與 Google 雲端硬碟 `appDataFolder` 雙向同步並採最新修改時間優先（LWW）智慧合併。
+- **本地優先 Google 雲端硬碟雙向同步**：離線優先寫入本機 Room v8，連網時自動與 Google 雲端硬碟 `appDataFolder` 雙向同步並採最新修改時間優先（LWW）智慧合併。
 - **四大生產力桌面小工具與自動化交付**：支援 **Android 12（API 31）** 至 **Android API 37**，全面啟用原生 `RemoteCollectionItems` 與擬真 `previewLayout` 預覽；採用 Facade 與 Repository 模式，每次修改檔案後通過測試並同步推送至 GitHub。
 
 ---
@@ -32,10 +32,10 @@
 * **導航與自適應策略 (Navigation & Adaptive Strategy)**：**Jetpack Navigation 3** 與 **Compose Material Adaptive** (`NavigationSuiteScaffold`，4 項底部導覽)
 * **架構設計 (Architecture)**：**外觀模式 (Facade Pattern)** + **倉儲模式 (Repository Pattern)** + **Offline-First Cloud Sync**
 * **資料持久化 (Persistence)**：
-  * **Room Database v7 (`2.8.4`)**：包含 `Note`（含回收桶 `deletedAt`）、`Category`、`ToDo`（含子任務 `subtasks`）、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6` 與 `MIGRATION_6_7`）。
+  * **Room Database v8 (`2.8.4`)**：包含 `Note`（含回收桶 `deletedAt` 與圖片附件 `imagePaths`）、`Category`、`ToDo`（含子任務 `subtasks`）、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6`、`MIGRATION_6_7` 與 `MIGRATION_7_8`）。
   * **DataStore Preferences (`1.2.1`)**：包含 `ThemePreferences`、`NotificationPreferences`、`NoteDraftPreferences`、`SyncPreferences`。
 * **雲端服務 (Cloud Backend)**：Google Play Services Auth (`21.3.0`) + OkHttp (`5.3.2`) + Moshi (`1.15.2`) + Google Drive REST v3 (`appDataFolder`)
-* **品質驗證與 CI/CD**：21 個單元測試套件（106 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
+* **品質驗證與 CI/CD**：22 個單元測試套件（112 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
 
 ---
 
@@ -383,6 +383,17 @@
 - **驗收標準 (Acceptance Criteria):**
   - 記事刪除移入回收桶保留 30 天可還原／永久刪除／清空；子任務可於卡片與詳情頁操作且維持手動結案主待辦、重複任務自動重置子任務
   - `./gradlew test build`（106 項測試）、R8 Release、APK 簽章驗證通過並同步更新全部文件推送 GitHub
+
+### Task_35_NotePhotoPickerAndVoiceQuickNote: 實作記事圖片附件（Photo Picker＋本機壓縮儲存＋縮圖／全螢幕預覽＋自動清理）與系統繁中語音快記。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 升級 `AppDatabase` 至 **Room v8（`MIGRATION_7_8`）** 新增 `notes.imagePaths`，新增 `NoteAttachmentLogic`（等比縮放、路徑正規化、孤兒檔比對、JSON 編解碼、語音游標插入）與 `NoteImageStorage`（Android 12+ `ImageDecoder` 最長邊 1600px JPEG 壓縮與路徑防穿越清理）。
+  - 新增 `VoiceInputHelper`（系統原生 `RecognizerIntent`，預設 `zh-TW`、無語音服務安全降級）與共用 `NoteAttachmentImage`（非同步縮圖＋全螢幕預覽對話框）。
+  - 擴充 `NoteDraftPreferences`、`NavigationKeys`（`NoteEditorRoute.initialContent`）、`AppNavigation`、`CloudSyncManager`（雲端更新文字時保留本機圖片路徑）、`NoteEditorScreen`（工具列整合語音輸入＋Photo Picker 附加圖片、縮圖牆、全螢幕預覽、移除二次確認與存檔／捨棄自動清理）及 `NotesScreen`（列表語音快記按鈕＋卡片縮圖預覽）。
+  - 新增 `NoteAttachmentLogicTest`（5 項）並擴充 `NoteRepositoryTest`（+1）與 `NoteDraftPreferencesTest`，全專案達 **22 套件、112 項單元測試** 0 失敗、0 Lint 錯誤。
+- **驗收標準 (Acceptance Criteria):**
+  - 零新增第三方套件與權限，圖片自動壓縮保存於 App 專屬空間且於永久刪除／清空回收桶／移除時自動清理；編輯器與列表頁皆支援繁體中文語音轉文字
+  - `./gradlew test build`（112 項測試）、R8 Release、APK 簽章驗證通過並同步更新全部文件與提交 Git
 
 ---
 
