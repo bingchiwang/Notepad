@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-115%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-123%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -58,7 +58,8 @@
   - **明日到期動態警示**：次日到期且未完成的任務，於任務列表與萬年曆同步觸發橘紅呼吸虛線外框（`breathingDashedBorder`）與彈跳「`⚠️ 明日到期！`」徽章（`BouncingBadge`）。
 - **提醒通知（Reminders）**：
   - **跨年月自由多選**：內建 `MonthNavigatorHeader` 與 `MonthCalendarGrid`，可跨任意年份與月份勾選多天提醒並設定時／分。
-  - **通知列免開 App 快捷操作與快速延後（Snooze）**：系統通知內建「`✓ 標記完成`」、「`延後 15 分`」、「`延後 1 小時`」三顆動作按鈕，點擊通知本體直達對應待辦詳情或提醒分頁；App 內提醒卡片同步提供「15 分鐘／1 小時／明早 09:00」快速延後選單。
+  - **通知列免開 App 快捷操作、豐富內文與群組折疊**：系統通知內建「`✓ 標記完成`」、「`延後 15 分`」、「`延後 1 小時`」三顆動作按鈕，自動顯示關聯待辦優先級與子步驟進度並將多則提醒折疊為群組摘要避免洗版，點擊通知直達對應待辦詳情或提醒分頁；App 內提醒卡片同步提供快速延後選單（15 分鐘／1 小時／明早 09:00）。
+  - **每日摘要、勿擾時段與通知診斷**：支援每日固定時間推播逾期、今日待辦與行程總覽（`DailyDigestReceiver`）、跨午夜或同日勿擾時段（可選靜音送達或順延至勿擾結束），並於設定中心整合 Android 12+ 精準鬧鐘狀態檢查、系統音效頻道直達與一鍵發送測試通知。
   - **智慧排程與連動取消**：嚴格攔截過去時間（不安排過期通知）；支援全域「通知總開關」（`NotificationPreferences`）；當關聯待辦勾選完成時，自動呼叫 `AlarmManager.cancel` 取消尚未觸發的提醒通知並清除通知列卡片。
 
 ### 3. 🎨 現代化 Material 3 介面、摺疊式設定中心與 WCAG 防重色引擎 (`Theme.kt` / `AppSettingsDialog` / `ColorContrastUtils`)
@@ -166,7 +167,7 @@ com.example.notepad/
 │   │   └── entity/                         # Note, NoteTrashLogic, NoteAttachment, Category, ToDo, Subtask, Priority, RecurrenceRule, Reminder, TimeBlock, PomodoroRecord, SyncTombstone, SyncMetadata
 │   ├── preferences/                        # DataStore 持久化封裝
 │   │   ├── ThemePreferences.kt             # 主題模式、按鍵色、月曆樣式、字體大小 (PersonalizationSettings)
-│   │   ├── NotificationPreferences.kt      # 全域通知總開關持久化
+│   │   ├── NotificationPreferences.kt      # 全域通知總開關、每日摘要與勿擾時段偏好持久化 (NotificationSettings)
 │   │   ├── NoteDraftPreferences.kt         # 未保存記事草稿即時持久化
 │   │   └── SyncPreferences.kt              # Google 雲端硬碟同步開關、授權帳號資訊與 lastSyncAt
 │   ├── repository/                         # 倉儲層 (Repository Pattern)
@@ -181,12 +182,15 @@ com.example.notepad/
 │       ├── CloudSyncManager.kt             # 雙向同步協調器、離線恢復自動上傳與設定同步
 │       ├── CloudSyncModels.kt              # 同步文件模型與 SyncConflictResolver (updatedAt LWW)
 │       └── NetworkMonitor.kt               # ConnectivityManager 網路狀態監聽器
-├── reminder/                               # 提醒推播、通知列快捷操作與鬧鐘排程模組
+├── reminder/                               # 提醒推播、每日摘要、勿擾策略與通知列快捷操作模組
+│   ├── NotificationExperienceLogic.kt      # 勿擾時段判斷與順延、每日摘要彙整與關聯待辦豐富內文純邏輯
+│   ├── NotificationChannelManager.kt       # 三大系統通知頻道、多則提醒群組折疊摘要清理與測試通知管理器
+│   ├── DailyDigestReceiver.kt              # 每日摘要通知廣播接收器（InboxStyle 推播並自動排定次日鬧鐘）
 │   ├── ReminderActionLogic.kt              # 延後提醒（Snooze）時間計算、狀態重置與無碰撞 requestCode 純邏輯
 │   ├── ReminderActionReceiver.kt           # 通知列免開 App「標記完成／延後 15 分／延後 1 小時」廣播接收器
-│   ├── ReminderScheduler.kt                # 精確鬧鐘排定、快速延後、過期攔截、總開關連動與開機更新重排協調器
-│   ├── ReminderReceiver.kt                 # 鬧鐘廣播接收器、深層連結通知點擊與三動作通知建構器
-│   └── BootCompletedReceiver.kt            # 開機完成與 App 更新後自動撈取 Room 提醒並重新排程之廣播接收器
+│   ├── ReminderScheduler.kt                # 精確鬧鐘與每日摘要排定、精準鬧鐘檢查、總開關連動與開機更新重排協調器
+│   ├── ReminderReceiver.kt                 # 鬧鐘廣播接收器、勿擾處理、豐富內文群組通知與三動作建構器
+│   └── BootCompletedReceiver.kt            # 開機完成與 App 更新後自動撈取 Room 提醒與每日摘要並重新排程之廣播接收器
 ├── widget/                                 # 四大生產力桌面小工具模組 (Android 12+ RemoteCollectionItems)
 │   ├── QuickNoteWidgetContract.kt          # 跨小工具深度連結動作與 Intent 解析契約
 │   ├── QuickNoteWidgetLogic.kt             # 記事小工具分類篩選編解碼、排序與摘要格式化邏輯
@@ -237,7 +241,7 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **22 個單元測試套件、共 115 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、待辦子任務拆解、自動化重複任務計算、記事核取方塊解析、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化與合併、WCAG 色彩對比計算與桌面小工具邏輯：
+本專案包含 **23 個單元測試套件、共 123 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、待辦子任務拆解、自動化重複任務計算、記事核取方塊解析、每日摘要與勿擾邏輯、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化與合併、WCAG 色彩對比計算與桌面小工具邏輯：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
@@ -250,6 +254,7 @@ com.example.notepad/
 | `NoteChecklistLogicTest` | 5 | 記事內嵌 Markdown 核取清單（`- [ ]` / `- [x]`）解析、切換、游標插入、換行延續與選字轉待辦標題萃取 |
 | `TaskRepositoryTest` | 6 | 待辦空白名稱攔截、進行中/已完成分離、優先級排序、子任務勾選保留手動結案、重複任務自動建下期並重置子任務、離線刪除墓碑 |
 | `ReminderSchedulerLogicTest` | 8 | 過期時間攔截、未來時間允許、通知總開關、開機／更新後提醒重排篩選與延後 15m/1h/明早 9:00 計算及通知動作 requestCode 測試 |
+| `NotificationExperienceLogicTest` | 8 | 跨午夜與同日勿擾判斷、勿擾結束順延計算、每日摘要排程與逾期／今日／行程彙整、關聯待辦優先級與子步驟豐富內文及設定摘要測試 |
 | `ThemePreferencesTest` | 6 | 淺色/深色/系統模式、自訂按鍵色、月曆樣式、字體大小持久化與一鍵重設預設值 |
 | `NotificationPreferencesTest` | 1 | 全域通知總開關預設值與切換持久化驗證 |
 | `NoteDraftPreferencesTest` | 1 | 未保存記事草稿寫入、跨頁面讀取還原與儲存後清除驗證 |
@@ -281,7 +286,7 @@ com.example.notepad/
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
 - **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v8 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_36`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_37`）之實作細節與驗收標準。
 
 ---
 
@@ -294,7 +299,7 @@ com.example.notepad/
 
 ### 常用 Gradle 指令
 ```bash
-# 1. 執行全部 115 項單元測試
+# 1. 執行全部 123 項單元測試
 ./gradlew testDebugUnitTest
 
 # 2. 建置 Debug APK

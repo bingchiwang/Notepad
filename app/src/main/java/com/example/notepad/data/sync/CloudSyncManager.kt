@@ -23,7 +23,9 @@ import com.example.notepad.data.preferences.AppFontScale
 import com.example.notepad.data.preferences.CalendarStyle
 import com.example.notepad.data.preferences.CloudBackendProvider
 import com.example.notepad.data.preferences.NotificationPreferences
+import com.example.notepad.data.preferences.NotificationSettings
 import com.example.notepad.data.preferences.PersonalizationSettings
+import com.example.notepad.data.preferences.QuietHoursBehavior
 import com.example.notepad.data.preferences.SyncPreferences
 import com.example.notepad.data.preferences.SyncSettings
 import com.example.notepad.data.preferences.ThemeMode
@@ -832,7 +834,7 @@ class CloudSyncManager(
         settings: SyncSettings
     ): SettingsMergeOutcome {
         val localPersonalization = themePreferences.personalizationFlow.first()
-        val localNotifications = notificationPreferences.isNotificationsEnabled()
+        val localNotifications = notificationPreferences.getSettingsOnce()
         val localUpdatedAt = settings.settingsUpdatedAt
         val localSyncStatus = if (settings.settingsSyncPending) SyncStatus.PENDING_UPLOAD else SyncStatus.SYNCED
 
@@ -874,7 +876,29 @@ class CloudSyncManager(
                 val remoteCalendarStyle = CalendarStyle.fromString(remote.payload["calendarStyle"] as? String)
                 val remoteCalendarAccent = (remote.payload["calendarAccentColorLong"] as? Number)?.toLong()
                 val remoteFontScale = AppFontScale.fromString(remote.payload["fontScale"] as? String)
-                val remoteNotif = (remote.payload["notificationsEnabled"] as? Boolean) ?: localNotifications
+                val remoteNotifSettings = NotificationSettings(
+                    notificationsEnabled = (remote.payload["notificationsEnabled"] as? Boolean)
+                        ?: localNotifications.notificationsEnabled,
+                    dailyDigestEnabled = (remote.payload["dailyDigestEnabled"] as? Boolean)
+                        ?: localNotifications.dailyDigestEnabled,
+                    dailyDigestHour = (remote.payload["dailyDigestHour"] as? Number)?.toInt()
+                        ?: localNotifications.dailyDigestHour,
+                    dailyDigestMinute = (remote.payload["dailyDigestMinute"] as? Number)?.toInt()
+                        ?: localNotifications.dailyDigestMinute,
+                    quietHoursEnabled = (remote.payload["quietHoursEnabled"] as? Boolean)
+                        ?: localNotifications.quietHoursEnabled,
+                    quietHoursStartHour = (remote.payload["quietHoursStartHour"] as? Number)?.toInt()
+                        ?: localNotifications.quietHoursStartHour,
+                    quietHoursStartMinute = (remote.payload["quietHoursStartMinute"] as? Number)?.toInt()
+                        ?: localNotifications.quietHoursStartMinute,
+                    quietHoursEndHour = (remote.payload["quietHoursEndHour"] as? Number)?.toInt()
+                        ?: localNotifications.quietHoursEndHour,
+                    quietHoursEndMinute = (remote.payload["quietHoursEndMinute"] as? Number)?.toInt()
+                        ?: localNotifications.quietHoursEndMinute,
+                    quietHoursBehavior = (remote.payload["quietHoursBehavior"] as? String)
+                        ?.let { QuietHoursBehavior.fromString(it) }
+                        ?: localNotifications.quietHoursBehavior
+                )
 
                 themePreferences.applyPersonalization(
                     PersonalizationSettings(
@@ -885,7 +909,7 @@ class CloudSyncManager(
                         fontScale = remoteFontScale
                     )
                 )
-                notificationPreferences.setNotificationsEnabled(remoteNotif)
+                notificationPreferences.applySettings(remoteNotifSettings)
                 syncPreferences.markSettingsSynced(remote.updatedAt)
                 SettingsMergeOutcome(downloaded = true, conflict = settings.settingsSyncPending)
             }
@@ -897,14 +921,23 @@ class CloudSyncManager(
 
     private fun buildSettingsPayload(
         personalization: PersonalizationSettings,
-        notificationsEnabled: Boolean
+        notificationSettings: NotificationSettings
     ): Map<String, Any?> = mapOf(
         "themeMode" to personalization.themeMode.name,
         "buttonColorLong" to personalization.buttonColorLong,
         "calendarStyle" to personalization.calendarStyle.name,
         "calendarAccentColorLong" to personalization.calendarAccentColorLong,
         "fontScale" to personalization.fontScale.name,
-        "notificationsEnabled" to notificationsEnabled
+        "notificationsEnabled" to notificationSettings.notificationsEnabled,
+        "dailyDigestEnabled" to notificationSettings.dailyDigestEnabled,
+        "dailyDigestHour" to notificationSettings.dailyDigestHour,
+        "dailyDigestMinute" to notificationSettings.dailyDigestMinute,
+        "quietHoursEnabled" to notificationSettings.quietHoursEnabled,
+        "quietHoursStartHour" to notificationSettings.quietHoursStartHour,
+        "quietHoursStartMinute" to notificationSettings.quietHoursStartMinute,
+        "quietHoursEndHour" to notificationSettings.quietHoursEndHour,
+        "quietHoursEndMinute" to notificationSettings.quietHoursEndMinute,
+        "quietHoursBehavior" to notificationSettings.quietHoursBehavior.name
     )
 
     // === 實體 <-> 雲端文件序列化轉換器 ===

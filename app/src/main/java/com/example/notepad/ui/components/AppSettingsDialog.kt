@@ -1,7 +1,9 @@
 package com.example.notepad.ui.components
 
 import android.Manifest
+import android.app.TimePickerDialog
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,10 +38,13 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -59,10 +64,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.notepad.data.preferences.AppFontScale
 import com.example.notepad.data.preferences.CalendarStyle
+import com.example.notepad.data.preferences.NotificationSettings
 import com.example.notepad.data.preferences.PERSONALIZATION_COLOR_PRESETS
 import com.example.notepad.data.preferences.PersonalizationSettings
+import com.example.notepad.data.preferences.QuietHoursBehavior
 import com.example.notepad.data.preferences.ThemeMode
 import com.example.notepad.data.sync.CloudSyncUiState
+import com.example.notepad.reminder.NotificationChannelManager
+import com.example.notepad.reminder.NotificationExperienceLogic
 import com.example.notepad.reminder.ReminderScheduler
 import com.example.notepad.ui.theme.CalendarThemeResolver
 import com.example.notepad.ui.theme.ColorContrastUtils
@@ -93,7 +102,7 @@ private enum class SettingsCategory {
 @Composable
 fun AppSettingsDialog(
     personalization: PersonalizationSettings,
-    notificationsEnabled: Boolean,
+    notificationSettings: NotificationSettings,
     syncUiState: CloudSyncUiState,
     onThemeModeSelected: (ThemeMode) -> Unit,
     onButtonColorSelected: (Long?) -> Unit,
@@ -102,6 +111,15 @@ fun AppSettingsDialog(
     onFontScaleSelected: (AppFontScale) -> Unit,
     onResetPersonalization: () -> Unit,
     onNotificationsToggled: (Boolean) -> Unit,
+    onDailyDigestChanged: (enabled: Boolean, hour: Int, minute: Int) -> Unit,
+    onQuietHoursChanged: (
+        enabled: Boolean,
+        startHour: Int,
+        startMinute: Int,
+        endHour: Int,
+        endMinute: Int,
+        behavior: QuietHoursBehavior
+    ) -> Unit,
     onSyncNow: () -> Unit,
     onOpenCloudSyncSettings: () -> Unit,
     onDismiss: () -> Unit,
@@ -110,8 +128,12 @@ fun AppSettingsDialog(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val notificationsEnabled = notificationSettings.notificationsEnabled
     var hasPermission by remember {
         mutableStateOf(ReminderScheduler.hasNotificationPermission(context))
+    }
+    var canScheduleExactAlarms by remember {
+        mutableStateOf(ReminderScheduler.canScheduleExactAlarms(context))
     }
 
     // 預設所有分類皆為收合狀態（null），使用者點擊任一分類後才展開設定內容
@@ -129,11 +151,12 @@ fun AppSettingsDialog(
     }
     var hexInputError by remember { mutableStateOf<String?>(null) }
 
-    // 從 Android 8.0+ 系統通知設定返回 App 時，自動重新確認通知權限與總開關狀態
+    // 從系統通知或精準鬧鐘設定返回 App 時，自動重新確認通知與精準鬧鐘權限狀態
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasPermission = ReminderScheduler.hasNotificationPermission(context)
+                canScheduleExactAlarms = ReminderScheduler.canScheduleExactAlarms(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -188,11 +211,11 @@ fun AppSettingsDialog(
     val calendarAndWidgetSummary =
         "小工具字體：${widgetDateFontSize.label}・月曆：${personalization.calendarStyle.label}"
     val fontScaleSummary = "目前比例：${personalization.fontScale.label}"
-    val notificationSummary = when {
-        !notificationsEnabled -> "已關閉提醒通知"
-        !hasPermission -> "已開啟（⚠️ 尚未授與系統通知權限）"
-        else -> "已開啟・系統通知權限已就緒"
-    }
+    val notificationSummary = NotificationExperienceLogic.buildSettingsSummary(
+        settings = notificationSettings,
+        hasPermission = hasPermission,
+        canScheduleExactAlarms = canScheduleExactAlarms
+    )
     val cloudSyncSummary = when {
         syncUiState.isSyncing -> "正在同步資料..."
         syncUiState.isCloudConfigured -> {
@@ -852,6 +875,381 @@ fun AppSettingsDialog(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.outline
                             )
+                        }
+
+                        // Android 12+ 精準鬧鐘狀態檢查與引導
+                        if (!canScheduleExactAlarms) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "⚠️ 尚未開啟「鬧鐘與提醒」精準權限，休眠時提醒可能會延遲數分鐘。",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            val exactIntent = Intent(
+                                                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                                Uri.parse("package:${context.packageName}")
+                                            ).apply {
+                                                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                            }
+                                            runCatching { context.startActivity(exactIntent) }
+                                                .onFailure {
+                                                    showFeedback(context, "請至系統設定＞應用程式開啟鬧鐘與提醒權限")
+                                                }
+                                        }
+                                    ) {
+                                        Text("開啟精準鬧鐘權限")
+                                    }
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = "✅ 精準鬧鐘已就緒（準時送達不延遲）",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+
+                        // 每日摘要通知卡片
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "每日摘要通知",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = if (notificationSettings.dailyDigestEnabled) {
+                                                val t = NotificationExperienceLogic.formatHourMinute(
+                                                    notificationSettings.dailyDigestHour,
+                                                    notificationSettings.dailyDigestMinute
+                                                )
+                                                "每日 $t 推送逾期、今日待辦與行程總覽"
+                                            } else {
+                                                "於固定時刻彙整當日待辦、逾期與行程"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = notificationSettings.dailyDigestEnabled,
+                                        enabled = notificationsEnabled,
+                                        onCheckedChange = { enabled ->
+                                            onDailyDigestChanged(
+                                                enabled,
+                                                notificationSettings.dailyDigestHour,
+                                                notificationSettings.dailyDigestMinute
+                                            )
+                                        }
+                                    )
+                                }
+
+                                AnimatedVisibility(visible = notificationsEnabled && notificationSettings.dailyDigestEnabled) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        val digestPresets = listOf(7 to 30, 8 to 30, 9 to 0, 21 to 0)
+                                        LazyRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            items(digestPresets) { (presetHour, presetMinute) ->
+                                                val selected = notificationSettings.dailyDigestHour == presetHour &&
+                                                    notificationSettings.dailyDigestMinute == presetMinute
+                                                FilterChip(
+                                                    selected = selected,
+                                                    onClick = {
+                                                        onDailyDigestChanged(true, presetHour, presetMinute)
+                                                    },
+                                                    label = {
+                                                        Text(
+                                                            NotificationExperienceLogic.formatHourMinute(
+                                                                presetHour,
+                                                                presetMinute
+                                                            )
+                                                        )
+                                                    }
+                                                )
+                                            }
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                TimePickerDialog(
+                                                    context,
+                                                    { _, pickedHour, pickedMinute ->
+                                                        onDailyDigestChanged(true, pickedHour, pickedMinute)
+                                                    },
+                                                    notificationSettings.dailyDigestHour,
+                                                    notificationSettings.dailyDigestMinute,
+                                                    true
+                                                ).show()
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Schedule,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "自訂摘要時間（目前 ${
+                                                    NotificationExperienceLogic.formatHourMinute(
+                                                        notificationSettings.dailyDigestHour,
+                                                        notificationSettings.dailyDigestMinute
+                                                    )
+                                                }）",
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // 勿擾時段卡片
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "勿擾時段",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = if (notificationSettings.quietHoursEnabled) {
+                                                val range = NotificationExperienceLogic.formatQuietHoursRange(
+                                                    notificationSettings
+                                                )
+                                                "$range・${notificationSettings.quietHoursBehavior.label}"
+                                            } else {
+                                                "設定夜間或休息時段靜音或順延提醒"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = notificationSettings.quietHoursEnabled,
+                                        enabled = notificationsEnabled,
+                                        onCheckedChange = { enabled ->
+                                            onQuietHoursChanged(
+                                                enabled,
+                                                notificationSettings.quietHoursStartHour,
+                                                notificationSettings.quietHoursStartMinute,
+                                                notificationSettings.quietHoursEndHour,
+                                                notificationSettings.quietHoursEndMinute,
+                                                notificationSettings.quietHoursBehavior
+                                            )
+                                        }
+                                    )
+                                }
+
+                                AnimatedVisibility(visible = notificationsEnabled && notificationSettings.quietHoursEnabled) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    TimePickerDialog(
+                                                        context,
+                                                        { _, pickedHour, pickedMinute ->
+                                                            onQuietHoursChanged(
+                                                                true,
+                                                                pickedHour,
+                                                                pickedMinute,
+                                                                notificationSettings.quietHoursEndHour,
+                                                                notificationSettings.quietHoursEndMinute,
+                                                                notificationSettings.quietHoursBehavior
+                                                            )
+                                                        },
+                                                        notificationSettings.quietHoursStartHour,
+                                                        notificationSettings.quietHoursStartMinute,
+                                                        true
+                                                    ).show()
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "開始 ${
+                                                        NotificationExperienceLogic.formatHourMinute(
+                                                            notificationSettings.quietHoursStartHour,
+                                                            notificationSettings.quietHoursStartMinute
+                                                        )
+                                                    }",
+                                                    style = MaterialTheme.typography.labelMedium
+                                                )
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    TimePickerDialog(
+                                                        context,
+                                                        { _, pickedHour, pickedMinute ->
+                                                            onQuietHoursChanged(
+                                                                true,
+                                                                notificationSettings.quietHoursStartHour,
+                                                                notificationSettings.quietHoursStartMinute,
+                                                                pickedHour,
+                                                                pickedMinute,
+                                                                notificationSettings.quietHoursBehavior
+                                                            )
+                                                        },
+                                                        notificationSettings.quietHoursEndHour,
+                                                        notificationSettings.quietHoursEndMinute,
+                                                        true
+                                                    ).show()
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "結束 ${
+                                                        NotificationExperienceLogic.formatHourMinute(
+                                                            notificationSettings.quietHoursEndHour,
+                                                            notificationSettings.quietHoursEndMinute
+                                                        )
+                                                    }",
+                                                    style = MaterialTheme.typography.labelMedium
+                                                )
+                                            }
+                                        }
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            QuietHoursBehavior.entries.forEach { behavior ->
+                                                val selected = notificationSettings.quietHoursBehavior == behavior
+                                                FilterChip(
+                                                    selected = selected,
+                                                    onClick = {
+                                                        onQuietHoursChanged(
+                                                            true,
+                                                            notificationSettings.quietHoursStartHour,
+                                                            notificationSettings.quietHoursStartMinute,
+                                                            notificationSettings.quietHoursEndHour,
+                                                            notificationSettings.quietHoursEndMinute,
+                                                            behavior
+                                                        )
+                                                    },
+                                                    label = {
+                                                        Text(
+                                                            text = behavior.label,
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            textAlign = TextAlign.Center
+                                                        )
+                                                    },
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = notificationSettings.quietHoursBehavior.description,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // 進階工具列：系統音效頻道直達 & 一鍵發送測試通知
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    NotificationChannelManager.ensureChannels(context)
+                                    val channelIntent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                        putExtra(
+                                            Settings.EXTRA_CHANNEL_ID,
+                                            NotificationChannelManager.CHANNEL_REMINDER_DEFAULT
+                                        )
+                                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                    }
+                                    runCatching { context.startActivity(channelIntent) }
+                                        .onFailure {
+                                            val fallback = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                            }
+                                            runCatching { context.startActivity(fallback) }
+                                        }
+                                },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("音效與頻道", style = MaterialTheme.typography.labelMedium)
+                            }
+
+                            Button(
+                                onClick = {
+                                    val sent = NotificationChannelManager.sendTestNotification(context)
+                                    if (sent) {
+                                        showFeedback(context, "已發送測試通知，請查看通知列")
+                                    } else {
+                                        showFeedback(context, "尚未授與通知權限，無法發送測試通知")
+                                    }
+                                },
+                                enabled = notificationsEnabled,
+                                colors = AppButtonThemeDefaults.filledColors(),
+                                border = AppButtonThemeDefaults.filledBorder(),
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.NotificationsActive,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("發送測試通知", style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                 }

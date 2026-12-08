@@ -4,6 +4,18 @@
 
 ---
 
+## [1.20.0] - 2026-12-08
+### 新增與優化 (Added / Improved)
+- **通知體驗升級（第二階段）：每日摘要通知、勿擾時段、群組折疊＋豐富內文與進階通知診斷設定**：
+  - 擴充 [NotificationPreferences.kt](app/src/main/java/com/example/notepad/data/preferences/NotificationPreferences.kt)（`NotificationSettings`、`QuietHoursBehavior`：靜音送達／順延至結束）並納入 [CloudSyncManager.kt](app/src/main/java/com/example/notepad/data/sync/CloudSyncManager.kt) 跨裝置雙向同步（完全向下相容既有雲端檔案與 Room v8）。
+  - 新增純業務邏輯 [NotificationExperienceLogic.kt](app/src/main/java/com/example/notepad/reminder/NotificationExperienceLogic.kt)：涵蓋跨午夜與同日勿擾判斷、勿擾結束順延時間計算、每日摘要下次觸發時刻與 `InboxStyle` 內容彙整（逾期／今日到期／今日時間規劃／子步驟進度）、關聯待辦優先級與子步驟進度豐富內文組裝及設定摘要格式化。
+  - 新增 [NotificationChannelManager.kt](app/src/main/java/com/example/notepad/reminder/NotificationChannelManager.kt) 統一維護三大系統頻道（任務提醒、勿擾靜音、每日摘要）、多則提醒群組折疊（`GROUP_KEY_REMINDERS` + 空群組摘要自動清理）與一鍵測試通知。
+  - 新增 [DailyDigestReceiver.kt](app/src/main/java/com/example/notepad/reminder/DailyDigestReceiver.kt)（註冊於 [AndroidManifest.xml](app/src/main/AndroidManifest.xml)）並擴充 [ReminderScheduler.kt](app/src/main/java/com/example/notepad/reminder/ReminderScheduler.kt) 與 [ReminderReceiver.kt](app/src/main/java/com/example/notepad/reminder/ReminderReceiver.kt)：支援每日固定時刻推送當日摘要並自動排定次日鬧鐘（開機／App 更新與總開關切換自動同步）、勿擾時段靜音或自動順延重排、通知內文自動呈現關聯待辦優先級與子步驟進度。
+  - 升級 [AppSettingsDialog.kt](app/src/main/java/com/example/notepad/ui/components/AppSettingsDialog.kt) 與 [AppNavigation.kt](app/src/main/java/com/example/notepad/ui/app/AppNavigation.kt)：「提醒與系統通知」分類新增 Android 12+ 精準鬧鐘權限檢查與導向、每日摘要開關與時間選擇（含快捷預設與 `TimePickerDialog`）、勿擾時段起迄時間與行為切換、系統音效頻道直達與「發送測試通知」按鈕。
+- **測試覆蓋擴充**：新增 [NotificationExperienceLogicTest.kt](app/src/test/java/com/example/notepad/reminder/NotificationExperienceLogicTest.kt)（8 項），全專案單元測試達 **23 個測試套件、123 項測試**（0 失敗、0 Lint `NewApi`/`ObsoleteSdkInt`/`UnusedResources`）。
+
+---
+
 ## [1.19.0] - 2026-12-03
 ### 新增與優化 (Added / Improved)
 - **通知體驗升級：通知列免開 App 快捷動作＋深層連結直達＋App 內提醒卡片快速延後（`ReminderActionLogic` / `ReminderActionReceiver` / `ReminderReceiver` / `ReminderScheduler`）**：

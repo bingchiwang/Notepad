@@ -15,6 +15,7 @@ import com.example.notepad.data.local.AppDatabase
 import com.example.notepad.data.local.entity.Reminder
 import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.data.preferences.NotificationPreferences
+import com.example.notepad.data.preferences.NotificationSettings
 import com.example.notepad.data.repository.TaskRepository
 import com.example.notepad.ui.components.DateFormatter
 import kotlinx.coroutines.flow.first
@@ -90,6 +91,105 @@ object ReminderScheduler {
     }
 
     /**
+     * 檢查系統是否允許排定 Android 12+ 精準鬧鐘（避免 Doze 模式下背景通知延遲）
+     */
+    fun canScheduleExactAlarms(context: Context): Boolean {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+        return try {
+            alarmManager.canScheduleExactAlarms()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * 排定每日摘要通知鬧鐘；若總開關或每日摘要未啟用則自動取消既有排程
+     * @return 下次觸發時間戳（毫秒），未排程時回傳 null
+     */
+    fun scheduleDailyDigest(
+        context: Context,
+        settings: NotificationSettings,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Long? {
+        if (!settings.notificationsEnabled || !settings.dailyDigestEnabled) {
+            cancelDailyDigest(context)
+            return null
+        }
+
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return null
+        val triggerAt = NotificationExperienceLogic.calculateNextDailyDigestTriggerAt(
+            hour = settings.dailyDigestHour,
+            minute = settings.dailyDigestMinute,
+            nowMillis = nowMillis
+        )
+        val intent = Intent(context, DailyDigestReceiver::class.java).apply {
+            action = DailyDigestReceiver.ACTION_DAILY_DIGEST
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            DailyDigestReceiver.REQUEST_CODE_DIGEST_ALARM,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        return try {
+            if (alarmManager.canScheduleExactAlarms()) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAt,
+                    pendingIntent
+                )
+            } else {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAt,
+                    pendingIntent
+                )
+            }
+            triggerAt
+        } catch (e: Exception) {
+            Log.e("ReminderScheduler", "Failed to schedule daily digest: ${e.message}")
+            null
+        }
+    }
+
+    /**
+     * 取消每日摘要通知排程
+     */
+    fun cancelDailyDigest(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = Intent(context, DailyDigestReceiver::class.java).apply {
+            action = DailyDigestReceiver.ACTION_DAILY_DIGEST
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            DailyDigestReceiver.REQUEST_CODE_DIGEST_ALARM,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pendingIntent != null) {
+            alarmManager.cancel(pendingIntent)
+            pendingIntent.cancel()
+        }
+    }
+
+    /**
+     * 依目前通知設定同步每日摘要排程（啟用則重排、停用則取消）
+     */
+    fun syncDailyDigestSchedule(
+        context: Context,
+        settings: NotificationSettings,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Long? {
+        return if (settings.notificationsEnabled && settings.dailyDigestEnabled) {
+            scheduleDailyDigest(context, settings, nowMillis)
+        } else {
+            cancelDailyDigest(context)
+            null
+        }
+    }
+
+    /**
      * 排定單一系統提醒（若通知總開關關閉或時間已過期，則不安排排程）
      * @return true 表示已成功送出排程，false 表示因關閉或過期而未排程
      */
@@ -161,12 +261,13 @@ object ReminderScheduler {
     }
 
     /**
-     * 關閉通知列上對應 reminderId 之通知卡片
+     * 關閉通知列上對應 reminderId 之通知卡片，若群組已無其餘提醒一併清理折疊摘要
      */
     fun dismissNotification(context: Context, reminderId: Int) {
         val notificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         notificationManager.cancel(reminderId)
+        NotificationChannelManager.cleanupReminderGroupSummaryIfEmpty(context)
     }
 
     /**
@@ -270,16 +371,20 @@ object ReminderScheduler {
             allReminders.filter { !it.isFired }.forEach { reminder ->
                 cancelReminder(context, reminder.id)
             }
+            cancelDailyDigest(context)
         } else {
             allReminders.filter { !it.isFired && it.triggerAt > now }.forEach { reminder ->
                 scheduleReminder(context, reminder, notificationsEnabled = true)
             }
+            val latestSettings = notificationPreferences.getSettingsOnce()
+            syncDailyDigestSchedule(context, latestSettings, now)
         }
     }
 
     /**
      * 於手機重新開機（`ACTION_BOOT_COMPLETED`）或應用程式更新完成（`ACTION_MY_PACKAGE_REPLACED`）後，
-     * 從本機 Room 資料庫撈取所有未過期且未觸發的提醒並重新向 `AlarmManager` 排程（規範 3.4）。
+     * 從本機 Room 資料庫撈取所有未過期且未觸發的提醒並重新向 `AlarmManager` 排程（規範 3.4），
+     * 同時依設定恢復每日摘要通知排程。
      * @return 成功重新排程的系統提醒筆數
      */
     suspend fun rescheduleUpcomingReminders(
@@ -287,8 +392,13 @@ object ReminderScheduler {
         currentTimeMillis: Long = System.currentTimeMillis()
     ): Int {
         val appContext = context.applicationContext
-        val notificationsEnabled = NotificationPreferences(appContext).isNotificationsEnabled()
-        if (!notificationsEnabled) return 0
+        val settings = NotificationPreferences(appContext).getSettingsOnce()
+        if (!settings.notificationsEnabled) {
+            cancelDailyDigest(appContext)
+            return 0
+        }
+
+        syncDailyDigestSchedule(appContext, settings, currentTimeMillis)
 
         val database = AppDatabase.getDatabase(appContext)
         val upcomingReminders = database.reminderDao().getUpcomingUnfiredRemindersOnce(currentTimeMillis)

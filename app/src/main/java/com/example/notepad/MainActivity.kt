@@ -98,6 +98,8 @@ class MainActivity : ComponentActivity() {
                 }
             },
             onRemoteDataSynced = {
+                val syncedNotifSettings = notificationPreferences.getSettingsOnce()
+                ReminderScheduler.syncDailyDigestSchedule(this@MainActivity, syncedNotifSettings)
                 QuickNoteWidgetUpdater.notifyDataChanged(this@MainActivity)
                 ToDoWidgetUpdater.notifyDataChanged(this@MainActivity)
                 TodayScheduleWidgetUpdater.notifyDataChanged(this@MainActivity)
@@ -124,9 +126,13 @@ class MainActivity : ComponentActivity() {
         }
         cloudSyncManager.startObserving(lifecycleScope)
 
-        // 啟動時於背景自動清除回收桶中已超過 30 天保留期限的過期記事
+        // 啟動時於背景自動清除過期回收桶記事，並同步系統通知頻道與每日摘要排程
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching { noteRepository.purgeExpiredTrashedNotes() }
+            runCatching {
+                val notifSettings = notificationPreferences.getSettingsOnce()
+                ReminderScheduler.syncDailyDigestSchedule(this@MainActivity, notifSettings)
+            }
         }
 
         val calendarFacade = LunarCalendarFacade()

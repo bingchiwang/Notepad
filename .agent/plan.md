@@ -35,7 +35,7 @@
   * **Room Database v8 (`2.8.4`)**：包含 `Note`（含回收桶 `deletedAt` 與圖片附件 `imagePaths`）、`Category`、`ToDo`（含子任務 `subtasks`）、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6`、`MIGRATION_6_7` 與 `MIGRATION_7_8`）。
   * **DataStore Preferences (`1.2.1`)**：包含 `ThemePreferences`、`NotificationPreferences`、`NoteDraftPreferences`、`SyncPreferences`。
 * **雲端服務 (Cloud Backend)**：Google Play Services Auth (`21.3.0`) + OkHttp (`5.3.2`) + Moshi (`1.15.2`) + Google Drive REST v3 (`appDataFolder`)
-* **品質驗證與 CI/CD**：22 個單元測試套件（115 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
+* **品質驗證與 CI/CD**：23 個單元測試套件（123 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
 
 ---
 
@@ -405,6 +405,17 @@
 - **驗收標準 (Acceptance Criteria):**
   - 通知列三按鈕可於背景直接標記完成或延後重排，點擊通知直達對應頁面，App 內提醒卡片皆支援一鍵快速延後
   - `./gradlew test build`（115 項測試）、R8 Release、APK 簽章驗證通過並同步更新文件透過 SSH 自動推送至 GitHub
+
+### Task_37_NotificationExperiencePhase2: 第二階段通知體驗升級（每日摘要通知、勿擾時段、群組折疊＋關聯待辦豐富內文、精準鬧鐘診斷與測試通知）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 擴充 `NotificationPreferences`（`NotificationSettings`、`QuietHoursBehavior`）與 `CloudSyncManager` 支援每日摘要與勿擾設定持久化及跨裝置雙向同步（無需升級資料庫，維持 Room v8）。
+  - 新增 `NotificationExperienceLogic`（跨午夜／同日勿擾判斷、勿擾順延計算、每日摘要 `InboxStyle` 彙整、關聯待辦優先級與子步驟進度豐富內文、設定摘要組裝）、`NotificationChannelManager`（三大通知頻道、多則提醒群組折疊摘要自動清理與一鍵測試通知）與 `DailyDigestReceiver`（註冊於 `AndroidManifest.xml`，每日推播並自動排定次日鬧鐘）。
+  - 升級 `ReminderReceiver`、`ReminderScheduler`（`canScheduleExactAlarms`、`scheduleDailyDigest`/`cancelDailyDigest`/`syncDailyDigestSchedule`，總開關與開機重排自動同步）、`MainActivity`（啟動與雲端同步後同步每日摘要排程）、`AppSettingsDialog` 與 `AppNavigation`（新增精準鬧鐘狀態檢查、每日摘要與勿擾時段設定卡、系統音效頻道直達與發送測試通知）。
+  - 新增 `NotificationExperienceLogicTest`（8 項），全專案達 **23 套件、123 項單元測試** 0 失敗、0 Lint `NewApi`/`ObsoleteSdkInt`/`UnusedResources`。
+- **驗收標準 (Acceptance Criteria):**
+  - 每日摘要、勿擾（靜音／順延）、多通知群組折疊、優先級與子步驟豐富內文、精準鬧鐘檢查、音效頻道直達與測試通知均完整串接且測試通過
+  - `./gradlew test build`（123 項測試）、R8 Release、APK 簽章驗證通過並同步更新全部五份文件透過 SSH 推送至 GitHub
 
 ---
 

@@ -1,8 +1,6 @@
 package com.example.notepad.reminder
 
 import android.annotation.SuppressLint
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -10,7 +8,9 @@ import android.content.Intent
 import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import com.example.notepad.data.local.AppDatabase
+import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.data.preferences.NotificationPreferences
+import com.example.notepad.data.preferences.QuietHoursBehavior
 import com.example.notepad.widget.QuickNoteWidgetContract
 import com.example.notepad.widget.TodayScheduleWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
@@ -18,9 +18,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * 提醒廣播接收器（規範 4.4）
- * - 觸發前再次確認通知總開關與系統通知權限，確保關閉通知或無權限時不發送干擾
- * - 通知內建三顆免開 App 快捷按鈕（標記完成、延後 15 分、延後 1 小時），並支援點擊通知直達對應待辦詳情或提醒分頁
+ * 提醒廣播接收器（規範 3.4 / 4.4）
+ * - 觸發前確認通知總開關、系統權限與勿擾時段（支援靜音送達或順延至勿擾結束）
+ * - 自動附加關聯待辦之優先級與子步驟進度，並納入通知群組折疊避免多筆洗版
+ * - 內建三顆免開 App 快捷按鈕（標記完成、延後 15 分、延後 1 小時）及點擊直達詳情路由
  */
 class ReminderReceiver : BroadcastReceiver() {
 
@@ -30,10 +31,11 @@ class ReminderReceiver : BroadcastReceiver() {
         val fallbackMessage = intent.getStringExtra(EXTRA_REMINDER_MESSAGE) ?: "您的設定提醒時間到了！"
         val fallbackLinkedToDoId = intent.getIntExtra(EXTRA_LINKED_TODO_ID, -1).takeIf { it > 0 }
 
+        val appContext = context.applicationContext
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val db = AppDatabase.getDatabase(context)
+                val db = AppDatabase.getDatabase(appContext)
                 val storedReminder = if (reminderId > 0) {
                     db.reminderDao().getReminderByIdOnce(reminderId)
                 } else null
@@ -41,23 +43,60 @@ class ReminderReceiver : BroadcastReceiver() {
                 val title = storedReminder?.title?.ifBlank { fallbackTitle } ?: fallbackTitle
                 val message = storedReminder?.message?.ifBlank { fallbackMessage } ?: fallbackMessage
                 val linkedToDoId = storedReminder?.linkedToDoId ?: fallbackLinkedToDoId
+                val linkedToDo = if (linkedToDoId != null && linkedToDoId > 0) {
+                    db.toDoDao().getAllToDosOnce().firstOrNull { it.id == linkedToDoId }
+                } else null
 
-                val notificationPrefs = NotificationPreferences(context)
-                val isEnabled = notificationPrefs.isNotificationsEnabled()
+                val settings = NotificationPreferences(appContext).getSettingsOnce()
+                val now = System.currentTimeMillis()
 
-                if (isEnabled && ReminderScheduler.hasNotificationPermission(context)) {
+                // 若關聯待辦已完成，直接結束不重複干擾
+                if (linkedToDo?.isCompleted == true) {
+                    if (reminderId > 0) {
+                        db.reminderDao().markAsFired(reminderId, now)
+                    }
+                    TodayScheduleWidgetUpdater.notifyDataChanged(appContext)
+                    return@launch
+                }
+
+                // 勿擾時段處理：順延策略時直接重排至勿擾結束時刻並保持未觸發狀態
+                val inQuietHours = settings.notificationsEnabled &&
+                    NotificationExperienceLogic.isWithinQuietHours(now, settings)
+                if (inQuietHours && settings.quietHoursBehavior == QuietHoursBehavior.DEFER && storedReminder != null) {
+                    val deferTo = NotificationExperienceLogic.calculateQuietHoursEndMillis(now, settings)
+                    val deferredReminder = ReminderActionLogic.buildSnoozedReminder(
+                        reminder = storedReminder,
+                        newTriggerAt = deferTo,
+                        updatedAt = now
+                    )
+                    db.reminderDao().updateReminder(deferredReminder)
+                    ReminderScheduler.scheduleReminder(
+                        context = appContext,
+                        reminder = deferredReminder,
+                        notificationsEnabled = true
+                    )
+                    TodayScheduleWidgetUpdater.notifyDataChanged(appContext)
+                    return@launch
+                }
+
+                val deliverSilently = inQuietHours && settings.quietHoursBehavior == QuietHoursBehavior.SILENT
+                if (settings.notificationsEnabled && ReminderScheduler.hasNotificationPermission(appContext)) {
                     showNotification(
-                        context = context,
+                        context = appContext,
                         reminderId = reminderId,
                         title = title,
                         message = message,
-                        linkedToDoId = linkedToDoId
+                        linkedToDoId = linkedToDoId,
+                        linkedToDo = linkedToDo,
+                        silent = deliverSilently
                     )
                 }
 
                 // 標記資料庫狀態為已處理並同步刷新今日行程小工具
-                db.reminderDao().markAsFired(reminderId)
-                TodayScheduleWidgetUpdater.notifyDataChanged(context)
+                if (reminderId > 0) {
+                    db.reminderDao().markAsFired(reminderId, now)
+                }
+                TodayScheduleWidgetUpdater.notifyDataChanged(appContext)
             } catch (_: Exception) {
             } finally {
                 pendingResult.finish()
@@ -71,25 +110,20 @@ class ReminderReceiver : BroadcastReceiver() {
         reminderId: Int,
         title: String,
         message: String,
-        linkedToDoId: Int?
+        linkedToDoId: Int?,
+        linkedToDo: ToDo?,
+        silent: Boolean
     ) {
         if (!ReminderScheduler.hasNotificationPermission(context)) {
             return
         }
 
-        val channelId = "notepad_reminder_channel"
-        val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
-        // minSdk = 31 (Android 12) 起一律建立 NotificationChannel 以確保通知正常顯示
-        val channel = NotificationChannel(
-            channelId,
-            "任務提醒通知",
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = "提供即時事件與待辦通知"
-            enableVibration(true)
+        val notificationManager = NotificationChannelManager.ensureChannels(context)
+        val channelId = if (silent) {
+            NotificationChannelManager.CHANNEL_REMINDER_SILENT
+        } else {
+            NotificationChannelManager.CHANNEL_REMINDER_DEFAULT
         }
-        notificationManager.createNotificationChannel(channel)
 
         // 點擊通知本體：若有關聯待辦則直達任務詳情頁，否則開啟提醒事項分頁
         val tapIntent = if (linkedToDoId != null && linkedToDoId > 0) {
@@ -122,25 +156,38 @@ class ReminderReceiver : BroadcastReceiver() {
             slotOffset = ReminderActionLogic.SLOT_SNOOZE_60M
         )
 
-        val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val richText = NotificationExperienceLogic.buildRichReminderText(
+            baseMessage = message,
+            linkedToDo = linkedToDo
+        )
+        val titlePrefix = if (silent) "🌙 " else "🔔 "
 
-        val notification = NotificationCompat.Builder(context, channelId)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle("🔔 $title")
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentTitle("$titlePrefix$title")
+            .setContentText(richText.contentText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(richText.bigText))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
-            .setSound(soundUri)
-            .setVibrate(longArrayOf(0, 300, 200, 300))
+            .setGroup(NotificationChannelManager.GROUP_KEY_REMINDERS)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setContentIntent(pendingIntent)
             .addAction(0, "✓ 標記完成", completeActionIntent)
             .addAction(0, SnoozeOption.FIFTEEN_MINUTES.actionLabel, snooze15Intent)
             .addAction(0, SnoozeOption.ONE_HOUR.actionLabel, snooze60Intent)
-            .build()
 
-        notificationManager.notify(reminderId, notification)
+        if (silent) {
+            builder.setPriority(NotificationCompat.PRIORITY_LOW)
+                .setSilent(true)
+        } else {
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            builder.setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setSound(soundUri)
+                .setVibrate(longArrayOf(0, 300, 200, 300))
+        }
+
+        notificationManager.notify(reminderId, builder.build())
+        NotificationChannelManager.notifyReminderGroupSummary(context, silent = silent)
     }
 
     companion object {

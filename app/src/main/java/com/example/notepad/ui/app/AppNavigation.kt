@@ -38,7 +38,9 @@ import androidx.navigation3.ui.NavDisplay
 import com.example.notepad.calendar.LunarCalendarFacade
 import com.example.notepad.data.preferences.NoteDraftPreferences
 import com.example.notepad.data.preferences.NotificationPreferences
+import com.example.notepad.data.preferences.NotificationSettings
 import com.example.notepad.data.preferences.PersonalizationSettings
+import com.example.notepad.data.preferences.QuietHoursBehavior
 import com.example.notepad.data.preferences.SyncPreferences
 import com.example.notepad.data.preferences.ThemeMode
 import com.example.notepad.data.preferences.ThemePreferences
@@ -47,6 +49,7 @@ import com.example.notepad.data.repository.TaskRepository
 import com.example.notepad.data.sync.CloudSyncManager
 import com.example.notepad.data.sync.GoogleDriveAuthHelper
 import com.example.notepad.data.sync.GoogleDriveAuthStartResult
+import com.example.notepad.reminder.NotificationExperienceLogic
 import com.example.notepad.reminder.ReminderScheduler
 import com.example.notepad.ui.components.AppSettingsDialog
 import com.example.notepad.ui.components.CloudSyncDialog
@@ -92,7 +95,10 @@ fun AppNavigation(
         initial = PersonalizationSettings()
     )
     val currentThemeMode = personalization.themeMode
-    val notificationsEnabled by notificationPreferences.notificationsEnabledFlow.collectAsState(initial = true)
+    val notificationSettings by notificationPreferences.settingsFlow.collectAsState(
+        initial = NotificationSettings()
+    )
+    val notificationsEnabled = notificationSettings.notificationsEnabled
     val syncUiState by cloudSyncManager.uiState.collectAsState()
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showCloudSyncDialog by remember { mutableStateOf(false) }
@@ -542,7 +548,7 @@ fun AppNavigation(
 
         AppSettingsDialog(
             personalization = personalization,
-            notificationsEnabled = notificationsEnabled,
+            notificationSettings = notificationSettings,
             syncUiState = syncUiState,
             widgetDateFontSize = widgetDateFontSize,
             onWidgetDateFontSizeSelected = { fontSize ->
@@ -604,6 +610,52 @@ fun AppNavigation(
                         )
                     } catch (e: Exception) {
                         showFeedback(context, "通知設定更新失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                    }
+                }
+            },
+            onDailyDigestChanged = { enabled, hour, minute ->
+                coroutineScope.launch {
+                    try {
+                        notificationPreferences.setDailyDigest(enabled, hour, minute)
+                        val updatedSettings = notificationPreferences.getSettingsOnce()
+                        ReminderScheduler.syncDailyDigestSchedule(context, updatedSettings)
+                        syncPreferences.markSettingsPending()
+                        cloudSyncManager.requestSyncOnDataChanged()
+                        val timeText = NotificationExperienceLogic.formatHourMinute(hour, minute)
+                        showFeedback(
+                            context,
+                            if (enabled) "已開啟每日摘要（每日 $timeText 推播）" else "已關閉每日摘要通知"
+                        )
+                    } catch (e: Exception) {
+                        showFeedback(context, "每日摘要設定失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                    }
+                }
+            },
+            onQuietHoursChanged = { enabled, startHour, startMinute, endHour, endMinute, behavior ->
+                coroutineScope.launch {
+                    try {
+                        notificationPreferences.setQuietHours(
+                            enabled = enabled,
+                            startHour = startHour,
+                            startMinute = startMinute,
+                            endHour = endHour,
+                            endMinute = endMinute,
+                            behavior = behavior
+                        )
+                        val updatedSettings = notificationPreferences.getSettingsOnce()
+                        syncPreferences.markSettingsPending()
+                        cloudSyncManager.requestSyncOnDataChanged()
+                        val rangeText = NotificationExperienceLogic.formatQuietHoursRange(updatedSettings)
+                        showFeedback(
+                            context,
+                            if (enabled) {
+                                "已啟用勿擾時段 $rangeText（${behavior.label}）"
+                            } else {
+                                "已關閉勿擾時段"
+                            }
+                        )
+                    } catch (e: Exception) {
+                        showFeedback(context, "勿擾時段設定失敗: ${e.localizedMessage ?: "發生錯誤"}")
                     }
                 }
             },

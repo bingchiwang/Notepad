@@ -34,7 +34,7 @@
 | 類別 | DataStore 檔名 | 儲存資料結構與預設狀態 | 功能說明 |
 | :--- | :--- | :--- | :--- |
 | `ThemePreferences` | `theme_preferences` | `PersonalizationSettings`（`themeMode = SYSTEM`, `buttonColorLong = null`, `calendarStyle = CLASSIC`, `calendarAccentColorLong = null`, `fontScale = MEDIUM`） | 支援淺／深／系統模式、自訂按鍵顏色、6 款月曆樣式／選色及全局字體大小倍率（`0.85x ~ 1.30x`），跨頁面一致且重開 App 維持有效 |
-| `NotificationPreferences` | `notification_preferences` | `notifications_enabled`（預設 `true`） | 全域通知總開關；關閉時取消所有待觸發鬧鐘且接收器不再顯示通知 |
+| `NotificationPreferences` | `notification_preferences` | `NotificationSettings`（`notificationsEnabled = true`, `dailyDigestEnabled = false`, `dailyDigestHour = 8`, `dailyDigestMinute = 30`, `quietHoursEnabled = false`, `quietHoursStart = 22:00`, `quietHoursEnd = 07:00`, `quietHoursBehavior = SILENT`） | 全域通知總開關、每日摘要排程時刻與勿擾時段設定；關閉總開關時取消所有待觸發鬧鐘與每日摘要排程，並納入雲端雙向同步 |
 | `NoteDraftPreferences` | `note_draft_preferences` | `NoteDraft`（`hasActiveDraft`, `editingNoteId`, `title`, `content`, `categoryId`, `color`, `isPinned`, `imagePaths`） | 即時保存尚未儲存之記事編輯內容與圖片附件清單，避免切換分頁或系統回收遺失草稿 |
 | `SyncPreferences` | `cloud_sync_preferences` | `SyncSettings`（`cloudProvider = GOOGLE_DRIVE`, `syncEnabled`, `syncAccountId`, `googleAccountEmail`, `googleDisplayName`, `googleDriveSpaceKey`, `googleDriveAccessToken`, `lastSyncAt`, `lastSyncMessage`, `settingsUpdatedAt`, `settingsSyncPending`；保留歷史相容欄位鍵位） | 保存 Google 雲端硬碟同步開關、授權帳號資訊、備份檔區別代號、待同步設定時間戳與最後同步時間 (`lastSyncAt`) |
 
@@ -75,15 +75,17 @@
   - 支援 **不重複（`NONE`）**、**每天（`DAILY`）**、**每週（`WEEKLY`，自選週一至週日）** 與 **每月（`MONTHLY`，自選每月 1–31 日且於短月自動截斷、次期恢復原日期）**。
   - 無論從主應用待辦列表、任務詳情頁、農曆萬年曆或桌面小工具勾選完成當期重複任務，皆經由 `TaskRepository.completeToDoWithRecurrence` 自動建立下一期待辦項目（自動沿用子任務步驟並全數重置為未完成）並標記 `nextOccurrenceGenerated = true` 防止重複產生。
 
-### 3.3 提醒通知排程與通知列快捷互動（`ReminderScheduler` / `ReminderReceiver` / `ReminderActionReceiver` / `ReminderActionLogic` / `BootCompletedReceiver`）
+### 3.3 提醒通知排程、每日摘要、勿擾時段與通知列快捷互動（`ReminderScheduler` / `ReminderReceiver` / `ReminderActionReceiver` / `DailyDigestReceiver` / `NotificationChannelManager` / `NotificationExperienceLogic` / `BootCompletedReceiver`）
 - 支援自選任意未來年份與月份的多日提醒（`AddMultiDayReminderDialog`）及日期時間編輯（`EditReminderDialog`）。
 - 嚴格攔截過去時間（`triggerAt > System.currentTimeMillis()`），不安排已過期的系統鬧鐘。
-- 整合通知總開關（`NotificationPreferences`）：關閉時立即取消待觸發鬧鐘且廣播端不再發出通知；重新開啟時自動補排尚未過期之未來提醒。
+- 整合通知設定（`NotificationPreferences`）：關閉總開關時立即取消待觸發鬧鐘與每日摘要排程，廣播端不再發出通知；重新開啟時自動補排尚未過期之未來提醒與每日摘要。
 - 當關聯之待辦任務完成時，透過 `ReminderScheduler.updateToDoCompletionAndSyncReminders` 自動取消所有尚未觸發之關聯提醒排程、清除通知列卡片並標記已處理。
-- **通知列免開 App 快捷動作與深層連結**：`ReminderReceiver` 發送之高優先級通知內建三顆動作按鈕（`✓ 標記完成`、`延後 15 分`、`延後 1 小時`），由 `ReminderActionReceiver` 於背景直接完成關聯待辦（重複任務同步建立下期並刷新小工具）或更新時間重新排程；點擊通知本體則直達對應 `TaskDetailScreen` 或「提醒事項」分頁。App 內所有 `ReminderCard`（提醒頁、任務詳情頁、月曆頁）亦提供「快速延後（15 分鐘／1 小時／明早 09:00）」下拉選單。
+- **通知列免開 App 快捷動作、豐富內文、群組折疊與深層連結**：`ReminderReceiver` 發送通知時透過 `NotificationExperienceLogic.buildRichReminderText` 自動附加關聯待辦優先級（🔴 高／🟠 中／🟢 低）與子步驟進度（`子步驟 X/Y`），內建三顆動作按鈕（`✓ 標記完成`、`延後 15 分`、`延後 1 小時`），並以 `NotificationChannelManager` 納入 `GROUP_KEY_REMINDERS` 群組折疊摘要（無子通知時自動清理摘要）；點擊通知本體直達對應 `TaskDetailScreen` 或「提醒事項」分頁。App 內所有 `ReminderCard` 亦提供「快速延後（15 分鐘／1 小時／明早 09:00）」下拉選單。
+- **每日摘要通知（Daily Digest）**：透過 `DailyDigestReceiver` 與 `NotificationExperienceLogic.buildDailyDigestContent` 於每日自訂時刻推送 `InboxStyle` 摘要（彙整逾期任務、今日到期任務與今日時間規劃，附點擊直達待辦與「查看今日行程」動作鈕），觸發後自動排定次日鬧鐘。
+- **勿擾時段（Quiet Hours）**：支援跨午夜或同日時段區間，於勿擾期間可選擇「靜音送達」（轉送至低干擾無聲無震動頻道 `CHANNEL_REMINDER_SILENT`）或「順延至結束」（自動改排至本次勿擾結束時刻並保持未觸發狀態）。
 - 修改或延後提醒時間時先取消舊 `PendingIntent`，再以最新時間重新排程並重置 `isFired = false`。
-- **重開機與 App 更新自動復原排程**：透過已註冊於 `AndroidManifest.xml` 之 `BootCompletedReceiver` 監聽 `ACTION_BOOT_COMPLETED`、`ACTION_MY_PACKAGE_REPLACED` 與快速開機事件，於開機或更新完成後非同步呼叫 `ReminderScheduler.rescheduleUpcomingReminders`，從 Room 資料庫（`ReminderDao.getUpcomingUnfiredRemindersOnce`）撈取所有未觸發、未過期且關聯待辦未完成之提醒重新向 `AlarmManager` 排程，並同步刷新桌面小工具。
-- 完整處理 Android 12+（`minSdk = 31`）通知頻道與權限：Android 13+ 動態申請 `POST_NOTIFICATIONS`，並結合 `NotificationManagerCompat.areNotificationsEnabled()` 與 `AppSettingsDialog` 的 `ON_RESUME` 生命週期監聽即時反映系統授權狀態。
+- **重開機與 App 更新自動復原排程**：透過已註冊於 `AndroidManifest.xml` 之 `BootCompletedReceiver` 監聽 `ACTION_BOOT_COMPLETED`、`ACTION_MY_PACKAGE_REPLACED` 與快速開機事件，於開機或更新完成後非同步呼叫 `ReminderScheduler.rescheduleUpcomingReminders`，從 Room 資料庫重新排程所有未觸發、未過期且關聯待辦未完成之提醒與每日摘要，並同步刷新桌面小工具。
+- 完整處理 Android 12+（`minSdk = 31`）三大通知頻道與權限：Android 13+ 動態申請 `POST_NOTIFICATIONS`，於 `AppSettingsDialog` 結合 `ON_RESUME` 即時檢查系統通知與 Android 12+ 精準鬧鐘（`canScheduleExactAlarms`）狀態，並提供系統音效頻道直達與一鍵發送測試通知。
 
 ### 3.4 離線農曆萬年曆、每日排程與番茄鐘
 - **離線農曆萬年曆（`LunarCalendarFacade` / `LunarCalendarEngine` / `SolarTermAstronomy` / `CalendarScreen`）**：支援 1900–2100 年全表校驗之農曆日、閏月（「閏X月」標示）、干支生肖、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）與台灣節慶演算，並連動當日記事、待辦與提醒項目。
@@ -153,7 +155,7 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **22 個測試類別、115 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **23 個測試類別、123 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -164,19 +166,20 @@
 7. `RecurringTaskLogicTest`（5 項）：驗證每天／每週／每月（含月底 31 日保留）下期計算、標籤格式與防重複衍生。
 8. `SubtaskAndTrashLogicTest`（4 項）：驗證 30 天回收桶到期計算與剩餘天數標籤、子任務增刪改排序進度與下期重置、`SubtaskCodec` R8 安全編解碼與小工具排除回收桶／顯示子任務進度。
 9. `ReminderSchedulerLogicTest`（8 項）：驗證過期時間攔截、通知總開關、開機／更新後重排篩選、系統廣播動作白名單、延後 15 分／1 小時／明早 09:00 時間計算、`buildSnoozedReminder` 狀態重置與無碰撞通知動作 requestCode。
-10. `ThemePreferencesTest`（6 項）：驗證主題模式、按鍵色、月曆樣式、字體大小持久化與重設預設值。
-11. `NotificationPreferencesTest`（1 項）：驗證通知總開關 DataStore 持久化。
-12. `NoteDraftPreferencesTest`（1 項）：驗證未儲存記事草稿（含 `imagePaths`）保存、讀取與清除。
-13. `SyncConflictResolverTest`（8 項）：驗證 LWW 雙向合併與刪除墓碑衝突決策。
-14. `CloudSyncManagerTest`（5 項）：驗證本地優先上傳、雲端下載合併、離線恢復補傳、回收桶狀態與子任務跨裝置雙向同步及個人化設定同步。
-15. `GoogleDriveSyncPayloadSerializerTest`（2 項）：驗證 Google 雲端硬碟快照 JSON 之 64 位元整數、空值、各實體與墓碑來回序列化與異常防護。
-16. `GoogleDriveRemoteDataSourceTest`（2 項）：驗證 Google Drive `appDataFolder` 建立與增量更新合併保留未異動文件及 HTTP 401 提示。
-17. `ColorContrastUtilsTest`（5 項）：驗證 WCAG 對比度計算、同色防隱形文字翻轉、Hex 解析、6 款月曆樣式對比度與星期日紅字保持。
-18. `ExampleUnitTest`（1 項）：驗證基礎測試框架運作。
-19. `QuickNoteWidgetLogicTest`（7 項）：驗證桌面記事小工具分類篩選編解碼、釘選與更新時間排序、分類遺失安全退回、空白標題／多行摘要格式化與新增／編輯深度連結解析。
-20. `ToDoWidgetLogicTest`（5 項）：驗證待辦小工具未完成任務過濾、高中低優先級與截止日排序、徽章與標籤格式、逾期／今日／明日／未來截止日判別與深度連結解析。
-21. `TodayScheduleWidgetLogicTest`（5 項）：驗證今日行程小工具今天到期待辦過濾、今日完成進度統計（含時間規劃與到期任務）、即將到來提醒篩選與時間格式及深度連結解析。
-22. `CalendarWidgetLogicTest`（9 項）：驗證月曆小工具跨年月份進退位、4／5／6 週動態週數列與週日紅字標記、四段日期字體大小解析與傳遞、非當月快速新增預設日、記事與待辦同日歸類排序、超過 2 筆截斷與「`＋3 項`」顯示規則、台灣節慶與農曆顯示切換及深度連結解析。
+10. `NotificationExperienceLogicTest`（8 項）：驗證跨午夜與同日勿擾時段邊界、勿擾順延至結束時間計算、每日摘要下次排程時間與逾期／今日／行程彙整（含子步驟進度）、關聯待辦優先級與子步驟豐富內文及設定摘要格式化。
+11. `ThemePreferencesTest`（6 項）：驗證主題模式、按鍵色、月曆樣式、字體大小持久化與重設預設值。
+12. `NotificationPreferencesTest`（1 項）：驗證通知總開關 DataStore 持久化。
+13. `NoteDraftPreferencesTest`（1 項）：驗證未儲存記事草稿（含 `imagePaths`）保存、讀取與清除。
+14. `SyncConflictResolverTest`（8 項）：驗證 LWW 雙向合併與刪除墓碑衝突決策。
+15. `CloudSyncManagerTest`（5 項）：驗證本地優先上傳、雲端下載合併、離線恢復補傳、回收桶狀態與子任務跨裝置雙向同步及個人化設定同步。
+16. `GoogleDriveSyncPayloadSerializerTest`（2 項）：驗證 Google 雲端硬碟快照 JSON 之 64 位元整數、空值、各實體與墓碑來回序列化與異常防護。
+17. `GoogleDriveRemoteDataSourceTest`（2 項）：驗證 Google Drive `appDataFolder` 建立與增量更新合併保留未異動文件及 HTTP 401 提示。
+18. `ColorContrastUtilsTest`（5 項）：驗證 WCAG 對比度計算、同色防隱形文字翻轉、Hex 解析、6 款月曆樣式對比度與星期日紅字保持。
+19. `ExampleUnitTest`（1 項）：驗證基礎測試框架運作。
+20. `QuickNoteWidgetLogicTest`（7 項）：驗證桌面記事小工具分類篩選編解碼、釘選與更新時間排序、分類遺失安全退回、空白標題／多行摘要格式化與新增／編輯深度連結解析。
+21. `ToDoWidgetLogicTest`（5 項）：驗證待辦小工具未完成任務過濾、高中低優先級與截止日排序、徽章與標籤格式、逾期／今日／明日／未來截止日判別與深度連結解析。
+22. `TodayScheduleWidgetLogicTest`（5 項）：驗證今日行程小工具今天到期待辦過濾、今日完成進度統計（含時間規劃與到期任務）、即將到來提醒篩選與時間格式及深度連結解析。
+23. `CalendarWidgetLogicTest`（9 項）：驗證月曆小工具跨年月份進退位、4／5／6 週動態週數列與週日紅字標記、四段日期字體大小解析與傳遞、非當月快速新增預設日、記事與待辦同日歸類排序、超過 2 筆截斷與「`＋3 項`」顯示規則、台灣節慶與農曆顯示切換及深度連結解析。
 
 ---
 
