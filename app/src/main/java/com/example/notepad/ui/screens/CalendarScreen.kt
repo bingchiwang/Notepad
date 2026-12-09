@@ -619,26 +619,15 @@ fun CalendarScreen(
                     fontWeight = FontWeight.Bold
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(
-                        onClick = { showAddReminderDialog = true },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("加提醒", style = MaterialTheme.typography.labelMedium)
-                    }
-
-                    Button(
-                        onClick = { showAddTaskDialog = true },
-                        colors = AppButtonThemeDefaults.filledColors(),
-                        border = AppButtonThemeDefaults.filledBorder(),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("加待辦", style = MaterialTheme.typography.labelMedium)
-                    }
+                Button(
+                    onClick = { showAddTaskDialog = true },
+                    colors = AppButtonThemeDefaults.filledColors(),
+                    border = AppButtonThemeDefaults.filledBorder(),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("加待辦", style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -713,12 +702,28 @@ fun CalendarScreen(
 
         // --- Selected Date Reminders Section ---
         item {
-            Text(
-                text = "🔔 該日提醒事項 (${selectedDayReminders.size})",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "🔔 該日提醒事項 (${selectedDayReminders.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                FilledTonalButton(
+                    onClick = { showAddReminderDialog = true },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("加提醒", style = MaterialTheme.typography.labelMedium)
+                }
+            }
         }
 
         if (selectedDayReminders.isEmpty()) {
