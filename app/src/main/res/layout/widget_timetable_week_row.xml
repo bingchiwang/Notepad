@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_tt_week_row_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="40dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="2dp"
+    android:paddingVertical="2dp">
+
+    <!-- 第 1 欄：節數 -->
+    <TextView
+        android:id="@+id/widget_tt_row_period"
+        android:layout_width="22dp"
+        android:layout_height="match_parent"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="2"
+        android:text="1"
+        android:textColor="@color/widget_text_primary"
+        android:textSize="9.5sp"
+        android:textStyle="bold" />
+
+    <!-- 第 2 欄：時間 -->
+    <TextView
+        android:id="@+id/widget_tt_row_time"
+        android:layout_width="36dp"
+        android:layout_height="match_parent"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:lineSpacingExtra="-1dp"
+        android:maxLines="2"
+        android:text="08:10\n09:00"
+        android:textColor="@color/widget_text_secondary"
+        android:textSize="8sp" />
+
+    <!-- 第 3～7 欄：週一～週五 -->
+    <TextView
+        android:id="@+id/widget_tt_cell_mon"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginHorizontal="1dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:lineSpacingExtra="-1dp"
+        android:maxLines="3"
+        android:minHeight="36dp"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="2dp"
+        android:textSize="8.5sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_tt_cell_tue"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginHorizontal="1dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:lineSpacingExtra="-1dp"
+        android:maxLines="3"
+        android:minHeight="36dp"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="2dp"
+        android:textSize="8.5sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_tt_cell_wed"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginHorizontal="1dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:lineSpacingExtra="-1dp"
+        android:maxLines="3"
+        android:minHeight="36dp"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="2dp"
+        android:textSize="8.5sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_tt_cell_thu"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginHorizontal="1dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:lineSpacingExtra="-1dp"
+        android:maxLines="3"
+        android:minHeight="36dp"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="2dp"
+        android:textSize="8.5sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_tt_cell_fri"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginHorizontal="1dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:lineSpacingExtra="-1dp"
+        android:maxLines="3"
+        android:minHeight="36dp"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="2dp"
+        android:textSize="8.5sp"
+        android:textStyle="bold" />
+</LinearLayout>

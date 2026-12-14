@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 課表小工具選單圖示（迷你小工具卡片：頂部標題＋切換膠囊＋彩色課程方格） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- 小工具圓角卡片外框 -->
+    <path
+        android:fillColor="#1A0F172A"
+        android:pathData="M10,5.5 h28 a6,6 0 0 1 6,6 v27 a6,6 0 0 1 -6,6 h-28 a6,6 0 0 1 -6,-6 v-27 a6,6 0 0 1 6,-6 z" />
+    <path
+        android:fillColor="#FFF8FAFC"
+        android:strokeColor="#FFD4DCE8"
+        android:strokeWidth="1.2"
+        android:pathData="M10,4.5 h28 a6,6 0 0 1 6,6 v27 a6,6 0 0 1 -6,6 h-28 a6,6 0 0 1 -6,-6 v-27 a6,6 0 0 1 6,-6 z" />
+    <!-- 頂部標題列：靛藍圖示＋標題＋雙模式切換鈕 -->
+    <path
+        android:fillColor="#FF2563EB"
+        android:pathData="M9.5,8.5 h4 a1.5,1.5 0 0 1 1.5,1.5 v2.8 a1.5,1.5 0 0 1 -1.5,1.5 h-4 a1.5,1.5 0 0 1 -1.5,-1.5 v-2.8 a1.5,1.5 0 0 1 1.5,-1.5 z" />
+    <path
+        android:fillColor="#FF1F2937"
+        android:pathData="M17.5,10.5 h11 a1,1 0 0 1 0,2 h-11 a1,1 0 0 1 0,-2 z" />
+    <path
+        android:fillColor="#FFDBEAFE"
+        android:pathData="M32.5,8.8 h6.5 a2.4,2.4 0 0 1 0,4.8 h-6.5 a2.4,2.4 0 0 1 0,-4.8 z" />
+    <!-- 課表表頭列 -->
+    <path
+        android:fillColor="#FFE2E8F0"
+        android:pathData="M9.5,16 h29 a1.2,1.2 0 0 1 1.2,1.2 v2.3 a1.2,1.2 0 0 1 -1.2,1.2 h-29 a1.2,1.2 0 0 1 -1.2,-1.2 v-2.3 a1.2,1.2 0 0 1 1.2,-1.2 z" />
+    <!-- 第 1 節彩色課程塊 -->
+    <path
+        android:fillColor="#FF94A3B8"
+        android:pathData="M9,22.5 h5 a1,1 0 0 1 1,1 v4.5 a1,1 0 0 1 -1,1 h-5 a1,1 0 0 1 -1,-1 v-4.5 a1,1 0 0 1 1,-1 z" />
+    <path
+        android:fillColor="#FF2196F3"
+        android:pathData="M16.5,22.5 h6.5 a1.5,1.5 0 0 1 1.5,1.5 v3.5 a1.5,1.5 0 0 1 -1.5,1.5 h-6.5 a1.5,1.5 0 0 1 -1.5,-1.5 v-3.5 a1.5,1.5 0 0 1 1.5,-1.5 z" />
+    <path
+        android:fillColor="#FF4CAF50"
+        android:pathData="M25.5,22.5 h5.5 a1.5,1.5 0 0 1 1.5,1.5 v3.5 a1.5,1.5 0 0 1 -1.5,1.5 h-5.5 a1.5,1.5 0 0 1 -1.5,-1.5 v-3.5 a1.5,1.5 0 0 1 1.5,-1.5 z" />
+    <path
+        android:fillColor="#FFFF9800"
+        android:pathData="M33.5,22.5 h5 a1.5,1.5 0 0 1 1.5,1.5 v3.5 a1.5,1.5 0 0 1 -1.5,1.5 h-5 a1.5,1.5 0 0 1 -1.5,-1.5 v-3.5 a1.5,1.5 0 0 1 1.5,-1.5 z" />
+    <!-- 第 2 節彩色課程塊 -->
+    <path
+        android:fillColor="#FF94A3B8"
+        android:pathData="M9,31.5 h5 a1,1 0 0 1 1,1 v4.5 a1,1 0 0 1 -1,1 h-5 a1,1 0 0 1 -1,-1 v-4.5 a1,1 0 0 1 1,-1 z" />
+    <path
+        android:fillColor="#FF9C27B0"
+        android:pathData="M25.5,31.5 h5.5 a1.5,1.5 0 0 1 1.5,1.5 v3.5 a1.5,1.5 0 0 1 -1.5,1.5 h-5.5 a1.5,1.5 0 0 1 -1.5,-1.5 v-3.5 a1.5,1.5 0 0 1 1.5,-1.5 z" />
+    <path
+        android:fillColor="#FF009688"
+        android:pathData="M16.5,31.5 h6.5 a1.5,1.5 0 0 1 1.5,1.5 v3.5 a1.5,1.5 0 0 1 -1.5,1.5 h-6.5 a1.5,1.5 0 0 1 -1.5,-1.5 v-3.5 a1.5,1.5 0 0 1 1.5,-1.5 z" />
+</vector>

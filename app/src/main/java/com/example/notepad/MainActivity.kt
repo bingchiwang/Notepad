@@ -37,6 +37,7 @@ import com.example.notepad.ui.theme.NotepadTheme
 import com.example.notepad.widget.CalendarWidgetUpdater
 import com.example.notepad.widget.QuickNoteWidgetContract
 import com.example.notepad.widget.QuickNoteWidgetUpdater
+import com.example.notepad.widget.TimetableWidgetUpdater
 import com.example.notepad.widget.ToDoWidgetUpdater
 import com.example.notepad.widget.TodayScheduleWidgetUpdater
 import com.example.notepad.widget.WidgetDeepLink
@@ -106,6 +107,7 @@ class MainActivity : ComponentActivity() {
                 ToDoWidgetUpdater.notifyDataChanged(this@MainActivity)
                 TodayScheduleWidgetUpdater.notifyDataChanged(this@MainActivity)
                 CalendarWidgetUpdater.notifyDataChanged(this@MainActivity)
+                TimetableWidgetUpdater.notifyDataChanged(this@MainActivity)
             },
             timetablePreferences = timetablePreferences
         )

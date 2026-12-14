@@ -1,0 +1,131 @@
+package com.example.notepad.widget
+
+import com.example.notepad.data.local.entity.TimetableLogic
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 雙模式課表桌面小工具核心邏輯與深度連結單元測試
+ */
+class TimetableWidgetLogicTest {
+
+    @Test
+    fun `week mode builds all dynamic rows up to 15 with WCAG contrast cell colors`() {
+        var state = TimetableLogic.defaultState()
+        repeat(3) { state = TimetableLogic.addPeriod(state) }
+        assertEquals(15, state.periods.size)
+
+        state = TimetableLogic.upsertCourse(
+            state = state,
+            periodIndex = 0,
+            dayOfWeek = 1,
+            courseName = "微積分",
+            location = "工館 201",
+            color = 0xFFFFEB3BL // 明亮黃 -> 應配深墨字色
+        )
+        state = TimetableLogic.upsertCourse(
+            state = state,
+            periodIndex = 14,
+            dayOfWeek = 5,
+            courseName = "夜間專題",
+            color = 0xFF9C27B0L // 典雅紫（深底）-> 應配亮白字色
+        )
+
+        val resolved = TimetableWidgetLogic.resolveWidgetState(
+            state = state,
+            mode = TimetableWidgetMode.WEEK,
+            todayWeekday = 1
+        )
+
+        assertEquals(TimetableWidgetMode.WEEK, resolved.mode)
+        assertEquals(15, resolved.periodCount)
+        assertEquals(15, resolved.weekRows.size)
+        assertEquals("15列·2堂", resolved.headerBadgeText)
+        assertEquals("今日", resolved.toggleButtonText)
+
+        val firstCell = resolved.weekRows[0].cells[0]
+        assertNotNull(firstCell)
+        assertEquals("微積分\n工館 201", firstCell?.displayText)
+        assertEquals(TimetableWidgetLogic.DARK_INK_ARGB, firstCell?.textColorInt)
+
+        val lastRowFriday = resolved.weekRows[14].cells[4]
+        assertNotNull(lastRowFriday)
+        assertEquals("夜間專題", lastRowFriday?.displayText)
+        assertEquals(TimetableWidgetLogic.PURE_WHITE_ARGB, lastRowFriday?.textColorInt)
+        assertNull(resolved.weekRows[0].cells[1])
+    }
+
+    @Test
+    fun `today mode filters selected weekday courses and handles weekend preview cleanly`() {
+        var state = TimetableLogic.defaultState()
+        state = TimetableLogic.upsertCourse(
+            state = state,
+            periodIndex = 1,
+            dayOfWeek = 3,
+            courseName = "演算法",
+            location = "理學院 102",
+            note = "李教授",
+            color = 0xFF4CAF50L
+        )
+        state = TimetableLogic.upsertCourse(
+            state = state,
+            periodIndex = 0,
+            dayOfWeek = 1,
+            courseName = "國文"
+        )
+
+        val wedToday = TimetableWidgetLogic.resolveWidgetState(
+            state = state,
+            mode = TimetableWidgetMode.TODAY,
+            todayWeekday = 3
+        )
+        assertEquals("今日課表", wedToday.headerTitle)
+        assertEquals("整週", wedToday.toggleButtonText)
+        assertEquals("週三·1堂", wedToday.headerBadgeText)
+        assertEquals("星期三（今日）", wedToday.dayHeaderText)
+        assertEquals(1, wedToday.dayItems.size)
+        assertEquals("演算法", wedToday.dayItems[0].courseName)
+        assertEquals("📍 理學院 102 · 李教授", wedToday.dayItems[0].detailLine)
+
+        // 週末自動預覽星期一
+        val weekendPreview = TimetableWidgetLogic.resolveWidgetState(
+            state = state,
+            mode = TimetableWidgetMode.TODAY,
+            selectedDayOverride = null,
+            todayWeekday = null
+        )
+        assertEquals(1, weekendPreview.selectedDayOfWeek)
+        assertEquals("星期一（週末預覽）", weekendPreview.dayHeaderText)
+        assertEquals(1, weekendPreview.dayItems.size)
+
+        // 無課程之星期產生清晰空狀態訊息
+        val emptyTuesday = TimetableWidgetLogic.resolveWidgetState(
+            state = state,
+            mode = TimetableWidgetMode.TODAY,
+            selectedDayOverride = 2,
+            todayWeekday = 3
+        )
+        assertTrue(emptyTuesday.dayItems.isEmpty())
+        assertEquals("星期二沒有排定課程", emptyTuesday.dayEmptyMessage)
+    }
+
+    @Test
+    fun `shiftWeekday cycles Monday to Friday and deep link parses timetable action`() {
+        assertEquals(5, TimetableWidgetLogic.shiftWeekday(1, -1))
+        assertEquals(1, TimetableWidgetLogic.shiftWeekday(5, 1))
+        assertEquals(3, TimetableWidgetLogic.shiftWeekday(2, 1))
+
+        assertEquals(TimetableWidgetMode.TODAY, TimetableWidgetMode.WEEK.toggled())
+        assertEquals(TimetableWidgetMode.WEEK, TimetableWidgetMode.TODAY.toggled())
+        assertEquals(TimetableWidgetMode.TODAY, TimetableWidgetMode.fromString("today"))
+        assertEquals(TimetableWidgetMode.WEEK, TimetableWidgetMode.fromString("invalid"))
+
+        assertEquals(
+            WidgetDeepLink.OpenTimetableTab,
+            QuickNoteWidgetContract.parseWidgetDeepLink(QuickNoteWidgetContract.ACTION_OPEN_TIMETABLE_TAB)
+        )
+    }
+}

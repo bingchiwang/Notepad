@@ -26,6 +26,9 @@ sealed interface WidgetDeepLink {
     /** 點擊今日行程小工具內即將到來的提醒後切換至提醒事項分頁 */
     data object OpenRemindersTrack : WidgetDeepLink
 
+    /** 點擊課表小工具標題、日期列或課程格後直接切換至每週課表分頁 */
+    data object OpenTimetableTab : WidgetDeepLink
+
     /** 點擊月曆小工具日期格、「＋N 項」或「新增」按鈕後切換至月曆並跳至指定日期（可選直接開啟快速新增選單） */
     data class OpenCalendarDay(
         val dateMillis: Long,
@@ -48,6 +51,7 @@ object QuickNoteWidgetContract {
     const val ACTION_OPEN_TODO_DETAIL = "OPEN_TODO_DETAIL"
     const val ACTION_OPEN_SCHEDULE_TAB = "OPEN_SCHEDULE_TAB"
     const val ACTION_OPEN_REMINDERS_TRACK = "OPEN_REMINDERS_TRACK"
+    const val ACTION_OPEN_TIMETABLE_TAB = "OPEN_TIMETABLE_TAB"
     const val ACTION_OPEN_CALENDAR_DAY = "OPEN_CALENDAR_DAY"
 
     const val INVALID_ID = -1
@@ -130,6 +134,16 @@ object QuickNoteWidgetContract {
     }
 
     /**
+     * 建立開啟主程式「每週課表」分頁的明確 Intent
+     */
+    fun buildOpenTimetableTabIntent(context: Context): Intent {
+        return Intent(context, MainActivity::class.java).apply {
+            putExtra(EXTRA_WIDGET_ACTION, ACTION_OPEN_TIMETABLE_TAB)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+    }
+
+    /**
      * 建立開啟主程式「月曆＞指定日期清單（可選直接開啟快速新增選單）」的明確 Intent
      */
     fun buildOpenCalendarDayIntent(
@@ -189,6 +203,7 @@ object QuickNoteWidgetContract {
             ACTION_OPEN_TODO_DETAIL -> todoId.takeIf { it > 0 }?.let { WidgetDeepLink.OpenToDoDetail(it) }
             ACTION_OPEN_SCHEDULE_TAB -> WidgetDeepLink.OpenScheduleTab
             ACTION_OPEN_REMINDERS_TRACK -> WidgetDeepLink.OpenRemindersTrack
+            ACTION_OPEN_TIMETABLE_TAB -> WidgetDeepLink.OpenTimetableTab
             ACTION_OPEN_CALENDAR_DAY -> calendarDateMillis.takeIf { it > 0L }?.let {
                 WidgetDeepLink.OpenCalendarDay(
                     dateMillis = it,

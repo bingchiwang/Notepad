@@ -1,0 +1,221 @@
+package com.example.notepad.widget
+
+import com.example.notepad.data.local.entity.TimetableLogic
+import com.example.notepad.data.local.entity.TimetableState
+import kotlin.math.pow
+
+/**
+ * 課表桌面小工具顯示模式（支援頂部一鍵雙模式切換）
+ */
+enum class TimetableWidgetMode(
+    val titleLabel: String,
+    val toggleActionLabel: String
+) {
+    /** 預設模式：完整 N×7 每週課表網格（節數｜時間｜週一～週五） */
+    WEEK(
+        titleLabel = "每週課表",
+        toggleActionLabel = "今日"
+    ),
+
+    /** 今日模式：單日課程清單（含時間、節數、課名、教室與備註，可切換週一～週五） */
+    TODAY(
+        titleLabel = "今日課表",
+        toggleActionLabel = "整週"
+    );
+
+    fun toggled(): TimetableWidgetMode = when (this) {
+        WEEK -> TODAY
+        TODAY -> WEEK
+    }
+
+    companion object {
+        fun fromString(raw: String?): TimetableWidgetMode {
+            if (raw.isNullOrBlank()) return WEEK
+            return entries.find { it.name.equals(raw.trim(), ignoreCase = true) } ?: WEEK
+        }
+    }
+}
+
+/**
+ * 整週網格模式中的單一課程格呈現模型
+ */
+data class TimetableWidgetGridCell(
+    val courseName: String,
+    val location: String,
+    val displayText: String,
+    val bgColorInt: Int,
+    val textColorInt: Int
+)
+
+/**
+ * 整週網格模式中的單一節次列模型（1 列含節數、兩行時間與週一～週五共 5 格）
+ */
+data class TimetableWidgetGridRow(
+    val periodIndex: Int,
+    val periodLabel: String,
+    val timeDisplay: String,
+    val cells: List<TimetableWidgetGridCell?>
+)
+
+/**
+ * 今日清單模式中的單筆課程卡片模型
+ */
+data class TimetableWidgetDayItem(
+    val periodIndex: Int,
+    val periodLabel: String,
+    val timeLabel: String,
+    val courseName: String,
+    val detailLine: String,
+    val accentColorInt: Int
+)
+
+/**
+ * 課表桌面小工具完整解析狀態（供整週／今日雙模式渲染與單元測試驗證）
+ */
+data class ResolvedTimetableWidgetState(
+    val mode: TimetableWidgetMode,
+    val periodCount: Int,
+    val totalCourseCount: Int,
+    val todayWeekday: Int?,
+    val selectedDayOfWeek: Int,
+    val headerTitle: String,
+    val headerBadgeText: String,
+    val toggleButtonText: String,
+    val dayHeaderText: String,
+    val weekRows: List<TimetableWidgetGridRow>,
+    val dayItems: List<TimetableWidgetDayItem>,
+    val dayEmptyMessage: String
+)
+
+/**
+ * 課表桌面小工具純業務邏輯（無 Android 依賴，支援完整單元測試）
+ */
+object TimetableWidgetLogic {
+
+    const val DARK_INK_ARGB: Int = 0xFF121316.toInt()
+    const val PURE_WHITE_ARGB: Int = 0xFFFFFFFF.toInt()
+
+    /**
+     * 將課表狀態解析為桌面小工具渲染所需之完整雙模式資料
+     */
+    fun resolveWidgetState(
+        state: TimetableState,
+        mode: TimetableWidgetMode = TimetableWidgetMode.WEEK,
+        selectedDayOverride: Int? = null,
+        todayWeekday: Int? = TimetableLogic.currentWeekdayIndex()
+    ): ResolvedTimetableWidgetState {
+        val periods = TimetableLogic.normalizePeriods(state.periods)
+        val periodCount = periods.size
+        val validCourses = state.courses.filterValues { course ->
+            TimetableLogic.isValidCoordinate(course.periodIndex, course.dayOfWeek, periodCount)
+        }
+
+        val resolvedDay = (selectedDayOverride ?: todayWeekday ?: 1).coerceIn(1, TimetableLogic.DAY_COUNT)
+        val isViewingActualToday = todayWeekday != null && resolvedDay == todayWeekday
+
+        val weekRows = periods.map { period ->
+            val (startLine, endLine) = TimetableLogic.formatTimeDisplayLines(period.timeLabel)
+            val timeDisplay = if (endLine != null) "$startLine\n$endLine" else startLine
+            val cells = (1..TimetableLogic.DAY_COUNT).map { day ->
+                validCourses[TimetableLogic.cellKey(period.index, day)]?.let { course ->
+                    val bgInt = course.color.toInt()
+                    val textInt = bestOnColorInt(bgInt)
+                    val display = if (course.location.isNotBlank()) {
+                        "${course.courseName}\n${course.location}"
+                    } else {
+                        course.courseName
+                    }
+                    TimetableWidgetGridCell(
+                        courseName = course.courseName,
+                        location = course.location,
+                        displayText = display,
+                        bgColorInt = bgInt,
+                        textColorInt = textInt
+                    )
+                }
+            }
+            TimetableWidgetGridRow(
+                periodIndex = period.index,
+                periodLabel = period.periodLabel,
+                timeDisplay = timeDisplay,
+                cells = cells
+            )
+        }
+
+        val dayItems = periods.mapNotNull { period ->
+            val course = validCourses[TimetableLogic.cellKey(period.index, resolvedDay)] ?: return@mapNotNull null
+            val detailParts = buildList {
+                if (course.location.isNotBlank()) add("📍 ${course.location}")
+                if (course.note.isNotBlank()) add(course.note)
+            }
+            TimetableWidgetDayItem(
+                periodIndex = period.index,
+                periodLabel = "節 ${period.periodLabel}",
+                timeLabel = period.timeLabel.ifBlank { "未設時間" },
+                courseName = course.courseName,
+                detailLine = detailParts.joinToString(" · "),
+                accentColorInt = course.color.toInt()
+            )
+        }
+
+        val dayNameFull = TimetableLogic.weekdayFullLabel(resolvedDay)
+        val dayNameShort = TimetableLogic.weekdayShortLabel(resolvedDay)
+        val dayHeaderText = when {
+            isViewingActualToday -> "$dayNameFull（今日）"
+            todayWeekday == null && selectedDayOverride == null -> "$dayNameFull（週末預覽）"
+            else -> dayNameFull
+        }
+
+        val headerBadgeText = when (mode) {
+            TimetableWidgetMode.WEEK -> "${periodCount}列·${validCourses.size}堂"
+            TimetableWidgetMode.TODAY -> "${dayNameShort}·${dayItems.size}堂"
+        }
+
+        val dayEmptyMessage = when {
+            isViewingActualToday -> "今天（$dayNameFull）沒有排定課程"
+            else -> "${dayNameFull}沒有排定課程"
+        }
+
+        return ResolvedTimetableWidgetState(
+            mode = mode,
+            periodCount = periodCount,
+            totalCourseCount = validCourses.size,
+            todayWeekday = todayWeekday,
+            selectedDayOfWeek = resolvedDay,
+            headerTitle = mode.titleLabel,
+            headerBadgeText = headerBadgeText,
+            toggleButtonText = mode.toggleActionLabel,
+            dayHeaderText = dayHeaderText,
+            weekRows = weekRows,
+            dayItems = dayItems,
+            dayEmptyMessage = dayEmptyMessage
+        )
+    }
+
+    /**
+     * 在星期一（1）至星期五（5）之間循環切換日期
+     */
+    fun shiftWeekday(currentDay: Int, delta: Int): Int {
+        val zeroBased = (currentDay - 1).coerceIn(0, TimetableLogic.DAY_COUNT - 1)
+        val shifted = ((zeroBased + delta) % TimetableLogic.DAY_COUNT + TimetableLogic.DAY_COUNT) %
+            TimetableLogic.DAY_COUNT
+        return shifted + 1
+    }
+
+    /**
+     * 依 WCAG 2.1 相對明度演算法計算背景色之最佳高對比前景字色（深墨色或純白色）
+     */
+    fun bestOnColorInt(argb: Int): Int {
+        val red = ((argb ushr 16) and 0xFF) / 255.0
+        val green = ((argb ushr 8) and 0xFF) / 255.0
+        val blue = (argb and 0xFF) / 255.0
+        val luminance = 0.2126 * linearize(red) + 0.7152 * linearize(green) + 0.0722 * linearize(blue)
+        val contrastWithWhite = (1.0 + 0.05) / (luminance + 0.05)
+        val contrastWithDark = (luminance + 0.05) / (0.0055 + 0.05)
+        return if (contrastWithDark >= contrastWithWhite) DARK_INK_ARGB else PURE_WHITE_ARGB
+    }
+
+    private fun linearize(channel: Double): Double {
+        return if (channel <= 0.03928) channel / 12.92 else ((channel + 0.055) / 1.055).pow(2.4)
+    }
+}

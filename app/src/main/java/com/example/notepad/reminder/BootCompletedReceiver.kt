@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.example.notepad.widget.CalendarWidgetUpdater
+import com.example.notepad.widget.TimetableWidgetUpdater
 import com.example.notepad.widget.ToDoWidgetUpdater
 import com.example.notepad.widget.TodayScheduleWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +39,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
                 ToDoWidgetUpdater.notifyDataChanged(appContext)
                 TodayScheduleWidgetUpdater.notifyDataChanged(appContext)
                 CalendarWidgetUpdater.notifyDataChanged(appContext)
+                TimetableWidgetUpdater.notifyDataChanged(appContext)
             } catch (e: Exception) {
                 Log.w(TAG, "重新排程提醒時發生異常: ${e.message}")
             } finally {

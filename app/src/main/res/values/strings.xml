@@ -8,4 +8,6 @@
     <string name="widget_today_schedule_description">在桌面查看今天到期的待辦任務、今日完成進度百分比與即將到來的提醒通知。</string>
     <string name="widget_calendar_name">月曆桌面小工具</string>
     <string name="widget_calendar_description">顯示完整月份與每日記事／待辦事項文字標籤，支援月份切換、查看該日清單與快速新增。</string>
+    <string name="widget_timetable_name">每週課表小工具</string>
+    <string name="widget_timetable_description">在桌面瀏覽完整週課表（最多 15 節）或一鍵切換為今日課表清單，並支援週一至週五快速檢視與點擊進入編輯。</string>
 </resources>

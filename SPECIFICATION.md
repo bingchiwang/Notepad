@@ -36,7 +36,7 @@
 | `ThemePreferences` | `theme_preferences` | `PersonalizationSettings`（`themeMode = SYSTEM`, `buttonColorLong = null`, `calendarStyle = CLASSIC`, `calendarAccentColorLong = null`, `fontScale = MEDIUM`） | 支援淺／深／系統模式、自訂按鍵顏色、6 款月曆樣式／選色及全局字體大小倍率（`0.85x ~ 1.30x`），跨頁面一致且重開 App 維持有效 |
 | `NotificationPreferences` | `notification_preferences` | `NotificationSettings`（`notificationsEnabled = true`, `dailyDigestEnabled = false`, `dailyDigestHour = 8`, `dailyDigestMinute = 30`, `quietHoursEnabled = false`, `quietHoursStart = 22:00`, `quietHoursEnd = 07:00`, `quietHoursBehavior = SILENT`） | 全域通知總開關、每日摘要排程時刻與勿擾時段設定；關閉總開關時取消所有待觸發鬧鐘與每日摘要排程，並納入雲端雙向同步 |
 | `NoteDraftPreferences` | `note_draft_preferences` | `NoteDraft`（`hasActiveDraft`, `editingNoteId`, `title`, `content`, `categoryId`, `color`, `isPinned`, `imagePaths`） | 即時保存尚未儲存之記事編輯內容與圖片附件清單，避免切換分頁或系統回收遺失草稿 |
-| `TimetablePreferences` | `timetable_preferences` | `TimetableState`（12 列可自訂 `TimetablePeriod`、週一至週五 `TimetableCourse` 對應表、`updatedAt`, `syncPending`） | 保存 12×7 每週課表之自訂節數／時間與各節課程（名稱、地點、備註、底色），支援離線優先與 Google 雲端硬碟雙向同步 |
+| `TimetablePreferences` | `timetable_preferences` | `TimetableState`（1～15 列可動態增減與自訂 `TimetablePeriod`、預設 12 列、週一至週五 `TimetableCourse` 對應表、`updatedAt`, `syncPending`） | 保存可動態增減（1～15 列 × 7 欄）每週課表之自訂節數／時間與各節課程（名稱、地點、備註、底色），支援離線優先、桌面課表小工具即時刷新與 Google 雲端硬碟雙向同步 |
 | `SyncPreferences` | `cloud_sync_preferences` | `SyncSettings`（`cloudProvider = GOOGLE_DRIVE`, `syncEnabled`, `syncAccountId`, `googleAccountEmail`, `googleDisplayName`, `googleDriveSpaceKey`, `googleDriveAccessToken`, `lastSyncAt`, `lastSyncMessage`, `settingsUpdatedAt`, `settingsSyncPending`；保留歷史相容欄位鍵位） | 保存 Google 雲端硬碟同步開關、授權帳號資訊、備份檔區別代號、待同步設定時間戳與最後同步時間 (`lastSyncAt`) |
 
 ---
@@ -88,8 +88,8 @@
 - **重開機與 App 更新自動復原排程**：透過已註冊於 `AndroidManifest.xml` 之 `BootCompletedReceiver` 監聽 `ACTION_BOOT_COMPLETED`、`ACTION_MY_PACKAGE_REPLACED` 與快速開機事件，於開機或更新完成後非同步呼叫 `ReminderScheduler.rescheduleUpcomingReminders`，從 Room 資料庫重新排程所有未觸發、未過期且關聯待辦未完成之提醒與每日摘要，並同步刷新桌面小工具。
 - 完整處理 Android 12+（`minSdk = 31`）三大通知頻道與權限：Android 13+ 動態申請 `POST_NOTIFICATIONS`，於 `AppSettingsDialog` 結合 `ON_RESUME` 即時檢查系統通知與 Android 12+ 精準鬧鐘（`canScheduleExactAlarms`）狀態，並提供系統音效頻道直達與一鍵發送測試通知。
 
-### 3.4 12×7 每週課表、離線農曆萬年曆、每日排程與番茄鐘
-- **12×7 每週課表（`TimetableScreen` / `TimetablePreferences` / `TimetableLogic` / `TimetableCodec`）**：位於底部導覽「待辦」與「月曆」之間，採固定表頭一屏完整顯示 7 欄（第 1 欄「節數」、第 2 欄「時間」、第 3–7 欄「星期一～星期五」，自動淡色標註今日星期）搭配 12 列垂直捲動；節數名稱與時間皆可點擊自由修改（亦內建起訖 `TimePickerDialog` 快捷填寫），課程格支援課程名稱、教室／地點、授課教師／備註與自訂底色（自動套用 WCAG 高對比字色與細邊框防護），刪除單一課程、清空全部課程與重設預設節次皆經二次確認，並透過 `SyncEntityType.TIMETABLE` 納入 Google 雲端硬碟雙向同步。
+### 3.4 每週課表（1～15 列動態增減）、離線農曆萬年曆、每日排程與番茄鐘
+- **可動態增減列數每週課表（`TimetableScreen` / `TimetablePreferences` / `TimetableLogic` / `TimetableCodec`）**：位於底部導覽「待辦」與「月曆」之間，採固定表頭一屏完整顯示 7 欄（第 1 欄「節數」、第 2 欄「時間」、第 3–7 欄「星期一～星期五」，自動淡色標註今日星期）搭配 **1～15 列（預設 12 列）** 自由增減與垂直捲動；支援頂部與底端一鍵加列、減列及編輯節次時刪除指定列（均附二次確認且自動遞補下方課程）；節數名稱與時間皆可點擊自由修改（亦內建起訖 `TimePickerDialog` 快捷填寫），課程格支援課程名稱、教室／地點、授課教師／備註與自訂底色（自動套用 WCAG 高對比字色與細邊框防護），並透過 `SyncEntityType.TIMETABLE` 納入 Google 雲端硬碟雙向同步及即時刷新桌面課表小工具。
 - **離線農曆萬年曆（`LunarCalendarFacade` / `LunarCalendarEngine` / `SolarTermAstronomy` / `CalendarScreen`）**：支援 1900–2100 年全表校驗之農曆日、閏月（「閏X月」標示）、干支生肖、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）與台灣節慶演算，並連動當日記事、待辦與提醒項目。
 - **每日時間規畫與內嵌番茄鐘（`ScheduleScreen` / `PomodoroScreen`）**：於「時間規畫表」內整合「`⏰ 時間規畫`」與「`🍅 番茄鐘`」雙分頁，以日期切換檢視時間區塊、計算當日完成率進度條，並可一鍵將排程或待辦任務帶入番茄鐘（專注工作 25 分鐘、短暫休息 5 分鐘、深度休息 15 分鐘）自動寫入 `PomodoroRecord`。
 
@@ -143,8 +143,8 @@
 - **直接顯示圖示＋文字標籤與多筆截斷規則（不使用小圓點）**：
   - 將該日建立的 `Note`（依 `createdAt` 歸屬當日）與該日到期的 `ToDo`（依 `dueDate` 歸屬當日）直接以附帶類型圖示（`ic_widget_cal_event_note` / `ic_widget_cal_event_todo` / `ic_widget_cal_event_todo_done`）之單行省略文字膠囊（`maxLines = 1, ellipsize = end`）呈現於日期格內，並以不同底色區分記事（暖琥珀底色）與待辦事項（湛藍底色／已完成翠綠底色）。
   - 每個日期格最多直接顯示 2 筆事項（`MAX_VISIBLE_EVENTS = 2`）；當同一天超過 2 筆事項時，自動計算剩餘筆數並顯示「`＋N 項`」標籤（例如共 5 筆時顯示前 2 筆及「`＋3 項`」）。
-- **四大桌面小工具擬真預覽版面與選單圖示（Widget Preview Layouts & Picker Icons）**：
-  - 於 `res/xml/*_widget_info.xml` 同時配置 Android 12+ 擬真即時預覽版面 `android:previewLayout`（`widget_preview_layout_quick_note`、`widget_preview_layout_todo`、`widget_preview_layout_today_schedule`、`widget_preview_layout_calendar`，自動隨系統淺／深色切換並還原實際排版）及靜態備援預覽圖 `android:previewImage`（`widget_preview_*`）；並於 `AndroidManifest.xml` 配置貼近實際小工具外觀之迷你卡片選單圖示（`ic_widget_picker_*`）。
+- **五大桌面小工具擬真預覽版面與選單圖示（Widget Preview Layouts & Picker Icons）**：
+  - 於 `res/xml/*_widget_info.xml` 同時配置 Android 12+ 擬真即時預覽版面 `android:previewLayout`（`widget_preview_layout_quick_note`、`widget_preview_layout_todo`、`widget_preview_layout_today_schedule`、`widget_preview_layout_calendar`、`widget_preview_layout_timetable`，自動隨系統淺／深色切換並還原實際排版）及靜態備援預覽圖 `android:previewImage`（`widget_preview_*`）；並於 `AndroidManifest.xml` 配置貼近實際小工具外觀之迷你卡片選單圖示（`ic_widget_picker_*`）。
 - **點擊互動與深層連結**：
   - 點擊日期格或「`＋N 項`」：透過 `WidgetDeepLink.OpenCalendarDay(dateMillis, openQuickAdd = false)` 開啟 `CalendarRoute` 並跳轉至該日期，同時顯示該日記事清單、待辦清單與提醒清單。
   - 點擊格內記事膠囊：透過 `WidgetDeepLink.EditNote(noteId)` 直接開啟 `NoteEditorRoute` 編輯該篇記事。
@@ -153,11 +153,15 @@
   - 點擊「`+ 新增`」按鈕：透過 `WidgetDeepLink.OpenCalendarDay(dateMillis, openQuickAdd = true)` 開啟月曆快速建立對話框，一鍵選擇建立該日記事（帶入 `initialCreatedAtMillis`）或建立該日待辦事項。
 - **即時聯動刷新**：`NoteRepository.onLocalDataChanged`、`TaskRepository.onLocalDataChanged`、`WidgetTaskActions.completeToDo`、`CalendarScreen` 年月切換與 `CloudSyncManager.onRemoteDataSynced` 皆連動 `CalendarWidgetUpdater`。
 
+### 3.12 雙模式每週課表桌面小工具（`TimetableWidgetProvider` / `TimetableWidgetLogic` / `TimetableWidgetPreferences`）
+- **頂部一鍵雙模式切換**：透過 `TimetableWidgetPreferences` 依 `appWidgetId` 保存模式，預設呈現 **整週 N×7 課表網格**（固定 7 欄表頭、今日星期標註、最多 15 列垂直捲動、課程方塊套用圓角染色與 WCAG 自動對比字色）；點擊右上模式鈕可即時切換為 **今日課表清單**（含星期一～週五切換箭頭與週末自動預覽週一，顯示節數、時間、課名、教室與備註）。
+- **深層連結與自動刷新**：點擊標題區、統計膠囊或任一課程列皆透過 `WidgetDeepLink.OpenTimetableTab` 直達主程式「課表」分頁；App 內課表異動、Google 雲端硬碟同步與裝置重開機皆即時呼叫 `TimetableWidgetUpdater.notifyDataChanged` 刷新所有課表小工具。
+
 ---
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **24 個測試類別、131 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **25 個測試類別、135 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -174,7 +178,7 @@
 13. `NoteDraftPreferencesTest`（1 項）：驗證未儲存記事草稿（含 `imagePaths`）保存、讀取與清除。
 14. `SyncConflictResolverTest`（8 項）：驗證 LWW 雙向合併與刪除墓碑衝突決策。
 15. `CloudSyncManagerTest`（6 項）：驗證本地優先上傳、雲端下載合併、離線恢復補傳、回收桶狀態／子任務與 12×7 課表跨裝置雙向同步及個人化設定同步。
-16. `TimetableLogicAndCodecTest`（7 項）：驗證預設 12 節課表、自訂節數／時間編輯、課程新增檢核／清空／重設隔離、時間兩行拆行與星期索引、R8 安全 JSON／雲端 Payload 編解碼及 `TimetablePreferences` 持久化。
+16. `TimetableLogicAndCodecTest`（8 項）：驗證預設 12 節課表、1～15 列動態增減與刪列課程自動遞補、自訂節數／時間編輯、課程新增檢核／清空／重設隔離、時間兩行拆行與星期索引、R8 安全 JSON／雲端 Payload 編解碼及 `TimetablePreferences` 持久化。
 17. `GoogleDriveSyncPayloadSerializerTest`（2 項）：驗證 Google 雲端硬碟快照 JSON 之 64 位元整數、空值、各實體與墓碑來回序列化與異常防護。
 18. `GoogleDriveRemoteDataSourceTest`（2 項）：驗證 Google Drive `appDataFolder` 建立與增量更新合併保留未異動文件及 HTTP 401 提示。
 19. `ColorContrastUtilsTest`（5 項）：驗證 WCAG 對比度計算、同色防隱形文字翻轉、Hex 解析、6 款月曆樣式對比度與星期日紅字保持。
@@ -183,6 +187,7 @@
 22. `ToDoWidgetLogicTest`（5 項）：驗證待辦小工具未完成任務過濾、高中低優先級與截止日排序、徽章與標籤格式、逾期／今日／明日／未來截止日判別與深度連結解析。
 23. `TodayScheduleWidgetLogicTest`（5 項）：驗證今日行程小工具今天到期待辦過濾、今日完成進度統計（含時間規劃與到期任務）、即將到來提醒篩選與時間格式及深度連結解析。
 24. `CalendarWidgetLogicTest`（9 項）：驗證月曆小工具跨年月份進退位、4／5／6 週動態週數列與週日紅字標記、四段日期字體大小解析與傳遞、非當月快速新增預設日、記事與待辦同日歸類排序、超過 2 筆截斷與「`＋3 項`」顯示規則、台灣節慶與農曆顯示切換及深度連結解析。
+25. `TimetableWidgetLogicTest`（3 項）：驗證雙模式課表小工具整週 15 列網格與 WCAG 對比字色、今日課表篩選／週末預覽／空狀態、週一至週五循環切換及 `OpenTimetableTab` 深度連結解析。
 
 ---
 

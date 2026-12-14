@@ -68,6 +68,7 @@ import com.example.notepad.ui.screens.TimetableScreen
 import com.example.notepad.widget.CalendarWidgetDateFontSize
 import com.example.notepad.widget.CalendarWidgetPreferences
 import com.example.notepad.widget.CalendarWidgetUpdater
+import com.example.notepad.widget.TimetableWidgetUpdater
 import com.example.notepad.widget.WidgetDeepLink
 import kotlinx.coroutines.launch
 
@@ -207,6 +208,14 @@ fun AppNavigation(
                 }
                 initialTaskTrackFromWidget = 1
             }
+            is WidgetDeepLink.OpenTimetableTab -> {
+                navigationState.topLevelRoute = TimetableRoute
+                navigationState.backStacks[TimetableRoute]?.let { timetableStack ->
+                    while (timetableStack.size > 1) {
+                        timetableStack.removeLastOrNull()
+                    }
+                }
+            }
             is WidgetDeepLink.OpenCalendarDay -> {
                 navigationState.topLevelRoute = CalendarRoute
                 navigationState.backStacks[CalendarRoute]?.let { calendarStack ->
@@ -302,6 +311,7 @@ fun AppNavigation(
             TimetableScreen(
                 timetablePreferences = timetablePreferences,
                 onTimetableChanged = {
+                    TimetableWidgetUpdater.notifyDataChanged(context)
                     cloudSyncManager.requestSyncOnDataChanged()
                 }
             )

@@ -35,7 +35,7 @@
   * **Room Database v8 (`2.8.4`)**：包含 `Note`（含回收桶 `deletedAt` 與圖片附件 `imagePaths`）、`Category`、`ToDo`（含子任務 `subtasks`）、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6`、`MIGRATION_6_7` 與 `MIGRATION_7_8`）。
   * **DataStore Preferences (`1.2.1`)**：包含 `ThemePreferences`、`NotificationPreferences`、`NoteDraftPreferences`、`TimetablePreferences`、`SyncPreferences`。
 * **雲端服務 (Cloud Backend)**：Google Play Services Auth (`21.3.0`) + OkHttp (`5.3.2`) + Moshi (`1.15.2`) + Google Drive REST v3 (`appDataFolder`)
-* **品質驗證與 CI/CD**：24 個單元測試套件（131 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
+* **品質驗證與 CI/CD**：25 個單元測試套件（135 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
 
 ---
 
@@ -427,6 +427,17 @@
 - **驗收標準 (Acceptance Criteria):**
   - 底部導覽「待辦」與「月曆」中間呈現「課表」入口；12×7 表格一屏完整顯示且節數、時間與課程格均可自由編輯保存並同步雲端
   - `./gradlew test build`（131 項測試）、R8 Release、APK 簽章驗證通過並同步更新全部五份文件透過 SSH 推送至 GitHub
+
+### Task_39_DynamicTimetableRowsAndWidget: 升級課表支援 1～15 列自由增減並新增雙模式每週課表桌面小工具。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 擴充 `TimetableModels.kt`（`MIN_PERIOD_COUNT = 1`、`DEFAULT_PERIOD_COUNT = 12`、`MAX_PERIOD_COUNT = 15`，新增 `addPeriod`、`removePeriod`、`removeLastPeriod`、`countCoursesInPeriod`，刪列時自動遞補下方節次與課程索引）與 `TimetablePreferences.kt`。
+  - 升級 `TimetableScreen.kt` 加入頂部「`N/15 列`」、「`-` 減列／`+ 加列`」按鈕、底部快捷新增列及編輯節次對話框「`刪除此列`」（附二次確認防誤刪）。
+  - 新增第五款桌面小工具 `TimetableWidgetProvider`、`TimetableWidgetLogic`、`TimetableWidgetPreferences`、`TimetableWidgetUpdater` 與完整 XML 版面／Android 12+ 擬真預覽／選單圖示資源，支援頂部一鍵切換「整週 N×7 課表網格」與「今日課表清單（含星期一～五切換與週末預覽）」，點擊直達 `TimetableRoute` 並於課表異動、雲端同步與重開機後自動刷新。
+  - 擴充 `TimetableLogicAndCodecTest`（+1 項）並新增 `TimetableWidgetLogicTest`（3 項），全專案達 **25 套件、135 項單元測試** 0 失敗、0 Lint 錯誤。
+- **驗收標準 (Acceptance Criteria):**
+  - 課表支援 1～15 列自由增減與刪列遞補，桌面課表小工具支援整週／今日雙模式切換、擬真預覽與即時刷新
+  - `./gradlew test build`（135 項測試）、R8 Release、APK 簽章驗證通過並同步更新全部五份文件透過 SSH 推送至 GitHub
 
 ---
 

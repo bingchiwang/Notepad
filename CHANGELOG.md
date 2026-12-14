@@ -4,6 +4,18 @@
 
 ---
 
+## [1.22.0] - 2026-12-14
+### 新增與優化 (Added / Improved)
+- **課表列數自由增減（1～15 列上限，`TimetableModels` / `TimetablePreferences` / `TimetableScreen`）**：
+  - 擴充 [TimetableModels.kt](app/src/main/java/com/example/notepad/data/local/entity/TimetableModels.kt)（`MIN_PERIOD_COUNT = 1`、`DEFAULT_PERIOD_COUNT = 12`、`MAX_PERIOD_COUNT = 15`，補齊第 13～15 節預設時間；新增 `addPeriod`、`removePeriod`、`removeLastPeriod`、`countCoursesInPeriod`；刪除任意列時自動遞補下方節次與課程索引，並完整保留 JSON 與雲端 Payload 動態列數）與 [TimetablePreferences.kt](app/src/main/java/com/example/notepad/data/preferences/TimetablePreferences.kt)。
+  - 升級 [TimetableScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableScreen.kt)：頂部列顯示 `目前列數/15 列` 與「`-` 減列／`+ 加列`」按鈕，列表底端提供「`＋ 新增第 N 列（上限 15 列）`」快捷列，編輯節次對話框內亦支援「`刪除此列`」（所有刪列操作均附二次確認並顯示受影響課程堂數）。
+- **第五款桌面小工具：雙模式每週課表小工具（`TimetableWidgetProvider` / `TimetableWidgetLogic` / `TimetableWidgetPreferences`）**：
+  - 新增 [TimetableWidgetLogic.kt](app/src/main/java/com/example/notepad/widget/TimetableWidgetLogic.kt)、[TimetableWidgetPreferences.kt](app/src/main/java/com/example/notepad/widget/TimetableWidgetPreferences.kt) 與 [TimetableWidgetProvider.kt](app/src/main/java/com/example/notepad/widget/TimetableWidgetProvider.kt)（註冊於 [AndroidManifest.xml](app/src/main/AndroidManifest.xml)），並於 [QuickNoteWidgetContract.kt](app/src/main/java/com/example/notepad/widget/QuickNoteWidgetContract.kt) 與 [AppNavigation.kt](app/src/main/java/com/example/notepad/ui/app/AppNavigation.kt) 串接 `WidgetDeepLink.OpenTimetableTab`。
+  - 支援頂部一鍵切換雙模式：**預設「整週 N×7 課表網格」**（固定表頭、最多 15 列垂直捲動、課程色塊套用圓角染色與 WCAG 自動對比字色、今日欄自動標註）與 **「今日課表清單」**（含星期一～週五切換箭頭與週末自動預覽週一），點擊標題或任一課程直達課表分頁；配備 Android 12+ 擬真即時預覽版面（`widget_preview_layout_timetable`）與選單圖示（`ic_widget_picker_timetable`），並於課表異動、雲端同步與開機復原（[MainActivity.kt](app/src/main/java/com/example/notepad/MainActivity.kt) / [BootCompletedReceiver.kt](app/src/main/java/com/example/notepad/reminder/BootCompletedReceiver.kt)）自動刷新。
+- **測試覆蓋擴充**：擴充 [TimetableLogicAndCodecTest.kt](app/src/test/java/com/example/notepad/data/local/entity/TimetableLogicAndCodecTest.kt)（+1 項，驗證 1～15 列邊界、刪列課程遞補與持久化）並新增 [TimetableWidgetLogicTest.kt](app/src/test/java/com/example/notepad/widget/TimetableWidgetLogicTest.kt)（3 項），全專案單元測試達 **25 個測試套件、135 項測試**（0 失敗、0 Lint `NewApi`/`ObsoleteSdkInt`/`UnusedResources`）。
+
+---
+
 ## [1.21.0] - 2026-12-14
 ### 新增 (Added)
 - **12×7 每週課表模組（置於「待辦」與「月曆」中間，`TimetableScreen` / `TimetablePreferences` / `TimetableLogic` / `TimetableCodec`）**：

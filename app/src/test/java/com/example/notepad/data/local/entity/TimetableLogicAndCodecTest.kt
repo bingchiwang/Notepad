@@ -192,4 +192,55 @@ class TimetableLogicAndCodecTest {
         prefs.markSynced(2000L)
         assertFalse(prefs.getTimetableOnce().syncPending)
     }
+
+    @Test
+    fun `dynamic row add and remove enforces 1 to 15 bounds and shifts courses cleanly`() = runTest {
+        var state = TimetableLogic.defaultState()
+        assertEquals(12, state.periods.size)
+
+        // 連加 5 次只會擴增到上限 15 列
+        repeat(5) { i ->
+            state = TimetableLogic.addPeriod(state, nowMillis = 100L + i)
+        }
+        assertEquals(15, state.periods.size)
+        assertEquals("15", state.periods.last().periodLabel)
+        assertEquals("22:10-23:00", state.periods.last().timeLabel)
+
+        // 在第 1 列（index 0）、第 2 列（index 1）、第 15 列（index 14）排入課程
+        state = TimetableLogic.upsertCourse(state, 0, 1, "國文", nowMillis = 200L)
+        state = TimetableLogic.upsertCourse(state, 1, 1, "將被刪除的課", nowMillis = 201L)
+        state = TimetableLogic.upsertCourse(state, 14, 5, "夜間專題", nowMillis = 202L)
+
+        // 刪除中間第 2 列（index 1）：該列課程消失，原第 15 列（index 14）自動遞補至 index 13
+        state = TimetableLogic.removePeriod(state, periodIndex = 1, nowMillis = 300L)
+        assertEquals(14, state.periods.size)
+        assertEquals("國文", state.getCourse(0, 1)?.courseName)
+        assertNull(state.getCourse(1, 1))
+        assertEquals("夜間專題", state.getCourse(13, 5)?.courseName)
+        assertNull(state.getCourse(14, 5))
+
+        // JSON 與雲端 Payload 皆完整保留 14 列動態長度
+        val json = TimetableCodec.encodeToJson(state.periods, state.courses)
+        val (decodedPeriods, decodedCourses) = TimetableCodec.decodeFromJson(json)
+        assertEquals(14, decodedPeriods.size)
+        assertEquals("夜間專題", decodedCourses[TimetableLogic.cellKey(13, 5)]?.courseName)
+
+        val (cloudPeriods, cloudCourses) = TimetableCodec.fromCloudPayload(TimetableCodec.toCloudPayload(state))
+        assertEquals(14, cloudPeriods.size)
+        assertEquals("夜間專題", cloudCourses[TimetableLogic.cellKey(13, 5)]?.courseName)
+
+        // 不斷刪除至最低下限 1 列，再刪不變
+        repeat(20) {
+            state = TimetableLogic.removeLastPeriod(state, nowMillis = 400L)
+        }
+        assertEquals(1, state.periods.size)
+
+        // 驗證 DataStore addPeriod / removePeriod
+        val dataStore = TestPreferenceDataStore.create { File(tempFolder.root, "timetable_rows.preferences_pb") }
+        val prefs = TimetablePreferences(dataStore)
+        assertTrue(prefs.addPeriod(1000L))
+        assertEquals(13, prefs.getTimetableOnce().periods.size)
+        assertTrue(prefs.removePeriod(12, 2000L))
+        assertEquals(12, prefs.getTimetableOnce().periods.size)
+    }
 }

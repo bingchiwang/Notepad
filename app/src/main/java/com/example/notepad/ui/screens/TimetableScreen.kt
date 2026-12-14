@@ -7,20 +7,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -46,10 +48,11 @@ private val COL_PERIOD_WIDTH = 38.dp
 private val COL_TIME_WIDTH = 50.dp
 
 /**
- * 12×7 每週課表主畫面（置於「待辦」與「月曆」之間）
+ * 可動態增減列數（1～15 列 × 7 欄）之每週課表主畫面（置於「待辦」與「月曆」之間）
  *
- * - 固定 12 列 × 7 欄：第 1 欄「節數」、第 2 欄「時間」（點擊皆可自由更改）、第 3～7 欄「星期一～星期五」
- * - 一屏完整顯示全部 7 欄免左右滑動，表頭固定於頂部、12 節內容支援流暢垂直捲動
+ * - 固定 7 欄：第 1 欄「節數」、第 2 欄「時間」（點擊皆可自由更改或刪除此列）、第 3～7 欄「星期一～星期五」
+ * - 支援自由新增／減少節次列（預設 12 列，範圍 1～15 列），刪列前一律二次確認並自動遞補下方課程
+ * - 一屏完整顯示全部 7 欄免左右滑動，表頭固定於頂部、節次內容支援流暢垂直捲動
  * - 每格課程支援自訂名稱、教室／地點、教師／備註與底色（自動套用 WCAG 高對比字色）
  */
 @Composable
@@ -59,15 +62,20 @@ fun TimetableScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
 
     val timetableState by timetablePreferences.timetableFlow.collectAsState(
         initial = TimetableLogic.defaultState()
     )
     val todayWeekday = remember { TimetableLogic.currentWeekdayIndex() }
+    val periodCount = timetableState.periods.size
+    val canAddRow = periodCount < TimetableLogic.MAX_PERIOD_COUNT
+    val canRemoveRow = periodCount > TimetableLogic.MIN_PERIOD_COUNT
 
     var editingPeriod by remember { mutableStateOf<TimetablePeriod?>(null) }
     var editingCell by remember { mutableStateOf<Pair<TimetablePeriod, Int>?>(null) }
     var pendingDeleteCourse by remember { mutableStateOf<TimetableCourse?>(null) }
+    var pendingDeletePeriod by remember { mutableStateOf<TimetablePeriod?>(null) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showConfirmClearAll by remember { mutableStateOf(false) }
     var showConfirmResetPeriods by remember { mutableStateOf(false) }
@@ -75,23 +83,45 @@ fun TimetableScreen(
     val gridBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
     val surfaceColor = MaterialTheme.colorScheme.surface
 
+    fun handleAddRow() {
+        if (!canAddRow) {
+            showFeedback(context, "課表列數已達上限 ${TimetableLogic.MAX_PERIOD_COUNT} 列")
+            return
+        }
+        coroutineScope.launch {
+            try {
+                val added = timetablePreferences.addPeriod()
+                if (added) {
+                    val newCount = (periodCount + 1).coerceAtMost(TimetableLogic.MAX_PERIOD_COUNT)
+                    onTimetableChanged()
+                    showFeedback(context, "已新增第 $newCount 列（目前 $newCount/${TimetableLogic.MAX_PERIOD_COUNT} 列）")
+                    listState.animateScrollToItem(newCount)
+                } else {
+                    showFeedback(context, "課表列數已達上限 ${TimetableLogic.MAX_PERIOD_COUNT} 列")
+                }
+            } catch (e: Exception) {
+                showFeedback(context, "新增列失敗: ${e.localizedMessage ?: "發生錯誤"}")
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // 頂部精簡狀態列與操作選單
+        // 頂部精簡狀態列與增減列控制工具列
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Surface(
@@ -99,86 +129,129 @@ fun TimetableScreen(
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = "已排 ${timetableState.courses.size} 堂",
+                        text = "${periodCount}/${TimetableLogic.MAX_PERIOD_COUNT} 列",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
-                Text(
-                    text = "點節數／時間或格子編輯",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Box {
-                IconButton(
-                    onClick = { showOverflowMenu = true },
-                    modifier = Modifier.size(34.dp)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "課表更多操作",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                    Text(
+                        text = "已排 ${timetableState.courses.size} 堂",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
-                DropdownMenu(
-                    expanded = showOverflowMenu,
-                    onDismissRequest = { showOverflowMenu = false }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                // 減少最末列按鈕
+                FilledTonalIconButton(
+                    onClick = {
+                        timetableState.periods.lastOrNull()?.let { lastPeriod ->
+                            pendingDeletePeriod = lastPeriod
+                        }
+                    },
+                    enabled = canRemoveRow,
+                    modifier = Modifier.size(32.dp)
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("重設預設節數與時間") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.RestartAlt,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = {
-                            showOverflowMenu = false
-                            showConfirmResetPeriods = true
-                        }
+                    Icon(
+                        imageVector = Icons.Default.Remove,
+                        contentDescription = "減少一列",
+                        modifier = Modifier.size(16.dp)
                     )
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = "清空全部課程",
-                                color = if (timetableState.courses.isNotEmpty()) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                }
-                            )
-                        },
-                        enabled = timetableState.courses.isNotEmpty(),
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.DeleteSweep,
-                                contentDescription = null,
-                                tint = if (timetableState.courses.isNotEmpty()) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                },
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = {
-                            showOverflowMenu = false
-                            showConfirmClearAll = true
-                        }
+                }
+
+                // 新增一列按鈕（上限 15 列）
+                FilledTonalButton(
+                    onClick = { handleAddRow() },
+                    enabled = canAddRow,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp)
                     )
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Text("加列", style = MaterialTheme.typography.labelMedium)
+                }
+
+                Box {
+                    IconButton(
+                        onClick = { showOverflowMenu = true },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "課表更多操作",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showOverflowMenu,
+                        onDismissRequest = { showOverflowMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("重設預設節數與時間") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.RestartAlt,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showOverflowMenu = false
+                                showConfirmResetPeriods = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = "清空全部課程",
+                                    color = if (timetableState.courses.isNotEmpty()) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    }
+                                )
+                            },
+                            enabled = timetableState.courses.isNotEmpty(),
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteSweep,
+                                    contentDescription = null,
+                                    tint = if (timetableState.courses.isNotEmpty()) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    },
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showOverflowMenu = false
+                                showConfirmClearAll = true
+                            }
+                        )
+                    }
                 }
             }
         }
 
-        // 主體 12×7 課表卡片（固定表頭 + 12 列可捲動格線）
+        // 主體 N×7 課表卡片（固定表頭 + 可動態增減至 15 列之垂直捲動格線）
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -197,8 +270,9 @@ fun TimetableScreen(
 
                 HorizontalDivider(thickness = 1.dp, color = gridBorderColor)
 
-                // 12 節課表主體（垂直捲動）
+                // 動態列數課表主體（1～15 列，垂直捲動）
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
@@ -215,8 +289,48 @@ fun TimetableScreen(
                             onPeriodClick = { editingPeriod = period },
                             onCellClick = { dayOfWeek -> editingCell = period to dayOfWeek }
                         )
-                        if (period.index < TimetableLogic.PERIOD_COUNT - 1) {
-                            HorizontalDivider(thickness = 0.6.dp, color = gridBorderColor)
+                        HorizontalDivider(thickness = 0.6.dp, color = gridBorderColor)
+                    }
+
+                    // 表格底部快速新增列或上限提示
+                    item(key = "timetable_footer_row") {
+                        if (canAddRow) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { handleAddRow() }
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f))
+                                    .padding(vertical = 12.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "新增第 ${periodCount + 1} 列（上限 ${TimetableLogic.MAX_PERIOD_COUNT} 列）",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "已達最大列數上限（${TimetableLogic.MAX_PERIOD_COUNT} 列），點擊節數或時間可編輯或刪除該列",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
+                            }
                         }
                     }
                 }
@@ -224,10 +338,11 @@ fun TimetableScreen(
         }
     }
 
-    // --- 對話框：自由編輯節數與時間 ---
+    // --- 對話框：自由編輯節數與時間（含刪除此列選項） ---
     editingPeriod?.let { targetPeriod ->
         EditTimetablePeriodDialog(
             period = targetPeriod,
+            canDeleteRow = canRemoveRow,
             onDismiss = { editingPeriod = null },
             onSave = { newLabel, newTime ->
                 coroutineScope.launch {
@@ -244,6 +359,10 @@ fun TimetableScreen(
                         showFeedback(context, "更新節次失敗: ${e.localizedMessage ?: "發生錯誤"}")
                     }
                 }
+            },
+            onRequestDeleteRow = {
+                editingPeriod = null
+                pendingDeletePeriod = targetPeriod
             }
         )
     }
@@ -287,6 +406,41 @@ fun TimetableScreen(
         )
     }
 
+    // --- 二次確認：刪除指定課表列 ---
+    pendingDeletePeriod?.let { periodToDelete ->
+        val affectedCourses = TimetableLogic.countCoursesInPeriod(timetableState, periodToDelete.index)
+        val itemLabel = buildString {
+            append("第 ${periodToDelete.index + 1} 列（節數 ${periodToDelete.periodLabel}）")
+            if (affectedCourses > 0) {
+                append("，並一併清除該列 $affectedCourses 堂課程")
+            }
+        }
+        ConfirmDeleteDialog(
+            itemName = itemLabel,
+            onConfirm = {
+                coroutineScope.launch {
+                    try {
+                        val removed = timetablePreferences.removePeriod(periodToDelete.index)
+                        if (removed) {
+                            onTimetableChanged()
+                            val remainingCount = (periodCount - 1).coerceAtLeast(TimetableLogic.MIN_PERIOD_COUNT)
+                            showFeedback(
+                                context,
+                                "已刪除第 ${periodToDelete.index + 1} 列（目前 $remainingCount/${TimetableLogic.MAX_PERIOD_COUNT} 列）"
+                            )
+                        } else {
+                            showFeedback(context, "至少需保留 1 列課表")
+                        }
+                        pendingDeletePeriod = null
+                    } catch (e: Exception) {
+                        showFeedback(context, "刪除列失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                    }
+                }
+            },
+            onDismiss = { pendingDeletePeriod = null }
+        )
+    }
+
     // --- 二次確認：刪除單一課程 ---
     pendingDeleteCourse?.let { courseToDelete ->
         ConfirmDeleteDialog(
@@ -313,7 +467,7 @@ fun TimetableScreen(
     // --- 二次確認：清空全部課程 ---
     if (showConfirmClearAll) {
         ConfirmDeleteDialog(
-            itemName = "全部 ${timetableState.courses.size} 堂課表課程（節數與時間將保留）",
+            itemName = "全部 ${timetableState.courses.size} 堂課表課程（節數、時間與列數將保留）",
             onConfirm = {
                 coroutineScope.launch {
                     try {
@@ -330,12 +484,12 @@ fun TimetableScreen(
         )
     }
 
-    // --- 二次確認：重設 12 節預設節數與時間 ---
+    // --- 二次確認：重設目前各列預設節數與時間 ---
     if (showConfirmResetPeriods) {
         AlertDialog(
             onDismissRequest = { showConfirmResetPeriods = false },
             title = { Text("重設預設節數與時間", fontWeight = FontWeight.Bold) },
-            text = { Text("確定要將 12 列的「節數」與「時間」恢復為預設課表設定嗎？已排入的課程將完整保留。") },
+            text = { Text("確定要將目前 $periodCount 列的「節數」與「時間」恢復為預設課表設定嗎？已排入的課程將完整保留。") },
             confirmButton = {
                 Button(
                     onClick = {
@@ -457,7 +611,7 @@ private fun TimetablePeriodRow(
             .heightIn(min = 62.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 第 1 欄：節數（點擊可自由修改）
+        // 第 1 欄：節數（點擊可自由修改或刪除此列）
         Box(
             modifier = Modifier
                 .width(COL_PERIOD_WIDTH)
@@ -481,7 +635,7 @@ private fun TimetablePeriodRow(
 
         VerticalDivider(thickness = 0.6.dp, color = borderColor)
 
-        // 第 2 欄：時間（點擊可自由修改）
+        // 第 2 欄：時間（點擊可自由修改或刪除此列）
         Box(
             modifier = Modifier
                 .width(COL_TIME_WIDTH)
@@ -618,13 +772,15 @@ private fun TimetableCourseCell(
 }
 
 /**
- * 編輯單一列「節數」與「時間」對話框（支援自由文字輸入及快捷時間選擇器）
+ * 編輯單一列「節數」與「時間」對話框（支援自由文字輸入、快捷時間選擇器及刪除此列）
  */
 @Composable
 private fun EditTimetablePeriodDialog(
     period: TimetablePeriod,
+    canDeleteRow: Boolean,
     onDismiss: () -> Unit,
-    onSave: (periodLabel: String, timeLabel: String) -> Unit
+    onSave: (periodLabel: String, timeLabel: String) -> Unit,
+    onRequestDeleteRow: () -> Unit
 ) {
     val context = LocalContext.current
     var periodLabel by remember(period) { mutableStateOf(period.periodLabel) }
@@ -750,27 +906,48 @@ private fun EditTimetablePeriodDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss) {
-                        Text("取消")
+                    if (canDeleteRow) {
+                        TextButton(
+                            onClick = onRequestDeleteRow,
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DeleteOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("刪除此列")
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.width(1.dp))
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(
-                        onClick = {
-                            val trimmed = periodLabel.trim()
-                            if (trimmed.isEmpty()) {
-                                periodError = "請輸入節數名稱"
-                                showFeedback(context, "請輸入節數名稱")
-                            } else {
-                                onSave(trimmed, timeLabel.trim())
-                            }
-                        },
-                        colors = AppButtonThemeDefaults.filledColors(),
-                        border = AppButtonThemeDefaults.filledBorder()
-                    ) {
-                        Text("儲存")
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = onDismiss) {
+                            Text("取消")
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Button(
+                            onClick = {
+                                val trimmed = periodLabel.trim()
+                                if (trimmed.isEmpty()) {
+                                    periodError = "請輸入節數名稱"
+                                    showFeedback(context, "請輸入節數名稱")
+                                } else {
+                                    onSave(trimmed, timeLabel.trim())
+                                }
+                            },
+                            colors = AppButtonThemeDefaults.filledColors(),
+                            border = AppButtonThemeDefaults.filledBorder()
+                        ) {
+                            Text("儲存")
+                        }
                     }
                 }
             }

@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-131%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-135%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -30,12 +30,12 @@
 
 1. **📝 記事管理、核取清單、圖片附件、語音快記與 30 天回收桶**：支援草稿自動保存、釘選置頂、Markdown 核取方塊（`- [ ]`）一鍵轉待辦／排程、Photo Picker 本機壓縮圖片附件（縮圖＋全螢幕預覽）、繁中語音轉文字快記、30 天自動清除回收桶與防重複分類搜尋。
 2. **📋 雙軌待辦事項、子任務拆解、重複任務與多日提醒**：將「待做任務（含高／中／低優先級、子任務步驟拆解與卡片展開勾選、每天／每週／每月自動重複與截止日）」與「自由跨年月多日提醒（精確系統鬧鐘推播、開機自動復原）」分軌管理並支援完成連動取消。
-3. **📊 12×7 每週課表（置於待辦與月曆之間）**：固定表頭一屏完整顯示 7 欄（第 1 欄節數、第 2 欄時間、第 3–7 欄週一至週五，今日自動標示）搭配 12 列捲動；節數與時間皆可自由修改並提供時間選擇器，每格課程支援名稱、教室／地點、教師／備註與 WCAG 高對比自訂底色，並支援 Google 雲端硬碟雙向同步。
+3. **📊 每週課表（1～15 列自由增減，置於待辦與月曆之間）**：固定表頭一屏完整顯示 7 欄（第 1 欄節數、第 2 欄時間、第 3–7 欄週一至週五，今日自動標示）搭配 1～15 列（預設 12 列）自由增減與捲動；節數與時間皆可自由修改並提供時間選擇器，每格課程支援名稱、教室／地點、教師／備註與 WCAG 高對比自訂底色，支援 Google 雲端硬碟雙向同步與專屬桌面小工具。
 4. **📅 1900–2100 離線農曆月曆**：結合離線農曆位元演算法與 VSOP87D 高精度天文太陽黃經計算二十四節氣（對齊台灣中央氣象署 UTC+8）、天干地支生肖、週日紅字與台灣節慶，支援 6 款自訂月曆視覺風格。
 5. **⏰ 每日時間規劃表**：直觀管理每日時段區塊、即時計算完成進度百分比、提供「回到今天」快捷鍵，並可一鍵帶入番茄鐘。
 6. **🍅 番茄鐘專注計時器**：整合內嵌於「時間規畫表」分頁中，內建 25 / 5 / 15 分鐘三段式專注循環、待辦目標綁定與每日完成統計。
 7. **☁️ 本地優先 Google 雲端硬碟同步與個人化設定中心**：離線優先寫入 Room v8，連網自動與 Google 雲端硬碟 `appDataFolder` 雙向智慧合併（LWW）；內建摺疊式五大分類設定、WCAG 自動防重色對比引擎、自訂按鍵色、月曆樣式與 4 段全局字體大小調整。
-8. **📲 四大生產力桌面小工具（快速記事／待辦事項／今日行程／月曆）**：於手機桌面直接瀏覽與操作最近記事（分類切換、一鍵新增／編輯）、未完成待辦（直接勾選完成、截止日、高中低優先級）、今日行程概覽（今天到期待辦、今日完成進度條、即將到來的提醒）與完整月份月曆（動態週數列、每週橫線區隔、可調日期字體大小、週日紅字、格內直接顯示記事與待辦文字、超過 2 筆顯示 `＋N 項`、切換月份與快速新增）。
+8. **📲 五大生產力桌面小工具（快速記事／待辦事項／今日行程／月曆／每週課表）**：於手機桌面直接瀏覽與操作最近記事、未完成待辦、今日行程概覽、完整月份月曆與雙模式課表（一鍵切換整週 N×7 網格與今日課表清單）。
 
 ---
 
@@ -102,7 +102,11 @@
 ### 9. 📆 月曆桌面小工具 (`CalendarWidgetProvider` / `CalendarWidgetConfigureActivity` / `CalendarWidgetLogic`)
 - **動態週數、每週橫線區隔與可調日期字體大小**：顯示 `18sp` 放大年月標題、週日紅字星期列與依當月實際週數（4～6 週）動態增減之週次列（每週以橫線區隔）；支援調整 **小／標準／大／特大** 四段日期字體大小（可於 App 設定中心、長按小工具設定或點擊小工具左上角圖示即時調整），並支援一鍵切換台灣農曆、節慶與二十四節氣。
 - **格內直接顯示圖示＋文字與 `＋N 項` 摺疊（不使用小圓點）**：有記事或待辦事項的日期直接在格子內顯示附帶專屬小圖示的單行省略文字，並以暖琥珀色與湛藍色底區分記事與待辦；每格最多顯示 2 筆，超過 2 筆時自動顯示「`＋3 項`」等剩餘筆數標籤。
-- **五維度直覺點擊互動與擬真選單預覽**：點擊日期格開啟該日記事與待辦清單、點擊記事進入編輯頁、點擊待辦查看或修改詳情、點擊左右箭頭切換月份、點擊「`+ 新增`」快速選擇建立該日記事或待辦；四大桌面小工具均配備 Android 12+ 擬真即時預覽版面（`previewLayout`）與迷你卡片選單圖示，於「新增小工具」選單即所見即所得。
+- **五維度直覺點擊互動與擬真選單預覽**：點擊日期格開啟該日記事與待辦清單、點擊記事進入編輯頁、點擊待辦查看或修改詳情、點擊左右箭頭切換月份、點擊「`+ 新增`」快速選擇建立該日記事或待辦；五大桌面小工具均配備 Android 12+ 擬真即時預覽版面（`previewLayout`）與迷你卡片選單圖示，於「新增小工具」選單即所見即所得。
+
+### 10. 📊 雙模式每週課表桌面小工具 (`TimetableWidgetProvider` / `TimetableWidgetLogic` / `TimetableWidgetPreferences`)
+- **頂部一鍵雙模式切換**：預設顯示 **整週 N×7 課表網格**（固定 7 欄表頭、今日星期標註、最多 15 列捲動與 WCAG 自動對比課程色塊），點擊右上按鈕即可切換為 **今日課表清單**（支援週一至週五左右切換與週末預覽週一）。
+- **直達課表與即時同步**：點擊標題或任一課程直達 App「課表」分頁；增減列、修改課程、雲端同步或重開機後皆自動即時刷新桌面小工具。
 
 ---
 
@@ -211,6 +215,9 @@ com.example.notepad/
 │   ├── CalendarWidgetPreferences.kt        # 依 appWidgetId 保存月曆小工具顯示年月、農曆開關與日期字體大小
 │   ├── CalendarWidgetProvider.kt           # 月曆小工具提供者（月份／農曆切換、每週橫線、格內事件直達）與重整協調器
 │   ├── CalendarWidgetConfigureActivity.kt  # 月曆小工具農曆與日期字體大小配置及即時預覽 Compose 介面
+│   ├── TimetableWidgetLogic.kt             # 雙模式課表小工具整週 1–15 列網格、今日清單與 WCAG 字色計算邏輯
+│   ├── TimetableWidgetPreferences.kt       # 依 appWidgetId 保存課表小工具整週／今日模式與檢視星期
+│   ├── TimetableWidgetProvider.kt          # 雙模式課表小工具提供者與即時重整協調器
 │   └── WidgetTaskActions.kt                # 跨小工具共用待辦完成（含重複任務）與雙向刷新協調器（DRY）
 └── ui/                                     # Jetpack Compose 視覺介面層
     ├── app/                                # Navigation 3 多堆疊導覽狀態、頂部一鍵主題切換與系統欄防遮擋容器
@@ -245,7 +252,7 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **24 個單元測試套件、共 131 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、待辦子任務拆解、自動化重複任務計算、記事核取方塊解析、12×7 課表邏輯與編解碼、每日摘要與勿擾邏輯、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化與合併、WCAG 色彩對比計算與桌面小工具邏輯：
+本專案包含 **25 個單元測試套件、共 135 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、待辦子任務拆解、自動化重複任務計算、記事核取方塊解析、動態 1～15 列課表邏輯與編解碼、每日摘要與勿擾邏輯、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化與合併、WCAG 色彩對比計算與五大桌面小工具邏輯：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
@@ -264,7 +271,7 @@ com.example.notepad/
 | `NoteDraftPreferencesTest` | 1 | 未保存記事草稿寫入、跨頁面讀取還原與儲存後清除驗證 |
 | `SyncConflictResolverTest` | 8 | 本機與雲端雙向新增、LWW 時間戳比對、本機/雲端刪除墓碑衝突與離線編輯復活決策 |
 | `CloudSyncManagerTest` | 6 | 本地優先上傳、雲端拉取合併、離線墓碑排隊與恢復自動上傳、回收桶狀態／子任務與 12×7 課表跨裝置同步、個人化設定雲端同步 |
-| `TimetableLogicAndCodecTest` | 7 | 預設 12 節課表、自訂節數與時間、課程新增驗證／清空／重設隔離、時間兩行拆行與星期判斷、JSON／雲端 Payload 編解碼與持久化 |
+| `TimetableLogicAndCodecTest` | 8 | 預設 12 節與 1～15 列動態增減／刪列遞補、自訂節數與時間、課程新增驗證／清空／重設隔離、JSON／雲端編解碼與持久化 |
 | `GoogleDriveSyncPayloadSerializerTest` | 2 | Google 雲端硬碟 JSON 快照之 64 位元整數、空值與各實體／墓碑來回序列化與異常防護 |
 | `GoogleDriveRemoteDataSourceTest` | 2 | Google Drive `appDataFolder` 建立與增量更新保留既有文件及 HTTP 401 授權提示 |
 | `ColorContrastUtilsTest` | 5 | WCAG 相對明度與對比度、淺底深字/深底白字自動切換、同色邊框判定、Hex 色碼解析、6 款月曆樣式防重色與週日紅字保持 |
@@ -272,6 +279,7 @@ com.example.notepad/
 | `ToDoWidgetLogicTest` | 5 | 待辦小工具未完成過濾、優先級與截止日排序、徽章標籤格式、逾期／今日／明日判別與深度連結解析 |
 | `TodayScheduleWidgetLogicTest` | 5 | 今日行程小工具今日到期待辦、綜合完成進度計算、即將到來提醒排序與格式及深度連結解析 |
 | `CalendarWidgetLogicTest` | 9 | 月曆小工具跨年月份切換、4／5／6 週動態週數與週日標記、四段日期字體大小解析與傳遞、記事與待辦歸類、超過 2 筆顯示 `＋3 項`、台灣節慶農曆切換與深度連結解析 |
+| `TimetableWidgetLogicTest` | 3 | 雙模式課表小工具整週 15 列網格與 WCAG 對比字色、今日清單／週末預覽／空狀態、週一至週五循環與深度連結解析 |
 | `ExampleUnitTest` | 1 | 基礎 JUnit 測試環境驗證 |
 
 ---
@@ -291,7 +299,7 @@ com.example.notepad/
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
 - **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v8 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_38`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_39`）之實作細節與驗收標準。
 
 ---
 
@@ -304,7 +312,7 @@ com.example.notepad/
 
 ### 常用 Gradle 指令
 ```bash
-# 1. 執行全部 131 項單元測試
+# 1. 執行全部 135 項單元測試
 ./gradlew testDebugUnitTest
 
 # 2. 建置 Debug APK

@@ -8,7 +8,7 @@ import java.util.Calendar
 /**
  * 課表單一節次列定義（第一欄「節數」與第二欄「時間」，皆可由使用者自由修改）
  *
- * @property index 節次索引（0..11，共 12 節）
+ * @property index 節次索引（0..N-1，支援 1～15 列自由增減）
  * @property periodLabel 節數顯示文字（例如 "1"、"第1節"、"早自習"）
  * @property timeLabel 上課時間文字（例如 "08:10-09:00"）
  */
@@ -19,9 +19,9 @@ data class TimetablePeriod(
 )
 
 /**
- * 課表單一課程格子資料（對應 12×7 表格中星期一至星期五的單一節次）
+ * 課表單一課程格子資料（對應 N×7 表格中星期一至星期五的單一節次）
  *
- * @property periodIndex 節次索引（0..11）
+ * @property periodIndex 節次索引（0..periods.lastIndex）
  * @property dayOfWeek 星期幾（1 = 星期一 .. 5 = 星期五）
  * @property courseName 課程名稱（必填）
  * @property location 教室或上課地點（選填）
@@ -41,7 +41,7 @@ data class TimetableCourse(
 }
 
 /**
- * 12×7 課表完整狀態（包含 12 個可自訂節次／時間與週一至週五課程對應表）
+ * 可動態增減列數（1～15 列 × 7 欄）之每週課表完整狀態
  */
 data class TimetableState(
     val periods: List<TimetablePeriod> = TimetableLogic.defaultPeriods(),
@@ -58,12 +58,21 @@ data class TimetableState(
 }
 
 /**
- * 12×7 課表純業務邏輯（節次預設、時間分行顯示、編輯與清空、今日星期計算）
+ * 每週課表純業務邏輯（1～15 列動態增減、節次預設、時間分行顯示、課程編輯與今日星期計算）
  */
 object TimetableLogic {
 
-    /** 固定 12 節（表格 12 列） */
-    const val PERIOD_COUNT = 12
+    /** 最少保留 1 列 */
+    const val MIN_PERIOD_COUNT = 1
+
+    /** 預設 12 列（向下相容既有 12×7 課表） */
+    const val DEFAULT_PERIOD_COUNT = 12
+
+    /** 最多可擴增至 15 列 */
+    const val MAX_PERIOD_COUNT = 15
+
+    /** 向下相容常數別名（預設節數 12） */
+    const val PERIOD_COUNT = DEFAULT_PERIOD_COUNT
 
     /** 固定星期一至星期五 5 欄（加上第一欄節數與第二欄時間共 7 欄） */
     const val DAY_COUNT = 5
@@ -72,6 +81,7 @@ object TimetableLogic {
     const val DEFAULT_COURSE_COLOR = 0xFF2196F3L
 
     val WEEKDAY_SHORT_LABELS: List<String> = listOf("週一", "週二", "週三", "週四", "週五")
+    val WEEKDAY_SINGLE_CHAR_LABELS: List<String> = listOf("一", "二", "三", "四", "五")
     val WEEKDAY_FULL_LABELS: List<String> = listOf("星期一", "星期二", "星期三", "星期四", "星期五")
 
     private val DEFAULT_PERIOD_TIMES: List<String> = listOf(
@@ -86,27 +96,38 @@ object TimetableLogic {
         "16:10-17:00",
         "17:10-18:00",
         "18:30-19:20",
-        "19:25-20:15"
+        "19:25-20:15",
+        "20:20-21:10",
+        "21:15-22:05",
+        "22:10-23:00"
     )
 
     /**
-     * 產生預設 12 節課表節數與時間清單
+     * 取得指定列索引（0..14）對應的預設時間區間文字
      */
-    fun defaultPeriods(): List<TimetablePeriod> {
-        return List(PERIOD_COUNT) { idx ->
+    fun defaultTimeForIndex(index: Int): String {
+        return DEFAULT_PERIOD_TIMES.getOrElse(index) { "" }
+    }
+
+    /**
+     * 產生指定列數（1～15，預設 12）的預設課表節數與時間清單
+     */
+    fun defaultPeriods(count: Int = DEFAULT_PERIOD_COUNT): List<TimetablePeriod> {
+        val safeCount = count.coerceIn(MIN_PERIOD_COUNT, MAX_PERIOD_COUNT)
+        return List(safeCount) { idx ->
             TimetablePeriod(
                 index = idx,
                 periodLabel = "${idx + 1}",
-                timeLabel = DEFAULT_PERIOD_TIMES[idx]
+                timeLabel = defaultTimeForIndex(idx)
             )
         }
     }
 
     /**
-     * 產生預設空白課表狀態
+     * 產生預設 12×7 空白課表狀態
      */
     fun defaultState(): TimetableState = TimetableState(
-        periods = defaultPeriods(),
+        periods = defaultPeriods(DEFAULT_PERIOD_COUNT),
         courses = emptyMap(),
         updatedAt = 0L,
         syncPending = false
@@ -118,10 +139,15 @@ object TimetableLogic {
     fun cellKey(periodIndex: Int, dayOfWeek: Int): String = "${periodIndex}_${dayOfWeek}"
 
     /**
-     * 檢核座標是否位於合法 12×5 課程範圍內
+     * 檢核座標是否位於合法課表範圍內（預設上限 15 列 × 週一至週五）
      */
-    fun isValidCoordinate(periodIndex: Int, dayOfWeek: Int): Boolean {
-        return periodIndex in 0 until PERIOD_COUNT && dayOfWeek in 1..DAY_COUNT
+    fun isValidCoordinate(
+        periodIndex: Int,
+        dayOfWeek: Int,
+        periodCount: Int = MAX_PERIOD_COUNT
+    ): Boolean {
+        val safeCount = periodCount.coerceIn(MIN_PERIOD_COUNT, MAX_PERIOD_COUNT)
+        return periodIndex in 0 until safeCount && dayOfWeek in 1..DAY_COUNT
     }
 
     /**
@@ -134,14 +160,107 @@ object TimetableLogic {
     }
 
     /**
-     * 正規化節次清單，確保恆為 12 列（索引 0..11），缺漏項自動以預設值補齊
+     * 正規化節次清單：
+     * - 保留實際儲存之列數（1～15 列），依原始索引排序後連續重新編號為 `0..size-1`
+     * - 若原始清單為空，回傳預設 12 列
      */
     fun normalizePeriods(raw: List<TimetablePeriod>): List<TimetablePeriod> {
-        val byIndex = raw.filter { it.index in 0 until PERIOD_COUNT }.associateBy { it.index }
-        val defaults = defaultPeriods()
-        return List(PERIOD_COUNT) { idx ->
-            byIndex[idx]?.copy(index = idx) ?: defaults[idx]
+        if (raw.isEmpty()) return defaultPeriods(DEFAULT_PERIOD_COUNT)
+        val sortedUnique = raw
+            .filter { it.index in 0 until MAX_PERIOD_COUNT }
+            .sortedBy { it.index }
+            .distinctBy { it.index }
+            .take(MAX_PERIOD_COUNT)
+        if (sortedUnique.isEmpty()) return defaultPeriods(DEFAULT_PERIOD_COUNT)
+        return sortedUnique.mapIndexed { newIdx, period ->
+            period.copy(
+                index = newIdx,
+                periodLabel = period.periodLabel.trim().ifEmpty { "${newIdx + 1}" },
+                timeLabel = period.timeLabel.trim()
+            )
         }
+    }
+
+    /**
+     * 新增 1 列於課表尾端（上限 [MAX_PERIOD_COUNT] = 15 列；達上限時維持原狀態不變）
+     */
+    fun addPeriod(
+        state: TimetableState,
+        nowMillis: Long = System.currentTimeMillis()
+    ): TimetableState {
+        val currentPeriods = normalizePeriods(state.periods)
+        if (currentPeriods.size >= MAX_PERIOD_COUNT) return state
+        val newIndex = currentPeriods.size
+        val newPeriod = TimetablePeriod(
+            index = newIndex,
+            periodLabel = "${newIndex + 1}",
+            timeLabel = defaultTimeForIndex(newIndex)
+        )
+        return state.copy(
+            periods = currentPeriods + newPeriod,
+            updatedAt = nowMillis,
+            syncPending = true
+        )
+    }
+
+    /**
+     * 刪除指定索引之節次列（最少保留 [MIN_PERIOD_COUNT] = 1 列）：
+     * - 該列之課程一併移除
+     * - 下方各列索引與其課程自動向上遞補一格，確保其他節次課程完全不錯位
+     */
+    fun removePeriod(
+        state: TimetableState,
+        periodIndex: Int,
+        nowMillis: Long = System.currentTimeMillis()
+    ): TimetableState {
+        val currentPeriods = normalizePeriods(state.periods)
+        if (currentPeriods.size <= MIN_PERIOD_COUNT || periodIndex !in currentPeriods.indices) {
+            return state
+        }
+        val remainingPeriods = currentPeriods
+            .filterNot { it.index == periodIndex }
+            .mapIndexed { newIdx, period -> period.copy(index = newIdx) }
+
+        val shiftedCourses = linkedMapOf<String, TimetableCourse>()
+        state.courses.values.forEach { course ->
+            when {
+                course.periodIndex < periodIndex -> {
+                    shiftedCourses[course.key] = course
+                }
+                course.periodIndex > periodIndex -> {
+                    val shifted = course.copy(periodIndex = course.periodIndex - 1)
+                    if (isValidCoordinate(shifted.periodIndex, shifted.dayOfWeek, remainingPeriods.size)) {
+                        shiftedCourses[shifted.key] = shifted
+                    }
+                }
+                // course.periodIndex == periodIndex：隨該列移除
+            }
+        }
+
+        return state.copy(
+            periods = remainingPeriods,
+            courses = shiftedCourses,
+            updatedAt = nowMillis,
+            syncPending = true
+        )
+    }
+
+    /**
+     * 刪除課表最末列（最少保留 1 列）
+     */
+    fun removeLastPeriod(
+        state: TimetableState,
+        nowMillis: Long = System.currentTimeMillis()
+    ): TimetableState {
+        val currentPeriods = normalizePeriods(state.periods)
+        return removePeriod(state, currentPeriods.lastIndex, nowMillis)
+    }
+
+    /**
+     * 統計指定節次列上目前已排入的課程堂數（供刪除確認提示使用）
+     */
+    fun countCoursesInPeriod(state: TimetableState, periodIndex: Int): Int {
+        return state.courses.values.count { it.periodIndex == periodIndex }
     }
 
     /**
@@ -154,10 +273,11 @@ object TimetableLogic {
         newTimeLabel: String,
         nowMillis: Long = System.currentTimeMillis()
     ): TimetableState {
-        if (periodIndex !in 0 until PERIOD_COUNT) return state
+        val normalized = normalizePeriods(state.periods)
+        if (periodIndex !in normalized.indices) return state
         val cleanPeriod = newPeriodLabel.trim().ifEmpty { "${periodIndex + 1}" }
         val cleanTime = newTimeLabel.trim()
-        val updatedPeriods = normalizePeriods(state.periods).map { period ->
+        val updatedPeriods = normalized.map { period ->
             if (period.index == periodIndex) {
                 period.copy(periodLabel = cleanPeriod, timeLabel = cleanTime)
             } else {
@@ -184,7 +304,10 @@ object TimetableLogic {
         color: Long = DEFAULT_COURSE_COLOR,
         nowMillis: Long = System.currentTimeMillis()
     ): TimetableState {
-        require(isValidCoordinate(periodIndex, dayOfWeek)) { "無效的課表座標（節次=$periodIndex, 星期=$dayOfWeek）" }
+        val periodCount = normalizePeriods(state.periods).size
+        require(isValidCoordinate(periodIndex, dayOfWeek, periodCount)) {
+            "無效的課表座標（節次=$periodIndex, 星期=$dayOfWeek, 總列數=$periodCount）"
+        }
         val validName = requireValidCourseName(courseName)
         val course = TimetableCourse(
             periodIndex = periodIndex,
@@ -210,7 +333,8 @@ object TimetableLogic {
         dayOfWeek: Int,
         nowMillis: Long = System.currentTimeMillis()
     ): TimetableState {
-        if (!isValidCoordinate(periodIndex, dayOfWeek)) return state
+        val periodCount = normalizePeriods(state.periods).size
+        if (!isValidCoordinate(periodIndex, dayOfWeek, periodCount)) return state
         val key = cellKey(periodIndex, dayOfWeek)
         if (key !in state.courses) return state
         return state.copy(
@@ -221,7 +345,7 @@ object TimetableLogic {
     }
 
     /**
-     * 清空所有課程內容（保留使用者自訂的節數名稱與時間）
+     * 清空所有課程內容（保留使用者自訂的節數名稱、時間與列數）
      */
     fun clearAllCourses(
         state: TimetableState,
@@ -236,14 +360,15 @@ object TimetableLogic {
     }
 
     /**
-     * 將 12 列節數與時間恢復為預設值（保留既有課程）
+     * 將目前所有列的節數與時間恢復為預設值（保留目前列數與所有既有課程）
      */
     fun resetPeriodsToDefault(
         state: TimetableState,
         nowMillis: Long = System.currentTimeMillis()
     ): TimetableState {
+        val currentCount = normalizePeriods(state.periods).size
         return state.copy(
-            periods = defaultPeriods(),
+            periods = defaultPeriods(currentCount),
             updatedAt = nowMillis,
             syncPending = true
         )
@@ -288,10 +413,17 @@ object TimetableLogic {
     fun weekdayFullLabel(dayOfWeek: Int): String {
         return WEEKDAY_FULL_LABELS.getOrElse(dayOfWeek - 1) { "星期一" }
     }
+
+    /**
+     * 依星期索引（1..5）取得精簡中文名稱（週一..週五）
+     */
+    fun weekdayShortLabel(dayOfWeek: Int): String {
+        return WEEKDAY_SHORT_LABELS.getOrElse(dayOfWeek - 1) { "週一" }
+    }
 }
 
 /**
- * 12×7 課表 R8 安全顯式 JSON／雲端 Payload 編解碼器
+ * 課表 R8 安全顯式 JSON／雲端 Payload 編解碼器（支援 1～15 列動態課表）
  *
  * 使用 Moshi 顯式 [JsonReader] 與 [JsonWriter] 避開反射與 R8 混淆風險。
  */
@@ -305,8 +437,12 @@ object TimetableCodec {
         courses: Map<String, TimetableCourse>
     ): String {
         val normalizedPeriods = TimetableLogic.normalizePeriods(periods)
+        val periodCount = normalizedPeriods.size
         val sortedCourses = courses.values
-            .filter { TimetableLogic.isValidCoordinate(it.periodIndex, it.dayOfWeek) && it.courseName.isNotBlank() }
+            .filter {
+                TimetableLogic.isValidCoordinate(it.periodIndex, it.dayOfWeek, periodCount) &&
+                    it.courseName.isNotBlank()
+            }
             .sortedWith(compareBy<TimetableCourse> { it.periodIndex }.thenBy { it.dayOfWeek })
 
         val buffer = Buffer()
@@ -342,7 +478,7 @@ object TimetableCodec {
     }
 
     /**
-     * 從 JSON 字串還原課表節次與課程資料；格式異常或空白時安全回傳預設 12 節空課表
+     * 從 JSON 字串還原課表節次與課程資料；格式異常或空白時安全回傳預設 12 列空課表
      */
     fun decodeFromJson(rawJson: String?): Pair<List<TimetablePeriod>, Map<String, TimetableCourse>> {
         if (rawJson.isNullOrBlank()) {
@@ -366,7 +502,11 @@ object TimetableCodec {
                 }
                 reader.endObject()
             }
-            TimetableLogic.normalizePeriods(parsedPeriods) to parsedCourses
+            val normalizedPeriods = TimetableLogic.normalizePeriods(parsedPeriods)
+            val validCourses = parsedCourses.filterValues { course ->
+                TimetableLogic.isValidCoordinate(course.periodIndex, course.dayOfWeek, normalizedPeriods.size)
+            }
+            normalizedPeriods to validCourses
         } catch (_: Exception) {
             TimetableLogic.defaultPeriods() to emptyMap()
         }
@@ -377,8 +517,12 @@ object TimetableCodec {
      */
     fun toCloudPayload(state: TimetableState): Map<String, Any?> {
         val normalizedPeriods = TimetableLogic.normalizePeriods(state.periods)
+        val periodCount = normalizedPeriods.size
         val sortedCourses = state.courses.values
-            .filter { TimetableLogic.isValidCoordinate(it.periodIndex, it.dayOfWeek) && it.courseName.isNotBlank() }
+            .filter {
+                TimetableLogic.isValidCoordinate(it.periodIndex, it.dayOfWeek, periodCount) &&
+                    it.courseName.isNotBlank()
+            }
             .sortedWith(compareBy<TimetableCourse> { it.periodIndex }.thenBy { it.dayOfWeek })
 
         return mapOf(
@@ -410,18 +554,20 @@ object TimetableCodec {
         (payload["periods"] as? Iterable<*>)?.forEach { entry ->
             val map = entry as? Map<*, *> ?: return@forEach
             val idx = (map["index"] as? Number)?.toInt() ?: return@forEach
-            if (idx !in 0 until TimetableLogic.PERIOD_COUNT) return@forEach
+            if (idx !in 0 until TimetableLogic.MAX_PERIOD_COUNT) return@forEach
             val periodLabel = (map["periodLabel"] as? String)?.trim().orEmpty().ifEmpty { "${idx + 1}" }
             val timeLabel = (map["timeLabel"] as? String)?.trim().orEmpty()
             parsedPeriods.add(TimetablePeriod(index = idx, periodLabel = periodLabel, timeLabel = timeLabel))
         }
 
+        val normalizedPeriods = TimetableLogic.normalizePeriods(parsedPeriods)
+        val periodCount = normalizedPeriods.size
         val parsedCourses = linkedMapOf<String, TimetableCourse>()
         (payload["courses"] as? Iterable<*>)?.forEach { entry ->
             val map = entry as? Map<*, *> ?: return@forEach
             val periodIndex = (map["periodIndex"] as? Number)?.toInt() ?: return@forEach
             val dayOfWeek = (map["dayOfWeek"] as? Number)?.toInt() ?: return@forEach
-            if (!TimetableLogic.isValidCoordinate(periodIndex, dayOfWeek)) return@forEach
+            if (!TimetableLogic.isValidCoordinate(periodIndex, dayOfWeek, periodCount)) return@forEach
             val courseName = (map["courseName"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return@forEach
             val location = (map["location"] as? String)?.trim().orEmpty()
             val note = (map["note"] as? String)?.trim().orEmpty()
@@ -437,7 +583,7 @@ object TimetableCodec {
             parsedCourses[course.key] = course
         }
 
-        return TimetableLogic.normalizePeriods(parsedPeriods) to parsedCourses
+        return normalizedPeriods to parsedCourses
     }
 
     private fun readPeriodsArray(reader: JsonReader, target: MutableList<TimetablePeriod>) {
@@ -465,7 +611,7 @@ object TimetableCodec {
             }
             reader.endObject()
 
-            val validIndex = index?.takeIf { it in 0 until TimetableLogic.PERIOD_COUNT } ?: continue
+            val validIndex = index?.takeIf { it in 0 until TimetableLogic.MAX_PERIOD_COUNT } ?: continue
             target.add(
                 TimetablePeriod(
                     index = validIndex,
@@ -511,7 +657,7 @@ object TimetableCodec {
             val pIdx = periodIndex ?: continue
             val dIdx = dayOfWeek ?: continue
             val cleanName = courseName?.trim().orEmpty()
-            if (TimetableLogic.isValidCoordinate(pIdx, dIdx) && cleanName.isNotEmpty()) {
+            if (TimetableLogic.isValidCoordinate(pIdx, dIdx, TimetableLogic.MAX_PERIOD_COUNT) && cleanName.isNotEmpty()) {
                 val course = TimetableCourse(
                     periodIndex = pIdx,
                     dayOfWeek = dIdx,

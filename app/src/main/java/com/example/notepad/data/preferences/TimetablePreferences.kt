@@ -64,6 +64,51 @@ class TimetablePreferences(
     }
 
     /**
+     * 新增 1 列於課表尾端（上限 15 列）
+     * @return 是否成功新增（已達 15 列上限時回傳 false）
+     */
+    suspend fun addPeriod(updatedAt: Long = System.currentTimeMillis()): Boolean {
+        var added = false
+        mutateState(updatedAt) { current ->
+            val next = TimetableLogic.addPeriod(current, nowMillis = updatedAt)
+            added = next.periods.size > current.periods.size
+            next
+        }
+        return added
+    }
+
+    /**
+     * 刪除指定索引的課表列（最少保留 1 列，下方列與課程自動遞補）
+     * @return 是否成功刪除
+     */
+    suspend fun removePeriod(
+        periodIndex: Int,
+        updatedAt: Long = System.currentTimeMillis()
+    ): Boolean {
+        var removed = false
+        mutateState(updatedAt) { current ->
+            val next = TimetableLogic.removePeriod(current, periodIndex = periodIndex, nowMillis = updatedAt)
+            removed = next.periods.size < current.periods.size
+            next
+        }
+        return removed
+    }
+
+    /**
+     * 刪除最末列（最少保留 1 列）
+     * @return 是否成功刪除
+     */
+    suspend fun removeLastPeriod(updatedAt: Long = System.currentTimeMillis()): Boolean {
+        var removed = false
+        mutateState(updatedAt) { current ->
+            val next = TimetableLogic.removeLastPeriod(current, nowMillis = updatedAt)
+            removed = next.periods.size < current.periods.size
+            next
+        }
+        return removed
+    }
+
+    /**
      * 更新單一節次的節數名稱與時間
      */
     suspend fun updatePeriod(
@@ -187,6 +232,7 @@ class TimetablePreferences(
                 syncPending = preferences[KEY_TIMETABLE_SYNC_PENDING] ?: false
             )
             val next = transform(current)
+            if (next == current) return@edit
             preferences[KEY_TIMETABLE_JSON] = TimetableCodec.encodeToJson(next.periods, next.courses)
             preferences[KEY_TIMETABLE_UPDATED_AT] = if (next.updatedAt > 0L) next.updatedAt else updatedAt
             preferences[KEY_TIMETABLE_SYNC_PENDING] = true
