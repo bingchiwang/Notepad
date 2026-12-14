@@ -26,6 +26,7 @@ import com.example.notepad.data.preferences.SyncSettings
 import com.example.notepad.data.preferences.TestPreferenceDataStore
 import com.example.notepad.data.preferences.ThemeMode
 import com.example.notepad.data.preferences.ThemePreferences
+import com.example.notepad.data.preferences.TimetablePreferences
 import com.example.notepad.data.repository.NoteRepository
 import com.example.notepad.data.repository.TaskRepository
 import kotlinx.coroutines.CoroutineScope
@@ -389,6 +390,49 @@ class CloudSyncManagerTest {
         }
     }
 
+    @Test
+    fun `timetable custom periods and courses sync bidirectionally between devices`() = runTest {
+        val remote = FakeCloudRemoteDataSource()
+        val deviceA = createDevice("deviceA", remote, initialOnline = true, sharedAccountId = "shared-timetable")
+        val deviceB = createDevice("deviceB", remote, initialOnline = true, sharedAccountId = "shared-timetable")
+        try {
+            deviceA.timetablePreferences.updatePeriod(
+                periodIndex = 0,
+                periodLabel = "早自習",
+                timeLabel = "07:40-08:10",
+                updatedAt = 5000L
+            )
+            deviceA.timetablePreferences.upsertCourse(
+                periodIndex = 0,
+                dayOfWeek = 1,
+                courseName = "線性代數",
+                location = "數學館 101",
+                note = "陳教授",
+                color = 0xFF4CAF50L,
+                updatedAt = 6000L
+            )
+
+            val uploadResult = deviceA.syncManager.syncNow(isManual = true)
+            assertTrue(uploadResult.succeeded)
+            assertFalse(deviceA.timetablePreferences.getTimetableOnce().syncPending)
+
+            val downloadResult = deviceB.syncManager.syncNow(isManual = true)
+            assertTrue(downloadResult.succeeded)
+            val syncedOnB = deviceB.timetablePreferences.getTimetableOnce()
+            assertEquals("早自習", syncedOnB.periods[0].periodLabel)
+            assertEquals("07:40-08:10", syncedOnB.periods[0].timeLabel)
+            val courseOnB = syncedOnB.getCourse(0, 1)
+            assertNotNull(courseOnB)
+            assertEquals("線性代數", courseOnB?.courseName)
+            assertEquals("數學館 101", courseOnB?.location)
+            assertEquals("陳教授", courseOnB?.note)
+            assertFalse(syncedOnB.syncPending)
+        } finally {
+            deviceA.close()
+            deviceB.close()
+        }
+    }
+
     private suspend fun TestScope.createDevice(
         name: String,
         remote: FakeCloudRemoteDataSource,
@@ -405,6 +449,9 @@ class CloudSyncManagerTest {
         )
         val notifPrefs = NotificationPreferences(
             TestPreferenceDataStore.create(scope = storeScope) { File(dir, "notif.preferences_pb") }
+        )
+        val timetablePrefs = TimetablePreferences(
+            TestPreferenceDataStore.create(scope = storeScope) { File(dir, "timetable.preferences_pb") }
         )
         syncPrefs.updateConfiguration(
             syncEnabled = true,
@@ -438,6 +485,7 @@ class CloudSyncManagerTest {
             syncPreferences = syncPrefs,
             themePreferences = themePrefs,
             notificationPreferences = notifPrefs,
+            timetablePreferences = timetablePrefs,
             networkObserver = networkObserver,
             remoteDataSource = remote,
             noteRepository = noteRepo,
@@ -457,6 +505,7 @@ class CloudSyncManagerTest {
         val syncPreferences: SyncPreferences,
         val themePreferences: ThemePreferences,
         val notificationPreferences: NotificationPreferences,
+        val timetablePreferences: TimetablePreferences,
         val networkObserver: FakeNetworkObserver,
         val remoteDataSource: FakeCloudRemoteDataSource,
         val noteRepository: NoteRepository,
@@ -480,7 +529,8 @@ class CloudSyncManagerTest {
                 notificationPreferences = notificationPreferences,
                 networkObserver = networkObserver,
                 remoteDataSource = remoteDataSource,
-                onReminderSyncedFromCloud = onReminderSyncedFromCloud
+                onReminderSyncedFromCloud = onReminderSyncedFromCloud,
+                timetablePreferences = timetablePreferences
             )
         }
 

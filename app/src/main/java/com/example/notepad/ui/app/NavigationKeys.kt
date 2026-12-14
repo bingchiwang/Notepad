@@ -24,6 +24,9 @@ data object TaskRoute : NavKey
 data class TaskDetailRoute(val taskId: Int) : NavKey
 
 @Serializable
+data object TimetableRoute : NavKey
+
+@Serializable
 data object CalendarRoute : NavKey
 
 @Serializable

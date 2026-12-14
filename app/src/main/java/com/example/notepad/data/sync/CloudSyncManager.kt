@@ -18,6 +18,7 @@ import com.example.notepad.data.local.entity.SyncEntityType
 import com.example.notepad.data.local.entity.SyncStatus
 import com.example.notepad.data.local.entity.SyncTombstone
 import com.example.notepad.data.local.entity.TimeBlock
+import com.example.notepad.data.local.entity.TimetableCodec
 import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.data.preferences.AppFontScale
 import com.example.notepad.data.preferences.CalendarStyle
@@ -30,6 +31,7 @@ import com.example.notepad.data.preferences.SyncPreferences
 import com.example.notepad.data.preferences.SyncSettings
 import com.example.notepad.data.preferences.ThemeMode
 import com.example.notepad.data.preferences.ThemePreferences
+import com.example.notepad.data.preferences.TimetablePreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -39,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -68,7 +71,8 @@ class CloudSyncManager(
     private val networkObserver: NetworkConnectivityObserver,
     private val remoteDataSource: CloudRemoteDataSource,
     private val onReminderSyncedFromCloud: (suspend (reminder: Reminder, isDeleted: Boolean) -> Unit)? = null,
-    private val onRemoteDataSynced: (suspend () -> Unit)? = null
+    private val onRemoteDataSynced: (suspend () -> Unit)? = null,
+    private val timetablePreferences: TimetablePreferences? = null
 ) {
     private val syncMutex = Mutex()
     private var monitorScope: CoroutineScope? = null
@@ -84,7 +88,8 @@ class CloudSyncManager(
         timeBlockDao.observePendingCount(),
         pomodoroDao.observePendingCount(),
         tombstoneDao.observeTombstoneCount(),
-        syncPreferences.syncSettingsFlow
+        syncPreferences.syncSettingsFlow,
+        timetablePreferences?.pendingCountFlow ?: flowOf(0)
     ) { counts ->
         val notes = counts[0] as Int
         val categories = counts[1] as Int
@@ -94,8 +99,10 @@ class CloudSyncManager(
         val pomodoros = counts[5] as Int
         val tombstones = counts[6] as Int
         val settings = counts[7] as SyncSettings
+        val timetablePending = counts[8] as Int
         notes + categories + todos + reminders + blocks + pomodoros + tombstones +
-            if (settings.settingsSyncPending) 1 else 0
+            (if (settings.settingsSyncPending) 1 else 0) +
+            timetablePending
     }
 
     private val _uiState = MutableStateFlow(CloudSyncUiState())
@@ -289,10 +296,19 @@ class CloudSyncManager(
             if (settingsMerge.downloaded) downloaded++
             if (settingsMerge.conflict) conflicts++
 
-            // 執行批次上傳至 Firebase
+            // 8. 12×7 每週課表
+            val timetableMerge = mergeTimetable(remoteByDocId)
+            timetableMerge.docToUpload?.let { docsToUpload += it }
+            if (timetableMerge.downloaded) downloaded++
+            if (timetableMerge.conflict) conflicts++
+
+            // 執行批次上傳至雲端
             if (docsToUpload.isNotEmpty()) {
                 remoteDataSource.upsertDocuments(accountId, settings, docsToUpload)
                 uploaded = docsToUpload.size
+                timetableMerge.docToUpload?.let { uploadedTimetable ->
+                    timetablePreferences?.markSynced(uploadedTimetable.updatedAt)
+                }
             }
 
             // 確認遠端寫入成功後，更新本機 SYNCED 狀態並清理已處理墓碑
@@ -304,7 +320,8 @@ class CloudSyncManager(
                     SyncEntityType.REMINDER -> reminderDao.markAsSynced(syncId)
                     SyncEntityType.TIME_BLOCK -> timeBlockDao.markAsSynced(syncId)
                     SyncEntityType.POMODORO -> pomodoroDao.markAsSynced(syncId)
-                    SyncEntityType.SETTINGS -> Unit
+                    SyncEntityType.SETTINGS,
+                    SyncEntityType.TIMETABLE -> Unit
                 }
             }
             tombstonesToClear.forEach { tombstone ->
@@ -939,6 +956,62 @@ class CloudSyncManager(
         "quietHoursEndMinute" to notificationSettings.quietHoursEndMinute,
         "quietHoursBehavior" to notificationSettings.quietHoursBehavior.name
     )
+
+    private suspend fun mergeTimetable(
+        remoteByDocId: Map<String, CloudSyncDocument>
+    ): SettingsMergeOutcome {
+        val prefs = timetablePreferences ?: return SettingsMergeOutcome()
+        val local = prefs.getTimetableOnce()
+        val localUpdatedAt = local.updatedAt
+        val localSyncStatus = if (local.syncPending) SyncStatus.PENDING_UPLOAD else SyncStatus.SYNCED
+
+        val remote = remoteByDocId["${SyncEntityType.TIMETABLE.value}_global"]
+        if (remote == null) {
+            if (local.syncPending || localUpdatedAt > 0L || local.courses.isNotEmpty()) {
+                val uploadTime = if (localUpdatedAt > 0L) localUpdatedAt else System.currentTimeMillis()
+                return SettingsMergeOutcome(
+                    docToUpload = CloudSyncDocument(
+                        entityType = SyncEntityType.TIMETABLE,
+                        syncId = "global",
+                        updatedAt = uploadTime,
+                        isDeleted = false,
+                        payload = TimetableCodec.toCloudPayload(local)
+                    )
+                )
+            }
+            return SettingsMergeOutcome()
+        }
+
+        return when (SyncConflictResolver.resolveEntityConflict(localUpdatedAt, localSyncStatus, remote.updatedAt, remote.isDeleted)) {
+            EntityConflictDecision.KEEP_LOCAL_AND_UPLOAD -> {
+                val conflict = local.syncPending && localUpdatedAt != remote.updatedAt
+                val uploadTime = if (localUpdatedAt > 0L) localUpdatedAt else System.currentTimeMillis()
+                SettingsMergeOutcome(
+                    docToUpload = CloudSyncDocument(
+                        entityType = SyncEntityType.TIMETABLE,
+                        syncId = "global",
+                        updatedAt = uploadTime,
+                        isDeleted = false,
+                        payload = TimetableCodec.toCloudPayload(local)
+                    ),
+                    conflict = conflict
+                )
+            }
+
+            EntityConflictDecision.ACCEPT_REMOTE -> {
+                val (remotePeriods, remoteCourses) = TimetableCodec.fromCloudPayload(remote.payload)
+                prefs.applyRemoteTimetable(
+                    periods = remotePeriods,
+                    courses = remoteCourses,
+                    remoteUpdatedAt = remote.updatedAt
+                )
+                SettingsMergeOutcome(downloaded = true, conflict = local.syncPending)
+            }
+
+            EntityConflictDecision.DELETE_LOCAL,
+            EntityConflictDecision.NO_OP -> SettingsMergeOutcome()
+        }
+    }
 
     // === 實體 <-> 雲端文件序列化轉換器 ===
 

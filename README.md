@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-123%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-131%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -30,11 +30,12 @@
 
 1. **📝 記事管理、核取清單、圖片附件、語音快記與 30 天回收桶**：支援草稿自動保存、釘選置頂、Markdown 核取方塊（`- [ ]`）一鍵轉待辦／排程、Photo Picker 本機壓縮圖片附件（縮圖＋全螢幕預覽）、繁中語音轉文字快記、30 天自動清除回收桶與防重複分類搜尋。
 2. **📋 雙軌待辦事項、子任務拆解、重複任務與多日提醒**：將「待做任務（含高／中／低優先級、子任務步驟拆解與卡片展開勾選、每天／每週／每月自動重複與截止日）」與「自由跨年月多日提醒（精確系統鬧鐘推播、開機自動復原）」分軌管理並支援完成連動取消。
-3. **📅 1900–2100 離線農曆月曆**：結合離線農曆位元演算法與 VSOP87D 高精度天文太陽黃經計算二十四節氣（對齊台灣中央氣象署 UTC+8）、天干地支生肖、週日紅字與台灣節慶，支援 6 款自訂月曆視覺風格。
-4. **⏰ 每日時間規劃表**：直觀管理每日時段區塊、即時計算完成進度百分比、提供「回到今天」快捷鍵，並可一鍵帶入番茄鐘。
-5. **🍅 番茄鐘專注計時器**：整合內嵌於「時間規畫表」分頁中，內建 25 / 5 / 15 分鐘三段式專注循環、待辦目標綁定與每日完成統計。
-6. **☁️ 本地優先 Google 雲端硬碟同步與個人化設定中心**：離線優先寫入 Room v8，連網自動與 Google 雲端硬碟 `appDataFolder` 雙向智慧合併（LWW）；內建摺疊式五大分類設定、WCAG 自動防重色對比引擎、自訂按鍵色、月曆樣式與 4 段全局字體大小調整。
-7. **📲 四大生產力桌面小工具（快速記事／待辦事項／今日行程／月曆）**：於手機桌面直接瀏覽與操作最近記事（分類切換、一鍵新增／編輯）、未完成待辦（直接勾選完成、截止日、高中低優先級）、今日行程概覽（今天到期待辦、今日完成進度條、即將到來的提醒）與完整月份月曆（動態週數列、每週橫線區隔、可調日期字體大小、週日紅字、格內直接顯示記事與待辦文字、超過 2 筆顯示 `＋N 項`、切換月份與快速新增）。
+3. **📊 12×7 每週課表（置於待辦與月曆之間）**：固定表頭一屏完整顯示 7 欄（第 1 欄節數、第 2 欄時間、第 3–7 欄週一至週五，今日自動標示）搭配 12 列捲動；節數與時間皆可自由修改並提供時間選擇器，每格課程支援名稱、教室／地點、教師／備註與 WCAG 高對比自訂底色，並支援 Google 雲端硬碟雙向同步。
+4. **📅 1900–2100 離線農曆月曆**：結合離線農曆位元演算法與 VSOP87D 高精度天文太陽黃經計算二十四節氣（對齊台灣中央氣象署 UTC+8）、天干地支生肖、週日紅字與台灣節慶，支援 6 款自訂月曆視覺風格。
+5. **⏰ 每日時間規劃表**：直觀管理每日時段區塊、即時計算完成進度百分比、提供「回到今天」快捷鍵，並可一鍵帶入番茄鐘。
+6. **🍅 番茄鐘專注計時器**：整合內嵌於「時間規畫表」分頁中，內建 25 / 5 / 15 分鐘三段式專注循環、待辦目標綁定與每日完成統計。
+7. **☁️ 本地優先 Google 雲端硬碟同步與個人化設定中心**：離線優先寫入 Room v8，連網自動與 Google 雲端硬碟 `appDataFolder` 雙向智慧合併（LWW）；內建摺疊式五大分類設定、WCAG 自動防重色對比引擎、自訂按鍵色、月曆樣式與 4 段全局字體大小調整。
+8. **📲 四大生產力桌面小工具（快速記事／待辦事項／今日行程／月曆）**：於手機桌面直接瀏覽與操作最近記事（分類切換、一鍵新增／編輯）、未完成待辦（直接勾選完成、截止日、高中低優先級）、今日行程概覽（今天到期待辦、今日完成進度條、即將到來的提醒）與完整月份月曆（動態週數列、每週橫線區隔、可調日期字體大小、週日紅字、格內直接顯示記事與待辦文字、超過 2 筆顯示 `＋N 項`、切換月份與快速新增）。
 
 ---
 
@@ -77,9 +78,10 @@
 - **離線墓碑與斷線自動補傳**：離線刪除自動寫入 `SyncTombstone`（`sync_tombstones` 表），待網路恢復時由 `AndroidNetworkMonitor` 自動觸發背景同步並記錄 `lastSyncAt` 最後同步時間。
 - **智慧衝突解決（`SyncConflictResolver`）**：雙端異動衝突時採最新修改時間優先（Last-Write-Wins, `updatedAt`）智慧合併。
 
-### 5. 📅 離線農曆月曆、⏰ 時間規畫表（含內嵌 🍅 番茄鐘）
+### 5. 📊 12×7 每週課表、📅 離線農曆月曆、⏰ 時間規畫表（含內嵌 🍅 番茄鐘）
+- **12×7 每週課表（`TimetableScreen`）**：於底部導覽「待辦」與「月曆」之間直接進入；一屏完整顯示 7 欄（節數／時間／週一至週五，今日自動淡色標註）與 12 節垂直捲動，點擊第 1、2 欄即可自由修改節數名稱與時間（支援 `TimePickerDialog` 快捷選時），點擊任一課程格即可填寫課程名稱、教室／地點、教師／備註並自選高對比色彩，完整納入 Google 雲端硬碟雙向同步。
 - **離線農曆月曆（`CalendarScreen`）**：離線推算 1900–2100 年農曆日期、干支生肖年、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）與台灣節慶，週日以紅色醒目標示，同頁檢視並管理當日記事、待辦與提醒。
-- **時間規畫表與番茄鐘整合（`ScheduleScreen` + `PomodoroScreen`）**：底部導覽簡化為四大核心入口（`記事`、`待辦`、`月曆`、`時間規畫表`），於「時間規畫表」內建膠囊分段分頁切換「`時間規畫`」（依日期檢視時段行程、提供「回到今天」快捷鍵、即時計算完成率進度條）與「`番茄鐘`」（25m／5m／15m 環狀動畫倒數、目標任務綁定與今日專注統計）。
+- **時間規畫表與番茄鐘整合（`ScheduleScreen` + `PomodoroScreen`）**：底部導覽涵蓋五大核心入口（`記事`、`待辦`、`課表`、`月曆`、`時間規畫表`），於「時間規畫表」內建膠囊分段分頁切換「`時間規畫`」（依日期檢視時段行程、提供「回到今天」快捷鍵、即時計算完成率進度條）與「`番茄鐘`」（25m／5m／15m 環狀動畫倒數、目標任務綁定與今日專注統計）。
 
 ### 6. 📲 快速記事桌面小工具 (`QuickNoteWidgetProvider` / `QuickNoteWidgetConfigureActivity`)
 - **最近記事即時預覽**：於手機桌面直接瀏覽釘選與最新修改記事，顯示標題、摘要預覽、色條識別、分類標籤與修改時間，支援淺／深色桌面主題與雙向調整大小。
@@ -109,7 +111,7 @@
 ```text
 ┌───────────────────────────────────────────────────────────────────────────┐
 │              UI Layer (Jetpack Compose + Material 3 Adaptive)             │
-│   AppNavigation (Navigation 3) + 4 Bottom Nav Tabs + AppSettingsDialog    │
+│   AppNavigation (Navigation 3) + 5 Bottom Nav Tabs + AppSettingsDialog    │
 │   Theme.kt + ColorContrastUtils (WCAG) + CalendarThemeResolver            │
 └───────────────┬───────────────────────────────┬───────────────────────────┘
                 │                               │
@@ -164,11 +166,12 @@ com.example.notepad/
 │   │   ├── DatabaseConverters.kt           # Priority、RecurrenceType、Subtask、imagePaths、SyncStatus、SyncEntityType 型別轉換器
 │   │   ├── NoteImageStorage.kt             # Android 12+ 原生 ImageDecoder 本機壓縮圖片儲存與清理工具
 │   │   ├── dao/                            # NoteDao, CategoryDao, ToDoDao, ReminderDao, TimeBlockDao, PomodoroDao, SyncTombstoneDao
-│   │   └── entity/                         # Note, NoteTrashLogic, NoteAttachment, Category, ToDo, Subtask, Priority, RecurrenceRule, Reminder, TimeBlock, PomodoroRecord, SyncTombstone, SyncMetadata
+│   │   └── entity/                         # Note, NoteTrashLogic, NoteAttachment, Category, ToDo, Subtask, Priority, RecurrenceRule, Reminder, TimeBlock, PomodoroRecord, TimetableModels, SyncTombstone, SyncMetadata
 │   ├── preferences/                        # DataStore 持久化封裝
 │   │   ├── ThemePreferences.kt             # 主題模式、按鍵色、月曆樣式、字體大小 (PersonalizationSettings)
 │   │   ├── NotificationPreferences.kt      # 全域通知總開關、每日摘要與勿擾時段偏好持久化 (NotificationSettings)
 │   │   ├── NoteDraftPreferences.kt         # 未保存記事草稿即時持久化
+│   │   ├── TimetablePreferences.kt         # 12×7 每週課表（自訂節數／時間與週一至週五課程）持久化
 │   │   └── SyncPreferences.kt              # Google 雲端硬碟同步開關、授權帳號資訊與 lastSyncAt
 │   ├── repository/                         # 倉儲層 (Repository Pattern)
 │   │   ├── NoteChecklistLogic.kt           # 記事內嵌 Markdown 核取方塊清單解析、切換與選字萃取邏輯
@@ -222,10 +225,11 @@ com.example.notepad/
     │   ├── NoteAttachmentImage.kt          # 本機記事圖片非同步縮圖與全螢幕預覽對話框
     │   ├── VoiceInputHelper.kt             # 系統原生繁中語音辨識（RecognizerIntent）封裝
     │   └── NotepadComponents.kt            # 膠囊分段分頁、空狀態卡片、色彩標籤、優先級徽章、呼吸邊框與二次確認對話框
-    ├── screens/                            # 四大主畫面（含內嵌番茄鐘）與子詳情頁
+    ├── screens/                            # 五大主畫面（含 12×7 課表與內嵌番茄鐘）與子詳情頁
     │   ├── NotesScreen.kt                  # 記事列表、膠囊全文搜尋列、分類篩選與管理、草稿恢復橫幅
     │   ├── NoteEditorScreen.kt             # 記事新增/編輯器（空白容許、草稿保存、核取清單與一鍵轉待辦／排程）
     │   ├── TaskScreen.kt                   # 雙軌待辦/提醒主畫面與 TaskDetailScreen 待辦詳情頁
+    │   ├── TimetableScreen.kt              # 12×7 每週課表畫面（固定表頭、可自訂節數與時間、週一至週五課程管理）
     │   ├── CalendarScreen.kt               # 月曆畫面（週日紅字、6 款自訂樣式與當日記事/待辦/提醒管理）
     │   ├── ScheduleScreen.kt               # 時間規畫表畫面（膠囊雙分頁切換每日時間規畫、「回到今天」與內嵌番茄鐘）
     │   └── PomodoroScreen.kt               # 番茄鐘專注計時子分頁畫面（內嵌於時間規畫表）
@@ -241,7 +245,7 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **23 個單元測試套件、共 123 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、待辦子任務拆解、自動化重複任務計算、記事核取方塊解析、每日摘要與勿擾邏輯、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化與合併、WCAG 色彩對比計算與桌面小工具邏輯：
+本專案包含 **24 個單元測試套件、共 131 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、待辦子任務拆解、自動化重複任務計算、記事核取方塊解析、12×7 課表邏輯與編解碼、每日摘要與勿擾邏輯、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化與合併、WCAG 色彩對比計算與桌面小工具邏輯：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
@@ -259,7 +263,8 @@ com.example.notepad/
 | `NotificationPreferencesTest` | 1 | 全域通知總開關預設值與切換持久化驗證 |
 | `NoteDraftPreferencesTest` | 1 | 未保存記事草稿寫入、跨頁面讀取還原與儲存後清除驗證 |
 | `SyncConflictResolverTest` | 8 | 本機與雲端雙向新增、LWW 時間戳比對、本機/雲端刪除墓碑衝突與離線編輯復活決策 |
-| `CloudSyncManagerTest` | 5 | 本地優先上傳、雲端拉取合併、離線墓碑排隊與恢復自動上傳、回收桶狀態與子任務跨裝置同步、個人化設定雲端同步 |
+| `CloudSyncManagerTest` | 6 | 本地優先上傳、雲端拉取合併、離線墓碑排隊與恢復自動上傳、回收桶狀態／子任務與 12×7 課表跨裝置同步、個人化設定雲端同步 |
+| `TimetableLogicAndCodecTest` | 7 | 預設 12 節課表、自訂節數與時間、課程新增驗證／清空／重設隔離、時間兩行拆行與星期判斷、JSON／雲端 Payload 編解碼與持久化 |
 | `GoogleDriveSyncPayloadSerializerTest` | 2 | Google 雲端硬碟 JSON 快照之 64 位元整數、空值與各實體／墓碑來回序列化與異常防護 |
 | `GoogleDriveRemoteDataSourceTest` | 2 | Google Drive `appDataFolder` 建立與增量更新保留既有文件及 HTTP 401 授權提示 |
 | `ColorContrastUtilsTest` | 5 | WCAG 相對明度與對比度、淺底深字/深底白字自動切換、同色邊框判定、Hex 色碼解析、6 款月曆樣式防重色與週日紅字保持 |
@@ -286,7 +291,7 @@ com.example.notepad/
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
 - **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v8 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_37`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_38`）之實作細節與驗收標準。
 
 ---
 
@@ -299,7 +304,7 @@ com.example.notepad/
 
 ### 常用 Gradle 指令
 ```bash
-# 1. 執行全部 123 項單元測試
+# 1. 執行全部 131 項單元測試
 ./gradlew testDebugUnitTest
 
 # 2. 建置 Debug APK

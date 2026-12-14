@@ -4,6 +4,17 @@
 
 ---
 
+## [1.21.0] - 2026-12-14
+### 新增 (Added)
+- **12×7 每週課表模組（置於「待辦」與「月曆」中間，`TimetableScreen` / `TimetablePreferences` / `TimetableLogic` / `TimetableCodec`）**：
+  - 於 [NavigationKeys.kt](app/src/main/java/com/example/notepad/ui/app/NavigationKeys.kt) 新增 `TimetableRoute`，並於 [AppNavigation.kt](app/src/main/java/com/example/notepad/ui/app/AppNavigation.kt) 底部導覽列「待辦」與「月曆」之間加入「`課表`」分頁（`記事`、`待辦`、`課表`、`月曆`、`時間規畫表` 五大主入口）。
+  - 新增 [TimetableModels.kt](app/src/main/java/com/example/notepad/data/local/entity/TimetableModels.kt)（12 列 × 7 欄資料結構、預設 12 節與時間、兩行時間智慧拆行、R8 安全顯式 Moshi JSON／雲端 Payload 編解碼）與 [TimetablePreferences.kt](app/src/main/java/com/example/notepad/data/preferences/TimetablePreferences.kt)（DataStore 持久化，維持 Room v8 無需資料庫升級）。
+  - 新增 [TimetableScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableScreen.kt)：固定表頭且一屏完整顯示全部 7 欄（第 1 欄「節數」、第 2 欄「時間」、第 3–7 欄「週一～週五」，今日星期自動淡色標註），12 列垂直捲動；點擊任一列的節數或時間可自由修改文字並搭配原生 `TimePickerDialog` 快捷填寫；點擊課程格可編輯「課程名稱、教室／地點、授課教師／備註與自訂底色（自動套用 WCAG 高對比字色）」，清除單一課程、清空全部課程與重設預設節次時間皆附確認防誤刪。
+  - 擴充 [SyncMetadata.kt](app/src/main/java/com/example/notepad/data/local/entity/SyncMetadata.kt)（新增 `SyncEntityType.TIMETABLE`）、[CloudSyncManager.kt](app/src/main/java/com/example/notepad/data/sync/CloudSyncManager.kt) 與 [MainActivity.kt](app/src/main/java/com/example/notepad/MainActivity.kt)，將 12×7 課表完整納入離線優先 Google 雲端硬碟雙向同步（LWW 合併）。
+- **測試覆蓋擴充**：新增 [TimetableLogicAndCodecTest.kt](app/src/test/java/com/example/notepad/data/local/entity/TimetableLogicAndCodecTest.kt)（7 項）並於 [CloudSyncManagerTest.kt](app/src/test/java/com/example/notepad/data/sync/CloudSyncManagerTest.kt) 補齊課表跨裝置雙向同步測試（+1 項），全專案單元測試達 **24 個測試套件、131 項測試**（0 失敗、0 Lint `NewApi`/`ObsoleteSdkInt`/`UnusedResources`）。
+
+---
+
 ## [1.20.1] - 2026-12-09
 ### 介面優化 (UI/UX Polish)
 - **月曆頁面按鈕配置對齊（`CalendarScreen`）**：將 [CalendarScreen.kt](app/src/main/java/com/example/notepad/ui/screens/CalendarScreen.kt) 原本置於「📋 該日待做事項」旁的「`加提醒`」按鈕移至「🔔 該日提醒事項」標題列右側，讓「該日記事 → 加記事」、「該日待做事項 → 加待辦」、「該日提醒事項 → 加提醒」三大區塊各自對應直覺入口並避免標題列擁擠。

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.*
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -44,6 +46,7 @@ import com.example.notepad.data.preferences.QuietHoursBehavior
 import com.example.notepad.data.preferences.SyncPreferences
 import com.example.notepad.data.preferences.ThemeMode
 import com.example.notepad.data.preferences.ThemePreferences
+import com.example.notepad.data.preferences.TimetablePreferences
 import com.example.notepad.data.repository.NoteRepository
 import com.example.notepad.data.repository.TaskRepository
 import com.example.notepad.data.sync.CloudSyncManager
@@ -61,6 +64,7 @@ import com.example.notepad.ui.screens.PomodoroScreen
 import com.example.notepad.ui.screens.ScheduleScreen
 import com.example.notepad.ui.screens.TaskDetailScreen
 import com.example.notepad.ui.screens.TaskScreen
+import com.example.notepad.ui.screens.TimetableScreen
 import com.example.notepad.widget.CalendarWidgetDateFontSize
 import com.example.notepad.widget.CalendarWidgetPreferences
 import com.example.notepad.widget.CalendarWidgetUpdater
@@ -81,6 +85,7 @@ fun AppNavigation(
     themePreferences: ThemePreferences,
     notificationPreferences: NotificationPreferences,
     noteDraftPreferences: NoteDraftPreferences,
+    timetablePreferences: TimetablePreferences,
     syncPreferences: SyncPreferences,
     cloudSyncManager: CloudSyncManager,
     googleDriveAuthHelper: GoogleDriveAuthHelper,
@@ -117,7 +122,7 @@ fun AppNavigation(
     }
 
     val topLevelRoutes = remember {
-        setOf(NotesRoute, TaskRoute, CalendarRoute, ScheduleRoute)
+        setOf(NotesRoute, TaskRoute, TimetableRoute, CalendarRoute, ScheduleRoute)
     }
 
     val navigationState = rememberNavigationState(
@@ -293,6 +298,15 @@ fun AppNavigation(
             )
         }
 
+        entry<TimetableRoute> {
+            TimetableScreen(
+                timetablePreferences = timetablePreferences,
+                onTimetableChanged = {
+                    cloudSyncManager.requestSyncOnDataChanged()
+                }
+            )
+        }
+
         entry<CalendarRoute> {
             CalendarScreen(
                 calendarFacade = calendarFacade,
@@ -353,25 +367,31 @@ fun AppNavigation(
                     selected = currentTopRoute == NotesRoute,
                     onClick = { navigator.navigate(NotesRoute) },
                     icon = { Icon(Icons.Default.EditNote, contentDescription = "記事") },
-                    label = { Text("記事") }
+                    label = { Text("記事", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 )
                 item(
                     selected = currentTopRoute == TaskRoute,
                     onClick = { navigator.navigate(TaskRoute) },
                     icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = "待辦") },
-                    label = { Text("待辦") }
+                    label = { Text("待辦", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                )
+                item(
+                    selected = currentTopRoute == TimetableRoute,
+                    onClick = { navigator.navigate(TimetableRoute) },
+                    icon = { Icon(Icons.Default.TableChart, contentDescription = "課表") },
+                    label = { Text("課表", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 )
                 item(
                     selected = currentTopRoute == CalendarRoute,
                     onClick = { navigator.navigate(CalendarRoute) },
                     icon = { Icon(Icons.Default.DateRange, contentDescription = "月曆") },
-                    label = { Text("月曆") }
+                    label = { Text("月曆", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 )
                 item(
                     selected = currentTopRoute == ScheduleRoute,
                     onClick = { navigator.navigate(ScheduleRoute) },
                     icon = { Icon(Icons.Default.Schedule, contentDescription = "時間規畫表") },
-                    label = { Text("時間規畫表", maxLines = 1) }
+                    label = { Text("時間規畫表", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 )
             }
         ) {
@@ -381,6 +401,7 @@ fun AppNavigation(
                     val (headerIcon, headerTitle) = when (currentTopRoute) {
                         NotesRoute -> Icons.Default.EditNote to "記事本"
                         TaskRoute -> Icons.AutoMirrored.Filled.List to "待辦與提醒"
+                        TimetableRoute -> Icons.Default.TableChart to "每週課表"
                         CalendarRoute -> Icons.Default.DateRange to "月曆"
                         ScheduleRoute -> Icons.Default.Schedule to "時間規畫表"
                         else -> Icons.Default.EditNote to "記事本"

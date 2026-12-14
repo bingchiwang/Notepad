@@ -29,13 +29,13 @@
 * **開發語言 (Language)**：Kotlin `2.2.10` (Coroutines / Flow)
 * **系統版本支援 (SDK Support)**：`minSdk = 31` (Android 12) ~ `targetSdk = 37`
 * **UI 框架 (UI Framework)**：Jetpack Compose (Material Design 3)
-* **導航與自適應策略 (Navigation & Adaptive Strategy)**：**Jetpack Navigation 3** 與 **Compose Material Adaptive** (`NavigationSuiteScaffold`，4 項底部導覽)
+* **導航與自適應策略 (Navigation & Adaptive Strategy)**：**Jetpack Navigation 3** 與 **Compose Material Adaptive** (`NavigationSuiteScaffold`，5 項底部導覽：`記事`、`待辦`、`課表`、`月曆`、`時間規畫表`)
 * **架構設計 (Architecture)**：**外觀模式 (Facade Pattern)** + **倉儲模式 (Repository Pattern)** + **Offline-First Cloud Sync**
 * **資料持久化 (Persistence)**：
   * **Room Database v8 (`2.8.4`)**：包含 `Note`（含回收桶 `deletedAt` 與圖片附件 `imagePaths`）、`Category`、`ToDo`（含子任務 `subtasks`）、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6`、`MIGRATION_6_7` 與 `MIGRATION_7_8`）。
-  * **DataStore Preferences (`1.2.1`)**：包含 `ThemePreferences`、`NotificationPreferences`、`NoteDraftPreferences`、`SyncPreferences`。
+  * **DataStore Preferences (`1.2.1`)**：包含 `ThemePreferences`、`NotificationPreferences`、`NoteDraftPreferences`、`TimetablePreferences`、`SyncPreferences`。
 * **雲端服務 (Cloud Backend)**：Google Play Services Auth (`21.3.0`) + OkHttp (`5.3.2`) + Moshi (`1.15.2`) + Google Drive REST v3 (`appDataFolder`)
-* **品質驗證與 CI/CD**：23 個單元測試套件（123 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
+* **品質驗證與 CI/CD**：24 個單元測試套件（131 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
 
 ---
 
@@ -416,6 +416,17 @@
 - **驗收標準 (Acceptance Criteria):**
   - 每日摘要、勿擾（靜音／順延）、多通知群組折疊、優先級與子步驟豐富內文、精準鬧鐘檢查、音效頻道直達與測試通知均完整串接且測試通過
   - `./gradlew test build`（123 項測試）、R8 Release、APK 簽章驗證通過並同步更新全部五份文件透過 SSH 推送至 GitHub
+
+### Task_38_WeeklyTimetable12x7: 新增 12×7 每週課表模組（置於底部導覽「待辦」與「月曆」中間，支援自由編輯節數／時間、週一至週五課程與雲端同步）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 新增 `TimetableModels.kt`（12 列 × 7 欄資料模型、預設 12 節與時間、兩行時間智慧拆行、R8 安全顯式 Moshi JSON／雲端 Payload 編解碼）與 `TimetablePreferences.kt`（DataStore 持久化，維持 Room v8 無需升級資料庫）。
+  - 新增 `TimetableScreen.kt`：固定表頭一屏完整顯示 7 欄（節數／時間／週一～週五，今日自動淡色標註）與 12 列垂直捲動，點擊第 1、2 欄自由編輯節數與時間（附 `TimePickerDialog` 快捷填寫），點擊週一～週五課程格編輯名稱、地點、備註與 WCAG 高對比色彩（附二次確認防誤刪與清空／重設選單）。
+  - 擴充 `NavigationKeys.kt`（`TimetableRoute`）、`AppNavigation.kt`（於待辦與月曆中間加入「課表」分頁）、`SyncMetadata.kt`（`SyncEntityType.TIMETABLE`）、`CloudSyncManager.kt` 與 `MainActivity.kt` 完整支援跨裝置雙向同步。
+  - 新增 `TimetableLogicAndCodecTest`（7 項）並於 `CloudSyncManagerTest` 新增課表跨裝置同步測試（+1 項），全專案達 **24 套件、131 項單元測試** 0 失敗、0 Lint 錯誤。
+- **驗收標準 (Acceptance Criteria):**
+  - 底部導覽「待辦」與「月曆」中間呈現「課表」入口；12×7 表格一屏完整顯示且節數、時間與課程格均可自由編輯保存並同步雲端
+  - `./gradlew test build`（131 項測試）、R8 Release、APK 簽章驗證通過並同步更新全部五份文件透過 SSH 推送至 GitHub
 
 ---
 

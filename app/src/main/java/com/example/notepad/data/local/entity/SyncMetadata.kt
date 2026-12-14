@@ -24,7 +24,8 @@ enum class SyncEntityType(val value: String) {
     REMINDER("REMINDER"),
     TIME_BLOCK("TIME_BLOCK"),
     POMODORO("POMODORO"),
-    SETTINGS("SETTINGS");
+    SETTINGS("SETTINGS"),
+    TIMETABLE("TIMETABLE");
 
     companion object {
         fun fromValue(value: String?): SyncEntityType? {

@@ -24,6 +24,7 @@ import com.example.notepad.data.preferences.NotificationPreferences
 import com.example.notepad.data.preferences.PersonalizationSettings
 import com.example.notepad.data.preferences.SyncPreferences
 import com.example.notepad.data.preferences.ThemePreferences
+import com.example.notepad.data.preferences.TimetablePreferences
 import com.example.notepad.data.repository.NoteRepository
 import com.example.notepad.data.repository.TaskRepository
 import com.example.notepad.data.sync.AndroidNetworkMonitor
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
         val themePreferences = ThemePreferences(this)
         val notificationPreferences = NotificationPreferences(this)
         val noteDraftPreferences = NoteDraftPreferences(this)
+        val timetablePreferences = TimetablePreferences(this)
         val syncPreferences = SyncPreferences(this)
         val monitor = AndroidNetworkMonitor(this).also { networkMonitor = it }
         val googleDriveAuthHelper = GoogleDriveAuthHelper(this)
@@ -104,7 +106,8 @@ class MainActivity : ComponentActivity() {
                 ToDoWidgetUpdater.notifyDataChanged(this@MainActivity)
                 TodayScheduleWidgetUpdater.notifyDataChanged(this@MainActivity)
                 CalendarWidgetUpdater.notifyDataChanged(this@MainActivity)
-            }
+            },
+            timetablePreferences = timetablePreferences
         )
 
         // 本地優先寫入後，即時重新整理桌面小工具並通知雲端同步協調器（有網同步，離線保留 PENDING_UPLOAD）
@@ -173,6 +176,7 @@ class MainActivity : ComponentActivity() {
                         themePreferences = themePreferences,
                         notificationPreferences = notificationPreferences,
                         noteDraftPreferences = noteDraftPreferences,
+                        timetablePreferences = timetablePreferences,
                         syncPreferences = syncPreferences,
                         cloudSyncManager = cloudSyncManager,
                         googleDriveAuthHelper = googleDriveAuthHelper,
