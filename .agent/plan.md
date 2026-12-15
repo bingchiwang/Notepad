@@ -35,7 +35,7 @@
   * **Room Database v8 (`2.8.4`)**：包含 `Note`（含回收桶 `deletedAt` 與圖片附件 `imagePaths`）、`Category`、`ToDo`（含子任務 `subtasks`）、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6`、`MIGRATION_6_7` 與 `MIGRATION_7_8`）。
   * **DataStore Preferences (`1.2.1`)**：包含 `ThemePreferences`、`NotificationPreferences`、`NoteDraftPreferences`、`TimetablePreferences`、`SyncPreferences`。
 * **雲端服務 (Cloud Backend)**：Google Play Services Auth (`21.3.0`) + OkHttp (`5.3.2`) + Moshi (`1.15.2`) + Google Drive REST v3 (`appDataFolder`)
-* **品質驗證與 CI/CD**：25 個單元測試套件（136 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
+* **品質驗證與 CI/CD**：25 個單元測試套件（137 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
 
 ---
 
@@ -449,6 +449,17 @@
 - **驗收標準 (Acceptance Criteria):**
   - 一門課可於單一對話框內一次勾選同日或跨星期多節課，編輯已有課程自動帶出全部節次並支援衝突警示與單格／整門清除
   - `./gradlew test build`（136 項測試）、R8 Release、APK 簽章驗證通過並同步更新文件透過 SSH 推送至 GitHub
+
+### Task_41_MultiSemesterAndEditLockTimetable: 實作課表多學期管理（保留當學期並新增下學期課表）與「檢視／編輯模式」防誤觸鎖定。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 擴充 `TimetableModels.kt` 新增 `TimetableSemester`，升級 `TimetableState` 保存 `semesters` 與 `activeSemesterId`（維持 `periods`/`courses` 相容屬性），實作 `suggestNextSemesterName`、`addSemester`（支援沿用目前節數時間或預設 12 節）、`selectSemester`、`renameSemester`、`deleteSemester`（保留至少 1 學期）與 `TimetableCodec` 舊單學期無損自動升級。
+  - 擴充 `TimetablePreferences.kt`、`CloudSyncManager.kt` 與 `TimetableWidgetLogic.kt`，將多學期課表與目前學期完整持久化、納入 Google 雲端硬碟雙向同步並於多學期時在桌面小工具標題顯示目前學期名稱。
+  - 升級 `TimetableScreen.kt` 加入頂部學期切換／新增／更名／刪除選單，以及預設唯讀鎖定（`isEditMode = false`，點擊既有課程僅開啟唯讀詳情視窗 `CourseDetailReadOnlyDialog`，隱藏增減列與底部加列，點擊節數／時間／空格不觸發編輯）與頂部「`編輯`／`✓ 完成`」切換鍵。
+  - 擴充 `TimetableLogicAndCodecTest`（+1 項，達 10 項）、`TimetableWidgetLogicTest` 與 `CloudSyncManagerTest`，全專案達 **25 套件、137 項單元測試** 0 失敗、0 Lint 錯誤。
+- **驗收標準 (Acceptance Criteria):**
+  - 可在不刪除當學期的前提下新增下學期課表並自由切換／更名／刪除；預設無法直接點擊課表修改，需按頂部「編輯」鍵才可變更
+  - `./gradlew test build`（137 項測試）、R8 Release、APK 簽章驗證通過並同步更新文件透過 SSH 推送至 GitHub
 
 ---
 

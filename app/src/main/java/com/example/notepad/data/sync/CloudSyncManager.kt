@@ -999,10 +999,9 @@ class CloudSyncManager(
             }
 
             EntityConflictDecision.ACCEPT_REMOTE -> {
-                val (remotePeriods, remoteCourses) = TimetableCodec.fromCloudPayload(remote.payload)
-                prefs.applyRemoteTimetable(
-                    periods = remotePeriods,
-                    courses = remoteCourses,
+                val remoteState = TimetableCodec.stateFromCloudPayload(remote.payload)
+                prefs.applyRemoteTimetableState(
+                    remoteState = remoteState,
                     remoteUpdatedAt = remote.updatedAt
                 )
                 SettingsMergeOutcome(downloaded = true, conflict = local.syncPending)

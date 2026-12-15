@@ -79,7 +79,7 @@
 
 ### 3.6 雲端資料同步規範 (`CloudSyncManager` / `GoogleDriveRemoteDataSource` / `SyncConflictResolver`)
 - **本地優先儲存（Offline-First）**：新增、修改或刪除記事與待辦等資料時，應先寫入本機資料庫（Room v8 / DataStore），確保離線操作順暢無延遲。
-- **Google 雲端硬碟雙向同步**：連線時透過 Google Play Services Auth（`drive.appdata` 權限）與 Google Drive REST v3，將記事、分類、待辦事項、提醒、每週課表（1～15 列）、時間規劃、番茄鐘與個人化設定雙向同步至使用者專屬雲端硬碟隱藏空間（`appDataFolder`）。
+- **Google 雲端硬碟雙向同步**：連線時透過 Google Play Services Auth（`drive.appdata` 權限）與 Google Drive REST v3，將記事、分類、待辦事項、提醒、多學期每週課表（1～15 列）、時間規劃、番茄鐘與個人化設定雙向同步至使用者專屬雲端硬碟隱藏空間（`appDataFolder`）。
 - **離線狀態與刪除墓碑保留**：無網路連線時，必須保留待同步狀態（`SyncStatus.PENDING_UPLOAD`）與離線刪除墓碑紀錄（`SyncTombstone`）。
 - **網路恢復自動上傳**：透過 `AndroidNetworkMonitor` 監聽網路狀態，連線恢復後自動上傳尚未同步的變更。
 - **記錄最後同步時間**：同步成功後即時更新並持久化 `lastSyncAt` 最後同步時間；離線或失敗時不得覆蓋既有成功時間。

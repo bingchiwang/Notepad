@@ -337,4 +337,88 @@ class TimetableLogicAndCodecTest {
         prefs.removeCourseSlots(setOf(TimetableSlot(0, 2), TimetableSlot(1, 2), TimetableSlot(0, 4)), updatedAt = 4000L)
         assertTrue(prefs.getTimetableOnce().courses.isEmpty())
     }
+
+    @Test
+    fun `multi-semester keeps current semester intact when adding next semester, supports rename delete legacy migration and persistence`() = runTest {
+        var state = TimetableLogic.defaultState()
+        assertEquals(1, state.semesters.size)
+        assertEquals(TimetableLogic.DEFAULT_SEMESTER_NAME, state.activeSemester.name)
+
+        // 在第 1 學期自訂節次並排入課程
+        state = TimetableLogic.updatePeriod(state, 0, "早自習", "07:40-08:10", nowMillis = 100L)
+        state = TimetableLogic.upsertCourse(state, 0, 1, "微積分（上）", location = "工館 201", nowMillis = 101L)
+        val firstSemesterId = state.activeSemesterId
+
+        // 新增下學期（沿用節次與時間，課程全新空白，不刪除第 1 學期）
+        state = TimetableLogic.addSemester(
+            state = state,
+            rawName = "115-2 學期",
+            copyPeriodsFromActive = true,
+            newId = "sem-2",
+            nowMillis = 200L
+        )
+        assertEquals(2, state.semesters.size)
+        assertEquals("sem-2", state.activeSemesterId)
+        assertEquals("115-2 學期", state.activeSemester.name)
+        assertEquals("早自習", state.periods[0].periodLabel)
+        assertTrue(state.courses.isEmpty())
+
+        // 在下學期排課不影響第 1 學期
+        state = TimetableLogic.upsertCourse(state, 0, 1, "微積分（下）", location = "工館 305", nowMillis = 201L)
+        assertEquals("微積分（下）", state.getCourse(0, 1)?.courseName)
+
+        // 切回第 1 學期確認資料完整保留
+        state = TimetableLogic.selectSemester(state, firstSemesterId, nowMillis = 300L)
+        assertEquals("微積分（上）", state.getCourse(0, 1)?.courseName)
+
+        // 重新命名第 1 學期並驗證不允許與既有學期重名
+        state = TimetableLogic.renameSemester(state, firstSemesterId, "115-1 學期", nowMillis = 350L)
+        assertEquals("115-1 學期", state.activeSemester.name)
+        assertTrue(
+            runCatching {
+                TimetableLogic.addSemester(state, "115-2 學期", nowMillis = 360L)
+            }.isFailure
+        )
+
+        // JSON 與雲端 Payload 完整保留多學期與 activeSemesterId
+        val encodedJson = TimetableCodec.encodeStateToJson(state)
+        val decodedState = TimetableCodec.decodeStateFromJson(encodedJson)
+        assertEquals(2, decodedState.semesters.size)
+        assertEquals(firstSemesterId, decodedState.activeSemesterId)
+        assertEquals("微積分（上）", decodedState.getCourse(0, 1)?.courseName)
+        assertEquals(
+            "微積分（下）",
+            TimetableLogic.selectSemester(decodedState, "sem-2").getCourse(0, 1)?.courseName
+        )
+
+        val cloudRestored = TimetableCodec.stateFromCloudPayload(TimetableCodec.toCloudPayload(state))
+        assertEquals(2, cloudRestored.semesters.size)
+        assertEquals("115-1 學期", cloudRestored.activeSemester.name)
+
+        // 驗證舊版單學期 JSON 無損自動遷移
+        val legacyJson = """{"periods":[{"index":0,"periodLabel":"1","timeLabel":"08:10-09:00"}],"courses":[{"periodIndex":0,"dayOfWeek":1,"courseName":"舊版課程","location":"","note":"","color":2196}]}"""
+        val migrated = TimetableCodec.decodeStateFromJson(legacyJson)
+        assertEquals(1, migrated.semesters.size)
+        assertEquals("舊版課程", migrated.getCourse(0, 1)?.courseName)
+
+        // 刪除學期：刪除目前學期會自動切換至剩餘學期，且不可刪除最後 1 個學期
+        val afterDelete = TimetableLogic.deleteSemester(state, firstSemesterId, nowMillis = 400L)
+        assertEquals(1, afterDelete.semesters.size)
+        assertEquals("sem-2", afterDelete.activeSemesterId)
+        val afterDeleteLast = TimetableLogic.deleteSemester(afterDelete, "sem-2", nowMillis = 401L)
+        assertEquals(1, afterDeleteLast.semesters.size)
+
+        // DataStore 持久化多學期操作驗證
+        val dataStore = TestPreferenceDataStore.create { File(tempFolder.root, "timetable_semesters.preferences_pb") }
+        val prefs = TimetablePreferences(dataStore)
+        prefs.upsertCourse(0, 1, "上學期課", updatedAt = 1000L)
+        val second = prefs.addSemester("下學期", copyPeriodsFromActive = false, updatedAt = 2000L)
+        prefs.upsertCourse(0, 1, "下學期課", updatedAt = 2001L)
+        assertEquals(2, prefs.getTimetableOnce().semesters.size)
+        assertEquals("下學期課", prefs.getTimetableOnce().getCourse(0, 1)?.courseName)
+        prefs.selectSemester(TimetableLogic.DEFAULT_SEMESTER_ID, updatedAt = 3000L)
+        assertEquals("上學期課", prefs.getTimetableOnce().getCourse(0, 1)?.courseName)
+        assertTrue(prefs.deleteSemester(second.id, updatedAt = 4000L))
+        assertEquals(1, prefs.getTimetableOnce().semesters.size)
+    }
 }

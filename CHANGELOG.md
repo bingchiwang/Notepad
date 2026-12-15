@@ -4,6 +4,19 @@
 
 ---
 
+## [1.24.0] - 2026-12-15
+### 新增與優化 (Added / Improved)
+- **課表多學期管理（保留當學期、自由新增下學期課表）與「檢視／編輯模式」防誤觸鎖定（`TimetableModels` / `TimetablePreferences` / `TimetableScreen` / `TimetableWidgetLogic` / `CloudSyncManager`）**：
+  - 擴充 [TimetableModels.kt](app/src/main/java/com/example/notepad/data/local/entity/TimetableModels.kt) 新增 `TimetableSemester`，升級 `TimetableState` 保存多學期清單（`semesters`）與目前學期識別碼（`activeSemesterId`）並維持 `periods`／`courses` 相容屬性；新增 `suggestNextSemesterName`（如 `115-1` → `115-2` → `116-1`）、`addSemester`（可選擇沿用目前學期節數與時間或套用預設 12 節）、`selectSemester`、`renameSemester` 與 `deleteSemester`（至少保留 1 個學期）；升級 `TimetableCodec` 完整支援多學期 JSON 與雲端 Payload 編解碼，並自動無損升級既有單學期資料與雲端快照。
+  - 擴充 [TimetablePreferences.kt](app/src/main/java/com/example/notepad/data/preferences/TimetablePreferences.kt) 與 [CloudSyncManager.kt](app/src/main/java/com/example/notepad/data/sync/CloudSyncManager.kt)：持久化與 Google 雲端硬碟雙向同步全部學期課表與目前學期切換狀態（維持 Room v8 無需資料庫遷移）。
+  - 升級 [TimetableWidgetLogic.kt](app/src/main/java/com/example/notepad/widget/TimetableWidgetLogic.kt)：存在多個學期時，桌面課表小工具「整週模式」標題自動顯示目前學期名稱（單學期維持「每週課表」），並隨學期切換即時更新桌面顯示。
+  - 升級 [TimetableScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableScreen.kt)：
+    - **多學期切換與管理**：頂部列新增學期下拉選單，可於不刪除當學期的前提下隨時切換學期、`＋ 新增學期課表`（可自訂名稱並選擇是否沿用目前節數／時間）、`重新命名目前學期` 及 `刪除目前學期`（二次確認並於僅剩 1 學期時保護不可刪除）。
+    - **預設唯讀檢視與「編輯」鎖定鍵**：進入課表預設為唯讀檢視模式（`isEditMode = false`），直接點擊節數、時間或空白課程格不會誤觸修改，並隱藏增減列與底部加列控制；點擊已有課程格僅開啟唯讀課程詳情視窗（`CourseDetailReadOnlyDialog`，附「進入編輯模式修改」快捷鍵）。按下頂部顯眼「`編輯`」鍵後解鎖編輯模式（按鈕切換為「`✓ 完成`」），方展開編輯工具列並允許修改節數、時間、課程與增減列。
+- **測試覆蓋擴充**：擴充 [TimetableLogicAndCodecTest.kt](app/src/test/java/com/example/notepad/data/local/entity/TimetableLogicAndCodecTest.kt)（+1 項，達 10 項，驗證多學期新增保留原學期、自動建議下學期名稱、切換／重新命名／刪除保護、舊版單學期 JSON 無損升級與 DataStore 持久化）、[TimetableWidgetLogicTest.kt](app/src/test/java/com/example/notepad/widget/TimetableWidgetLogicTest.kt) 與 [CloudSyncManagerTest.kt](app/src/test/java/com/example/notepad/data/sync/CloudSyncManagerTest.kt)（驗證多學期跨裝置雙向同步），全專案單元測試達 **25 個測試套件、137 項測試**（0 失敗、0 Lint `NewApi`/`ObsoleteSdkInt`/`UnusedResources`）。
+
+---
+
 ## [1.23.0] - 2026-12-15
 ### 新增與優化 (Added / Improved)
 - **課表一門課一次選擇多節課（支援同日與跨星期多選、`TimetableModels` / `TimetablePreferences` / `TimetableScreen`）**：

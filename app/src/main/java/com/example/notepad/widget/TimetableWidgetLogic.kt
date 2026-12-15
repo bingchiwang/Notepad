@@ -166,6 +166,12 @@ object TimetableWidgetLogic {
             else -> dayNameFull
         }
 
+        val headerTitle = if (state.semesters.size > 1 && mode == TimetableWidgetMode.WEEK) {
+            state.activeSemester.name
+        } else {
+            mode.titleLabel
+        }
+
         val headerBadgeText = when (mode) {
             TimetableWidgetMode.WEEK -> "${periodCount}列·${validCourses.size}堂"
             TimetableWidgetMode.TODAY -> "${dayNameShort}·${dayItems.size}堂"
@@ -182,7 +188,7 @@ object TimetableWidgetLogic {
             totalCourseCount = validCourses.size,
             todayWeekday = todayWeekday,
             selectedDayOfWeek = resolvedDay,
-            headerTitle = mode.titleLabel,
+            headerTitle = headerTitle,
             headerBadgeText = headerBadgeText,
             toggleButtonText = mode.toggleActionLabel,
             dayHeaderText = dayHeaderText,

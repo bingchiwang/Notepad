@@ -12,6 +12,7 @@ import com.example.notepad.data.local.entity.TimetableCodec
 import com.example.notepad.data.local.entity.TimetableCourse
 import com.example.notepad.data.local.entity.TimetableLogic
 import com.example.notepad.data.local.entity.TimetablePeriod
+import com.example.notepad.data.local.entity.TimetableSemester
 import com.example.notepad.data.local.entity.TimetableSlot
 import com.example.notepad.data.local.entity.TimetableState
 import kotlinx.coroutines.flow.Flow
@@ -23,7 +24,7 @@ private val Context.timetableDataStore: DataStore<Preferences> by preferencesDat
 )
 
 /**
- * 12×7 課表 DataStore 本機優先持久化管理（支援自訂節次／時間、週一至週五課程與雲端同步狀態追蹤）
+ * 多學期課表 DataStore 本機優先持久化管理（支援多學期切換、1～15 列動態增減、多節課程與雲端同步狀態追蹤）
  */
 class TimetablePreferences(
     private val dataStore: DataStore<Preferences>
@@ -37,14 +38,11 @@ class TimetablePreferences(
     }
 
     /**
-     * 響應式取得完整 12×7 課表狀態
+     * 響應式取得完整多學期課表狀態
      */
     val timetableFlow: Flow<TimetableState> = dataStore.data.map { preferences ->
-        val rawJson = preferences[KEY_TIMETABLE_JSON]
-        val (periods, courses) = TimetableCodec.decodeFromJson(rawJson)
-        TimetableState(
-            periods = periods,
-            courses = courses,
+        val decoded = TimetableCodec.decodeStateFromJson(preferences[KEY_TIMETABLE_JSON])
+        decoded.copy(
             updatedAt = preferences[KEY_TIMETABLE_UPDATED_AT] ?: 0L,
             syncPending = preferences[KEY_TIMETABLE_SYNC_PENDING] ?: false
         )
@@ -58,15 +56,92 @@ class TimetablePreferences(
     }
 
     /**
-     * 單次讀取目前課表狀態
+     * 單次讀取目前多學期課表狀態
      */
     suspend fun getTimetableOnce(): TimetableState {
         return timetableFlow.first()
     }
 
     /**
-     * 新增 1 列於課表尾端（上限 15 列）
-     * @return 是否成功新增（已達 15 列上限時回傳 false）
+     * 新增一個學期課表並切換至該學期（不刪除既有學期資料）
+     * @return 新建立之 [TimetableSemester]
+     */
+    suspend fun addSemester(
+        name: String,
+        copyPeriodsFromActive: Boolean = true,
+        updatedAt: Long = System.currentTimeMillis()
+    ): TimetableSemester {
+        lateinit var created: TimetableSemester
+        mutateState(updatedAt) { current ->
+            val next = TimetableLogic.addSemester(
+                state = current,
+                rawName = name,
+                copyPeriodsFromActive = copyPeriodsFromActive,
+                nowMillis = updatedAt
+            )
+            created = next.activeSemester
+            next
+        }
+        return created
+    }
+
+    /**
+     * 切換目前顯示的學期
+     */
+    suspend fun selectSemester(
+        semesterId: String,
+        updatedAt: Long = System.currentTimeMillis()
+    ) {
+        mutateState(updatedAt) { current ->
+            TimetableLogic.selectSemester(
+                state = current,
+                semesterId = semesterId,
+                nowMillis = updatedAt
+            )
+        }
+    }
+
+    /**
+     * 重新命名指定學期
+     */
+    suspend fun renameSemester(
+        semesterId: String,
+        newName: String,
+        updatedAt: Long = System.currentTimeMillis()
+    ) {
+        mutateState(updatedAt) { current ->
+            TimetableLogic.renameSemester(
+                state = current,
+                semesterId = semesterId,
+                newRawName = newName,
+                nowMillis = updatedAt
+            )
+        }
+    }
+
+    /**
+     * 刪除指定學期（至少保留 1 個學期）
+     * @return 是否成功刪除
+     */
+    suspend fun deleteSemester(
+        semesterId: String,
+        updatedAt: Long = System.currentTimeMillis()
+    ): Boolean {
+        var deleted = false
+        mutateState(updatedAt) { current ->
+            val next = TimetableLogic.deleteSemester(
+                state = current,
+                semesterId = semesterId,
+                nowMillis = updatedAt
+            )
+            deleted = next.semesters.size < current.semesters.size
+            next
+        }
+        return deleted
+    }
+
+    /**
+     * 在目前學期尾端新增 1 列（上限 15 列）
      */
     suspend fun addPeriod(updatedAt: Long = System.currentTimeMillis()): Boolean {
         var added = false
@@ -79,8 +154,7 @@ class TimetablePreferences(
     }
 
     /**
-     * 刪除指定索引的課表列（最少保留 1 列，下方列與課程自動遞補）
-     * @return 是否成功刪除
+     * 刪除目前學期指定索引的課表列（最少保留 1 列，下方列與課程自動遞補）
      */
     suspend fun removePeriod(
         periodIndex: Int,
@@ -96,8 +170,7 @@ class TimetablePreferences(
     }
 
     /**
-     * 刪除最末列（最少保留 1 列）
-     * @return 是否成功刪除
+     * 刪除目前學期最末列（最少保留 1 列）
      */
     suspend fun removeLastPeriod(updatedAt: Long = System.currentTimeMillis()): Boolean {
         var removed = false
@@ -110,7 +183,7 @@ class TimetablePreferences(
     }
 
     /**
-     * 更新單一節次的節數名稱與時間
+     * 更新目前學期單一節次的節數名稱與時間
      */
     suspend fun updatePeriod(
         periodIndex: Int,
@@ -130,7 +203,7 @@ class TimetablePreferences(
     }
 
     /**
-     * 新增或更新指定（節次, 星期）課程格
+     * 新增或更新目前學期指定（節次, 星期）單一課程格
      */
     suspend fun upsertCourse(
         periodIndex: Int,
@@ -156,7 +229,7 @@ class TimetablePreferences(
     }
 
     /**
-     * 一門課一次新增或更新多個上課節次（支援同日與跨星期多選、編輯同步調整節次與群組綁定）
+     * 於目前學期一次新增或更新一門課的多個上課節次（支援同日與跨星期多選、編輯同步調整節次與群組綁定）
      */
     suspend fun upsertCourseSlots(
         selectedSlots: Set<TimetableSlot>,
@@ -184,7 +257,7 @@ class TimetablePreferences(
     }
 
     /**
-     * 一次清除多個指定節次的課程（供單格或整門多節課清除使用）
+     * 於目前學期一次清除多個指定節次的課程（供單格或整門多節課清除使用）
      */
     suspend fun removeCourseSlots(
         slots: Set<TimetableSlot>,
@@ -200,7 +273,7 @@ class TimetablePreferences(
     }
 
     /**
-     * 清除單一課程格內容
+     * 清除目前學期單一課程格內容
      */
     suspend fun removeCourse(
         periodIndex: Int,
@@ -218,7 +291,7 @@ class TimetablePreferences(
     }
 
     /**
-     * 清空全部課程（保留自訂節次與時間）
+     * 清空目前學期全部課程（保留其他學期及本學期自訂節次與時間）
      */
     suspend fun clearAllCourses(updatedAt: Long = System.currentTimeMillis()) {
         mutateState(updatedAt) { current ->
@@ -227,7 +300,7 @@ class TimetablePreferences(
     }
 
     /**
-     * 重設全部 12 節之節數與時間為預設值（保留既有課程）
+     * 重設目前學期所有列之節數與時間為預設值（保留既有課程與其他學期）
      */
     suspend fun resetPeriodsToDefault(updatedAt: Long = System.currentTimeMillis()) {
         mutateState(updatedAt) { current ->
@@ -236,20 +309,34 @@ class TimetablePreferences(
     }
 
     /**
-     * 套用來自 Google 雲端硬碟之課表快照並清除待同步標記
+     * 套用來自 Google 雲端硬碟之完整多學期課表快照並清除待同步標記
+     */
+    suspend fun applyRemoteTimetableState(
+        remoteState: TimetableState,
+        remoteUpdatedAt: Long
+    ) {
+        val normalized = TimetableLogic.normalizeState(remoteState)
+        val encoded = TimetableCodec.encodeStateToJson(normalized)
+        dataStore.edit { preferences ->
+            preferences[KEY_TIMETABLE_JSON] = encoded
+            preferences[KEY_TIMETABLE_UPDATED_AT] = remoteUpdatedAt
+            preferences[KEY_TIMETABLE_SYNC_PENDING] = false
+        }
+    }
+
+    /**
+     * 向下相容單學期遠端還原
      */
     suspend fun applyRemoteTimetable(
         periods: List<TimetablePeriod>,
         courses: Map<String, TimetableCourse>,
         remoteUpdatedAt: Long
     ) {
-        val normalized = TimetableLogic.normalizePeriods(periods)
-        val encoded = TimetableCodec.encodeToJson(normalized, courses)
-        dataStore.edit { preferences ->
-            preferences[KEY_TIMETABLE_JSON] = encoded
-            preferences[KEY_TIMETABLE_UPDATED_AT] = remoteUpdatedAt
-            preferences[KEY_TIMETABLE_SYNC_PENDING] = false
-        }
+        val single = TimetableLogic.defaultSemester(periods = periods, courses = courses)
+        applyRemoteTimetableState(
+            remoteState = TimetableState(semesters = listOf(single), activeSemesterId = single.id),
+            remoteUpdatedAt = remoteUpdatedAt
+        )
     }
 
     /**
@@ -269,16 +356,14 @@ class TimetablePreferences(
         transform: (TimetableState) -> TimetableState
     ) {
         dataStore.edit { preferences ->
-            val (periods, courses) = TimetableCodec.decodeFromJson(preferences[KEY_TIMETABLE_JSON])
-            val current = TimetableState(
-                periods = periods,
-                courses = courses,
+            val decoded = TimetableCodec.decodeStateFromJson(preferences[KEY_TIMETABLE_JSON])
+            val current = decoded.copy(
                 updatedAt = preferences[KEY_TIMETABLE_UPDATED_AT] ?: 0L,
                 syncPending = preferences[KEY_TIMETABLE_SYNC_PENDING] ?: false
             )
             val next = transform(current)
             if (next == current) return@edit
-            preferences[KEY_TIMETABLE_JSON] = TimetableCodec.encodeToJson(next.periods, next.courses)
+            preferences[KEY_TIMETABLE_JSON] = TimetableCodec.encodeStateToJson(next)
             preferences[KEY_TIMETABLE_UPDATED_AT] = if (next.updatedAt > 0L) next.updatedAt else updatedAt
             preferences[KEY_TIMETABLE_SYNC_PENDING] = true
         }

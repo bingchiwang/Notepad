@@ -58,26 +58,59 @@ data class TimetableCourse(
 }
 
 /**
- * 可動態增減列數（1～15 列 × 7 欄）之每週課表完整狀態
+ * 單一學期課表資料（包含該學期獨立之名稱、1～15 列節次時間與週一至週五課程）
  */
-data class TimetableState(
+data class TimetableSemester(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String = TimetableLogic.DEFAULT_SEMESTER_NAME,
     val periods: List<TimetablePeriod> = TimetableLogic.defaultPeriods(),
     val courses: Map<String, TimetableCourse> = emptyMap(),
+    val createdAt: Long = 0L
+)
+
+/**
+ * 支援多學期切換與動態列數（1～15 列 × 7 欄）之每週課表完整狀態
+ *
+ * 保留 [periods]、[courses] 與 [getCourse] 存取目前作用中學期，確保小工具與既有呼叫端無縫相容。
+ */
+data class TimetableState(
+    val semesters: List<TimetableSemester> = listOf(TimetableLogic.defaultSemester()),
+    val activeSemesterId: String = TimetableLogic.DEFAULT_SEMESTER_ID,
     val updatedAt: Long = 0L,
     val syncPending: Boolean = false
 ) {
+    /** 目前選取顯示中的學期課表 */
+    val activeSemester: TimetableSemester
+        get() = semesters.firstOrNull { it.id == activeSemesterId }
+            ?: semesters.firstOrNull()
+            ?: TimetableLogic.defaultSemester()
+
+    /** 目前學期之 1～15 列節次與時間清單 */
+    val periods: List<TimetablePeriod>
+        get() = activeSemester.periods
+
+    /** 目前學期之週一至週五課程對應表 */
+    val courses: Map<String, TimetableCourse>
+        get() = activeSemester.courses
+
     /**
-     * 取得指定節次與星期的課程內容（無課程時回傳 null）
+     * 取得目前學期指定節次與星期的課程內容（無課程時回傳 null）
      */
     fun getCourse(periodIndex: Int, dayOfWeek: Int): TimetableCourse? {
-        return courses[TimetableLogic.cellKey(periodIndex, dayOfWeek)]
+        return activeSemester.courses[TimetableLogic.cellKey(periodIndex, dayOfWeek)]
     }
 }
 
 /**
- * 每週課表純業務邏輯（1～15 列動態增減、節次預設、時間分行顯示、課程編輯與今日星期計算）
+ * 每週課表純業務邏輯（多學期管理、1～15 列動態增減、多節課程管理、時間分行與今日星期計算）
  */
 object TimetableLogic {
+
+    /** 預設第一學期固定識別碼（供既有單學期資料無損遷移） */
+    const val DEFAULT_SEMESTER_ID = "default_semester"
+
+    /** 預設第一學期顯示名稱 */
+    const val DEFAULT_SEMESTER_NAME = "第 1 學期"
 
     /** 最少保留 1 列 */
     const val MIN_PERIOD_COUNT = 1
@@ -141,14 +174,204 @@ object TimetableLogic {
     }
 
     /**
-     * 產生預設 12×7 空白課表狀態
+     * 產生預設單一學期課表
      */
-    fun defaultState(): TimetableState = TimetableState(
-        periods = defaultPeriods(DEFAULT_PERIOD_COUNT),
-        courses = emptyMap(),
-        updatedAt = 0L,
-        syncPending = false
-    )
+    fun defaultSemester(
+        id: String = DEFAULT_SEMESTER_ID,
+        name: String = DEFAULT_SEMESTER_NAME,
+        periods: List<TimetablePeriod> = defaultPeriods(DEFAULT_PERIOD_COUNT),
+        courses: Map<String, TimetableCourse> = emptyMap(),
+        createdAt: Long = 0L
+    ): TimetableSemester {
+        val normalized = normalizePeriods(periods)
+        val validCourses = courses.filterValues { course ->
+            isValidCoordinate(course.periodIndex, course.dayOfWeek, normalized.size)
+        }
+        return TimetableSemester(
+            id = id.trim().ifEmpty { DEFAULT_SEMESTER_ID },
+            name = name.trim().ifEmpty { DEFAULT_SEMESTER_NAME },
+            periods = normalized,
+            courses = validCourses,
+            createdAt = createdAt
+        )
+    }
+
+    /**
+     * 產生預設空白課表狀態（內含「第 1 學期」12×7 空白課表）
+     */
+    fun defaultState(): TimetableState {
+        val initialSemester = defaultSemester()
+        return TimetableState(
+            semesters = listOf(initialSemester),
+            activeSemesterId = initialSemester.id,
+            updatedAt = 0L,
+            syncPending = false
+        )
+    }
+
+    /**
+     * 正規化多學期狀態，確保至少包含 1 個學期且 `activeSemesterId` 有效
+     */
+    fun normalizeState(state: TimetableState): TimetableState {
+        val cleanSemesters = state.semesters
+            .distinctBy { it.id }
+            .map { semester ->
+                defaultSemester(
+                    id = semester.id,
+                    name = semester.name,
+                    periods = semester.periods,
+                    courses = semester.courses,
+                    createdAt = semester.createdAt
+                )
+            }
+            .ifEmpty { listOf(defaultSemester()) }
+
+        val validActiveId = if (cleanSemesters.any { it.id == state.activeSemesterId }) {
+            state.activeSemesterId
+        } else {
+            cleanSemesters.first().id
+        }
+        return state.copy(
+            semesters = cleanSemesters,
+            activeSemesterId = validActiveId
+        )
+    }
+
+    /**
+     * 產生新學期預設建議名稱（避免與現有學期重名，例如「第 2 學期」、「第 3 學期」）
+     */
+    fun suggestNextSemesterName(existingSemesters: List<TimetableSemester>): String {
+        val existingNames = existingSemesters.map { it.name.trim().lowercase() }.toSet()
+        var seq = existingSemesters.size + 1
+        while ("第 $seq 學期".lowercase() in existingNames) {
+            seq += 1
+        }
+        return "第 $seq 學期"
+    }
+
+    /**
+     * 檢核學期名稱不可為空白且不得與其他學期重複（忽略大小寫與前後空白）
+     */
+    fun requireValidSemesterName(
+        rawName: String,
+        existingSemesters: List<TimetableSemester>,
+        excludeSemesterId: String? = null
+    ): String {
+        val trimmed = rawName.trim()
+        require(trimmed.isNotEmpty()) { "學期名稱不得為空白" }
+        val duplicated = existingSemesters.any { semester ->
+            semester.id != excludeSemesterId &&
+                semester.name.trim().equals(trimmed, ignoreCase = true)
+        }
+        require(!duplicated) { "學期名稱「$trimmed」已存在，請使用其他名稱" }
+        return trimmed
+    }
+
+    /**
+     * 新增一個學期課表並自動切換至該新學期（完整保留既有所有學期資料）
+     *
+     * @param copyPeriodsFromActive true 時沿用目前學期之列數、節數名稱與時間（課程維持空白），false 使用預設 12 節
+     */
+    fun addSemester(
+        state: TimetableState,
+        rawName: String,
+        copyPeriodsFromActive: Boolean = true,
+        newId: String = UUID.randomUUID().toString(),
+        nowMillis: Long = System.currentTimeMillis()
+    ): TimetableState {
+        val normalized = normalizeState(state)
+        val validName = requireValidSemesterName(rawName, normalized.semesters)
+        val initialPeriods = if (copyPeriodsFromActive) {
+            normalizePeriods(normalized.activeSemester.periods)
+        } else {
+            defaultPeriods(DEFAULT_PERIOD_COUNT)
+        }
+        val created = TimetableSemester(
+            id = newId.trim().ifEmpty { UUID.randomUUID().toString() },
+            name = validName,
+            periods = initialPeriods,
+            courses = emptyMap(),
+            createdAt = nowMillis
+        )
+        return normalized.copy(
+            semesters = normalized.semesters + created,
+            activeSemesterId = created.id,
+            updatedAt = nowMillis,
+            syncPending = true
+        )
+    }
+
+    /**
+     * 切換目前檢視／編輯中的學期
+     */
+    fun selectSemester(
+        state: TimetableState,
+        semesterId: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ): TimetableState {
+        val normalized = normalizeState(state)
+        if (normalized.activeSemesterId == semesterId) return normalized
+        if (normalized.semesters.none { it.id == semesterId }) return normalized
+        return normalized.copy(
+            activeSemesterId = semesterId,
+            updatedAt = nowMillis,
+            syncPending = true
+        )
+    }
+
+    /**
+     * 重新命名指定學期課表
+     */
+    fun renameSemester(
+        state: TimetableState,
+        semesterId: String,
+        newRawName: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ): TimetableState {
+        val normalized = normalizeState(state)
+        if (normalized.semesters.none { it.id == semesterId }) return normalized
+        val validName = requireValidSemesterName(
+            rawName = newRawName,
+            existingSemesters = normalized.semesters,
+            excludeSemesterId = semesterId
+        )
+        val updatedList = normalized.semesters.map { semester ->
+            if (semester.id == semesterId) semester.copy(name = validName) else semester
+        }
+        return normalized.copy(
+            semesters = updatedList,
+            updatedAt = nowMillis,
+            syncPending = true
+        )
+    }
+
+    /**
+     * 刪除指定學期課表（至少需保留 1 個學期；若刪除目前學期則自動切換至相鄰學期）
+     */
+    fun deleteSemester(
+        state: TimetableState,
+        semesterId: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ): TimetableState {
+        val normalized = normalizeState(state)
+        if (normalized.semesters.size <= 1) return normalized
+        val removeIndex = normalized.semesters.indexOfFirst { it.id == semesterId }
+        if (removeIndex < 0) return normalized
+
+        val remaining = normalized.semesters.filterNot { it.id == semesterId }
+        val nextActiveId = if (normalized.activeSemesterId == semesterId) {
+            val fallbackIndex = removeIndex.coerceAtMost(remaining.lastIndex)
+            remaining[fallbackIndex].id
+        } else {
+            normalized.activeSemesterId
+        }
+        return normalized.copy(
+            semesters = remaining,
+            activeSemesterId = nextActiveId,
+            updatedAt = nowMillis,
+            syncPending = true
+        )
+    }
 
     /**
      * 產生課程格唯一定位鍵值
@@ -199,29 +422,27 @@ object TimetableLogic {
     }
 
     /**
-     * 新增 1 列於課表尾端（上限 [MAX_PERIOD_COUNT] = 15 列；達上限時維持原狀態不變）
+     * 在目前學期尾端新增 1 列（上限 [MAX_PERIOD_COUNT] = 15 列；達上限時維持原狀態不變）
      */
     fun addPeriod(
         state: TimetableState,
         nowMillis: Long = System.currentTimeMillis()
     ): TimetableState {
-        val currentPeriods = normalizePeriods(state.periods)
-        if (currentPeriods.size >= MAX_PERIOD_COUNT) return state
-        val newIndex = currentPeriods.size
-        val newPeriod = TimetablePeriod(
-            index = newIndex,
-            periodLabel = "${newIndex + 1}",
-            timeLabel = defaultTimeForIndex(newIndex)
-        )
-        return state.copy(
-            periods = currentPeriods + newPeriod,
-            updatedAt = nowMillis,
-            syncPending = true
-        )
+        return updateActiveSemester(state, nowMillis) { active ->
+            val currentPeriods = normalizePeriods(active.periods)
+            if (currentPeriods.size >= MAX_PERIOD_COUNT) return@updateActiveSemester active
+            val newIndex = currentPeriods.size
+            val newPeriod = TimetablePeriod(
+                index = newIndex,
+                periodLabel = "${newIndex + 1}",
+                timeLabel = defaultTimeForIndex(newIndex)
+            )
+            active.copy(periods = currentPeriods + newPeriod)
+        }
     }
 
     /**
-     * 刪除指定索引之節次列（最少保留 [MIN_PERIOD_COUNT] = 1 列）：
+     * 刪除目前學期指定索引之節次列（最少保留 [MIN_PERIOD_COUNT] = 1 列）：
      * - 該列之課程一併移除
      * - 下方各列索引與其課程自動向上遞補一格，確保其他節次課程完全不錯位
      */
@@ -230,40 +451,35 @@ object TimetableLogic {
         periodIndex: Int,
         nowMillis: Long = System.currentTimeMillis()
     ): TimetableState {
-        val currentPeriods = normalizePeriods(state.periods)
-        if (currentPeriods.size <= MIN_PERIOD_COUNT || periodIndex !in currentPeriods.indices) {
-            return state
-        }
-        val remainingPeriods = currentPeriods
-            .filterNot { it.index == periodIndex }
-            .mapIndexed { newIdx, period -> period.copy(index = newIdx) }
+        return updateActiveSemester(state, nowMillis) { active ->
+            val currentPeriods = normalizePeriods(active.periods)
+            if (currentPeriods.size <= MIN_PERIOD_COUNT || periodIndex !in currentPeriods.indices) {
+                return@updateActiveSemester active
+            }
+            val remainingPeriods = currentPeriods
+                .filterNot { it.index == periodIndex }
+                .mapIndexed { newIdx, period -> period.copy(index = newIdx) }
 
-        val shiftedCourses = linkedMapOf<String, TimetableCourse>()
-        state.courses.values.forEach { course ->
-            when {
-                course.periodIndex < periodIndex -> {
-                    shiftedCourses[course.key] = course
-                }
-                course.periodIndex > periodIndex -> {
-                    val shifted = course.copy(periodIndex = course.periodIndex - 1)
-                    if (isValidCoordinate(shifted.periodIndex, shifted.dayOfWeek, remainingPeriods.size)) {
-                        shiftedCourses[shifted.key] = shifted
+            val shiftedCourses = linkedMapOf<String, TimetableCourse>()
+            active.courses.values.forEach { course ->
+                when {
+                    course.periodIndex < periodIndex -> {
+                        shiftedCourses[course.key] = course
+                    }
+                    course.periodIndex > periodIndex -> {
+                        val shifted = course.copy(periodIndex = course.periodIndex - 1)
+                        if (isValidCoordinate(shifted.periodIndex, shifted.dayOfWeek, remainingPeriods.size)) {
+                            shiftedCourses[shifted.key] = shifted
+                        }
                     }
                 }
-                // course.periodIndex == periodIndex：隨該列移除
             }
+            active.copy(periods = remainingPeriods, courses = shiftedCourses)
         }
-
-        return state.copy(
-            periods = remainingPeriods,
-            courses = shiftedCourses,
-            updatedAt = nowMillis,
-            syncPending = true
-        )
     }
 
     /**
-     * 刪除課表最末列（最少保留 1 列）
+     * 刪除目前學期課表最末列（最少保留 1 列）
      */
     fun removeLastPeriod(
         state: TimetableState,
@@ -274,14 +490,14 @@ object TimetableLogic {
     }
 
     /**
-     * 統計指定節次列上目前已排入的課程堂數（供刪除確認提示使用）
+     * 統計目前學期指定節次列上已排入的課程堂數（供刪除確認提示使用）
      */
     fun countCoursesInPeriod(state: TimetableState, periodIndex: Int): Int {
         return state.courses.values.count { it.periodIndex == periodIndex }
     }
 
     /**
-     * 更新指定列的節數與時間文字（允許使用者自由修改）
+     * 更新目前學期指定列的節數與時間文字（允許使用者自由修改）
      */
     fun updatePeriod(
         state: TimetableState,
@@ -290,26 +506,24 @@ object TimetableLogic {
         newTimeLabel: String,
         nowMillis: Long = System.currentTimeMillis()
     ): TimetableState {
-        val normalized = normalizePeriods(state.periods)
-        if (periodIndex !in normalized.indices) return state
-        val cleanPeriod = newPeriodLabel.trim().ifEmpty { "${periodIndex + 1}" }
-        val cleanTime = newTimeLabel.trim()
-        val updatedPeriods = normalized.map { period ->
-            if (period.index == periodIndex) {
-                period.copy(periodLabel = cleanPeriod, timeLabel = cleanTime)
-            } else {
-                period
+        return updateActiveSemester(state, nowMillis) { active ->
+            val normalized = normalizePeriods(active.periods)
+            if (periodIndex !in normalized.indices) return@updateActiveSemester active
+            val cleanPeriod = newPeriodLabel.trim().ifEmpty { "${periodIndex + 1}" }
+            val cleanTime = newTimeLabel.trim()
+            val updatedPeriods = normalized.map { period ->
+                if (period.index == periodIndex) {
+                    period.copy(periodLabel = cleanPeriod, timeLabel = cleanTime)
+                } else {
+                    period
+                }
             }
+            active.copy(periods = updatedPeriods)
         }
-        return state.copy(
-            periods = updatedPeriods,
-            updatedAt = nowMillis,
-            syncPending = true
-        )
     }
 
     /**
-     * 新增或更新指定課程格（課程名稱不可為空白）
+     * 於目前學期新增或更新單一課程格（課程名稱不可為空白）
      */
     fun upsertCourse(
         state: TimetableState,
@@ -321,28 +535,26 @@ object TimetableLogic {
         color: Long = DEFAULT_COURSE_COLOR,
         nowMillis: Long = System.currentTimeMillis()
     ): TimetableState {
-        val periodCount = normalizePeriods(state.periods).size
-        require(isValidCoordinate(periodIndex, dayOfWeek, periodCount)) {
-            "無效的課表座標（節次=$periodIndex, 星期=$dayOfWeek, 總列數=$periodCount）"
+        return updateActiveSemester(state, nowMillis) { active ->
+            val periodCount = normalizePeriods(active.periods).size
+            require(isValidCoordinate(periodIndex, dayOfWeek, periodCount)) {
+                "無效的課表座標（節次=$periodIndex, 星期=$dayOfWeek, 總列數=$periodCount）"
+            }
+            val validName = requireValidCourseName(courseName)
+            val course = TimetableCourse(
+                periodIndex = periodIndex,
+                dayOfWeek = dayOfWeek,
+                courseName = validName,
+                location = location.trim(),
+                note = note.trim(),
+                color = color
+            )
+            active.copy(courses = active.courses + (course.key to course))
         }
-        val validName = requireValidCourseName(courseName)
-        val course = TimetableCourse(
-            periodIndex = periodIndex,
-            dayOfWeek = dayOfWeek,
-            courseName = validName,
-            location = location.trim(),
-            note = note.trim(),
-            color = color
-        )
-        return state.copy(
-            courses = state.courses + (course.key to course),
-            updatedAt = nowMillis,
-            syncPending = true
-        )
     }
 
     /**
-     * 找出與指定課程屬於「同一門課」的所有已排節次：
+     * 找出目前學期中與指定課程屬於「同一門課」的所有已排節次：
      * - 若具 `groupId`，以相同 `groupId` 精準匹配
      * - 若為舊版未設 `groupId` 之資料，改以相同（課程名稱、地點、備註、顏色）自動歸納
      */
@@ -389,10 +601,7 @@ object TimetableLogic {
     }
 
     /**
-     * 一門課一次儲存至多個節次（支援同日與跨星期多選、編輯增減節次及群組識別綁定）：
-     * - 至少須選取 1 節課，且課程名稱不得為空白
-     * - 自動移除 `originalSlots - selectedSlots`（編輯時取消勾選之原節次）
-     * - 為本次選取的所有節次賦予統一 `groupId`
+     * 於目前學期將一門課一次儲存至多個節次（支援同日與跨星期多選、編輯增減節次及群組識別綁定）
      */
     fun upsertCourseSlots(
         state: TimetableState,
@@ -405,46 +614,41 @@ object TimetableLogic {
         groupId: String = "",
         nowMillis: Long = System.currentTimeMillis()
     ): TimetableState {
-        val periodCount = normalizePeriods(state.periods).size
-        val validSelected = selectedSlots.filter {
-            isValidCoordinate(it.periodIndex, it.dayOfWeek, periodCount)
-        }
-        require(validSelected.isNotEmpty()) { "請至少選擇一節上課時段" }
-        val validName = requireValidCourseName(courseName)
-        val cleanLocation = location.trim()
-        val cleanNote = note.trim()
-        val resolvedGroupId = groupId.trim().ifEmpty { UUID.randomUUID().toString() }
-
-        val updatedCourses = state.courses.toMutableMap()
-        // 移除本次編輯中取消勾選的原本同門課節次
-        originalSlots.forEach { slot ->
-            if (slot !in validSelected) {
-                updatedCourses.remove(slot.key)
+        return updateActiveSemester(state, nowMillis) { active ->
+            val periodCount = normalizePeriods(active.periods).size
+            val validSelected = selectedSlots.filter {
+                isValidCoordinate(it.periodIndex, it.dayOfWeek, periodCount)
             }
-        }
-        // 寫入本次選取的全部節次
-        validSelected.forEach { slot ->
-            val course = TimetableCourse(
-                periodIndex = slot.periodIndex,
-                dayOfWeek = slot.dayOfWeek,
-                courseName = validName,
-                location = cleanLocation,
-                note = cleanNote,
-                color = color,
-                groupId = resolvedGroupId
-            )
-            updatedCourses[course.key] = course
-        }
+            require(validSelected.isNotEmpty()) { "請至少選擇一節上課時段" }
+            val validName = requireValidCourseName(courseName)
+            val cleanLocation = location.trim()
+            val cleanNote = note.trim()
+            val resolvedGroupId = groupId.trim().ifEmpty { UUID.randomUUID().toString() }
 
-        return state.copy(
-            courses = updatedCourses,
-            updatedAt = nowMillis,
-            syncPending = true
-        )
+            val updatedCourses = active.courses.toMutableMap()
+            originalSlots.forEach { slot ->
+                if (slot !in validSelected) {
+                    updatedCourses.remove(slot.key)
+                }
+            }
+            validSelected.forEach { slot ->
+                val course = TimetableCourse(
+                    periodIndex = slot.periodIndex,
+                    dayOfWeek = slot.dayOfWeek,
+                    courseName = validName,
+                    location = cleanLocation,
+                    note = cleanNote,
+                    color = color,
+                    groupId = resolvedGroupId
+                )
+                updatedCourses[course.key] = course
+            }
+            active.copy(courses = updatedCourses)
+        }
     }
 
     /**
-     * 一次清除多個指定節次的課程（供單格清除或整門多節課批次清除使用）
+     * 於目前學期一次清除多個指定節次的課程（供單格清除或整門多節課批次清除使用）
      */
     fun removeCourseSlots(
         state: TimetableState,
@@ -452,14 +656,11 @@ object TimetableLogic {
         nowMillis: Long = System.currentTimeMillis()
     ): TimetableState {
         if (slots.isEmpty()) return state
-        val keysToRemove = slots.map { it.key }.toSet()
-        val remaining = state.courses.filterKeys { it !in keysToRemove }
-        if (remaining.size == state.courses.size) return state
-        return state.copy(
-            courses = remaining,
-            updatedAt = nowMillis,
-            syncPending = true
-        )
+        return updateActiveSemester(state, nowMillis) { active ->
+            val keysToRemove = slots.map { it.key }.toSet()
+            val remaining = active.courses.filterKeys { it !in keysToRemove }
+            if (remaining.size == active.courses.size) active else active.copy(courses = remaining)
+        }
     }
 
     /**
@@ -485,7 +686,7 @@ object TimetableLogic {
     }
 
     /**
-     * 移除指定課程格的課程內容
+     * 移除目前學期指定課程格的課程內容
      */
     fun removeCourse(
         state: TimetableState,
@@ -493,45 +694,38 @@ object TimetableLogic {
         dayOfWeek: Int,
         nowMillis: Long = System.currentTimeMillis()
     ): TimetableState {
-        val periodCount = normalizePeriods(state.periods).size
-        if (!isValidCoordinate(periodIndex, dayOfWeek, periodCount)) return state
-        val key = cellKey(periodIndex, dayOfWeek)
-        if (key !in state.courses) return state
-        return state.copy(
-            courses = state.courses - key,
-            updatedAt = nowMillis,
-            syncPending = true
-        )
+        return updateActiveSemester(state, nowMillis) { active ->
+            val periodCount = normalizePeriods(active.periods).size
+            if (!isValidCoordinate(periodIndex, dayOfWeek, periodCount)) return@updateActiveSemester active
+            val key = cellKey(periodIndex, dayOfWeek)
+            if (key !in active.courses) return@updateActiveSemester active
+            active.copy(courses = active.courses - key)
+        }
     }
 
     /**
-     * 清空所有課程內容（保留使用者自訂的節數名稱、時間與列數）
+     * 清空目前學期所有課程內容（保留其他學期及本學期自訂節數、時間與列數）
      */
     fun clearAllCourses(
         state: TimetableState,
         nowMillis: Long = System.currentTimeMillis()
     ): TimetableState {
-        if (state.courses.isEmpty()) return state
-        return state.copy(
-            courses = emptyMap(),
-            updatedAt = nowMillis,
-            syncPending = true
-        )
+        return updateActiveSemester(state, nowMillis) { active ->
+            if (active.courses.isEmpty()) active else active.copy(courses = emptyMap())
+        }
     }
 
     /**
-     * 將目前所有列的節數與時間恢復為預設值（保留目前列數與所有既有課程）
+     * 將目前學期所有列的節數與時間恢復為預設值（保留列數、所有既有課程與其他學期）
      */
     fun resetPeriodsToDefault(
         state: TimetableState,
         nowMillis: Long = System.currentTimeMillis()
     ): TimetableState {
-        val currentCount = normalizePeriods(state.periods).size
-        return state.copy(
-            periods = defaultPeriods(currentCount),
-            updatedAt = nowMillis,
-            syncPending = true
-        )
+        return updateActiveSemester(state, nowMillis) { active ->
+            val currentCount = normalizePeriods(active.periods).size
+            active.copy(periods = defaultPeriods(currentCount))
+        }
     }
 
     /**
@@ -580,58 +774,51 @@ object TimetableLogic {
     fun weekdayShortLabel(dayOfWeek: Int): String {
         return WEEKDAY_SHORT_LABELS.getOrElse(dayOfWeek - 1) { "週一" }
     }
+
+    private fun updateActiveSemester(
+        state: TimetableState,
+        nowMillis: Long,
+        transform: (TimetableSemester) -> TimetableSemester
+    ): TimetableState {
+        val normalized = normalizeState(state)
+        val active = normalized.activeSemester
+        val updatedActive = transform(active)
+        if (updatedActive == active) return normalized
+        val updatedSemesters = normalized.semesters.map { semester ->
+            if (semester.id == active.id) updatedActive else semester
+        }
+        return normalized.copy(
+            semesters = updatedSemesters,
+            updatedAt = nowMillis,
+            syncPending = true
+        )
+    }
 }
 
 /**
- * 課表 R8 安全顯式 JSON／雲端 Payload 編解碼器（支援 1～15 列動態課表）
+ * 課表 R8 安全顯式 JSON／雲端 Payload 編解碼器（支援多學期與 1～15 列動態課表，完全向下相容舊單學期格式）
  *
  * 使用 Moshi 顯式 [JsonReader] 與 [JsonWriter] 避開反射與 R8 混淆風險。
  */
 object TimetableCodec {
 
     /**
-     * 將課表節次與課程資料序列化為 JSON 字串供 DataStore 持久化
+     * 將多學期課表狀態序列化為 JSON 字串供 DataStore 持久化
      */
-    fun encodeToJson(
-        periods: List<TimetablePeriod>,
-        courses: Map<String, TimetableCourse>
-    ): String {
-        val normalizedPeriods = TimetableLogic.normalizePeriods(periods)
-        val periodCount = normalizedPeriods.size
-        val sortedCourses = courses.values
-            .filter {
-                TimetableLogic.isValidCoordinate(it.periodIndex, it.dayOfWeek, periodCount) &&
-                    it.courseName.isNotBlank()
-            }
-            .sortedWith(compareBy<TimetableCourse> { it.periodIndex }.thenBy { it.dayOfWeek })
-
+    fun encodeStateToJson(state: TimetableState): String {
+        val normalized = TimetableLogic.normalizeState(state)
         val buffer = Buffer()
         JsonWriter.of(buffer).use { writer ->
             writer.beginObject()
-            writer.name("periods")
+            writer.name("activeSemesterId").value(normalized.activeSemesterId)
+            writer.name("semesters")
             writer.beginArray()
-            normalizedPeriods.forEach { period ->
+            normalized.semesters.forEach { semester ->
                 writer.beginObject()
-                writer.name("index").value(period.index.toLong())
-                writer.name("periodLabel").value(period.periodLabel)
-                writer.name("timeLabel").value(period.timeLabel)
-                writer.endObject()
-            }
-            writer.endArray()
-
-            writer.name("courses")
-            writer.beginArray()
-            sortedCourses.forEach { course ->
-                writer.beginObject()
-                writer.name("periodIndex").value(course.periodIndex.toLong())
-                writer.name("dayOfWeek").value(course.dayOfWeek.toLong())
-                writer.name("courseName").value(course.courseName)
-                writer.name("location").value(course.location)
-                writer.name("note").value(course.note)
-                writer.name("color").value(course.color)
-                if (course.groupId.isNotBlank()) {
-                    writer.name("groupId").value(course.groupId)
-                }
+                writer.name("id").value(semester.id)
+                writer.name("name").value(semester.name)
+                writer.name("createdAt").value(semester.createdAt)
+                writePeriodsAndCourses(writer, semester.periods, semester.courses)
                 writer.endObject()
             }
             writer.endArray()
@@ -641,62 +828,239 @@ object TimetableCodec {
     }
 
     /**
-     * 從 JSON 字串還原課表節次與課程資料；格式異常或空白時安全回傳預設 12 列空課表
+     * 從 JSON 字串還原多學期課表狀態：
+     * - 支援新版多學期格式（`semesters` + `activeSemesterId`）
+     * - 完整無損向下相容舊版單學期格式（頂層 `periods` + `courses` 自動升級為「第 1 學期」）
      */
-    fun decodeFromJson(rawJson: String?): Pair<List<TimetablePeriod>, Map<String, TimetableCourse>> {
+    fun decodeStateFromJson(rawJson: String?): TimetableState {
         if (rawJson.isNullOrBlank()) {
-            return TimetableLogic.defaultPeriods() to emptyMap()
+            return TimetableLogic.defaultState()
         }
         return try {
-            val parsedPeriods = mutableListOf<TimetablePeriod>()
-            val parsedCourses = linkedMapOf<String, TimetableCourse>()
+            var activeSemesterId: String? = null
+            val parsedSemesters = mutableListOf<TimetableSemester>()
+            val legacyPeriods = mutableListOf<TimetablePeriod>()
+            val legacyCourses = linkedMapOf<String, TimetableCourse>()
+
             val buffer = Buffer().writeUtf8(rawJson)
             JsonReader.of(buffer).use { reader ->
                 if (reader.peek() != JsonReader.Token.BEGIN_OBJECT) {
-                    return TimetableLogic.defaultPeriods() to emptyMap()
+                    return TimetableLogic.defaultState()
                 }
                 reader.beginObject()
                 while (reader.hasNext()) {
                     when (reader.nextName()) {
-                        "periods" -> readPeriodsArray(reader, parsedPeriods)
-                        "courses" -> readCoursesArray(reader, parsedCourses)
+                        "activeSemesterId" -> activeSemesterId = readNullableString(reader)
+                        "semesters" -> readSemestersArray(reader, parsedSemesters)
+                        "periods" -> readPeriodsArray(reader, legacyPeriods)
+                        "courses" -> readCoursesArray(reader, legacyCourses)
                         else -> reader.skipValue()
                     }
                 }
                 reader.endObject()
             }
-            val normalizedPeriods = TimetableLogic.normalizePeriods(parsedPeriods)
-            val validCourses = parsedCourses.filterValues { course ->
-                TimetableLogic.isValidCoordinate(course.periodIndex, course.dayOfWeek, normalizedPeriods.size)
+
+            if (parsedSemesters.isNotEmpty()) {
+                val resolvedActive = activeSemesterId?.takeIf { id ->
+                    parsedSemesters.any { it.id == id }
+                } ?: parsedSemesters.first().id
+                TimetableLogic.normalizeState(
+                    TimetableState(
+                        semesters = parsedSemesters,
+                        activeSemesterId = resolvedActive
+                    )
+                )
+            } else {
+                val normalizedPeriods = TimetableLogic.normalizePeriods(legacyPeriods)
+                val validCourses = legacyCourses.filterValues { course ->
+                    TimetableLogic.isValidCoordinate(course.periodIndex, course.dayOfWeek, normalizedPeriods.size)
+                }
+                val migrated = TimetableLogic.defaultSemester(
+                    periods = normalizedPeriods,
+                    courses = validCourses
+                )
+                TimetableState(
+                    semesters = listOf(migrated),
+                    activeSemesterId = migrated.id
+                )
             }
-            normalizedPeriods to validCourses
         } catch (_: Exception) {
-            TimetableLogic.defaultPeriods() to emptyMap()
+            TimetableLogic.defaultState()
         }
     }
 
     /**
-     * 轉換為 Google 雲端硬碟同步 Payload Map
+     * 向下相容單學期 JSON 編碼（供既有測試與呼叫端使用）
+     */
+    fun encodeToJson(
+        periods: List<TimetablePeriod>,
+        courses: Map<String, TimetableCourse>
+    ): String {
+        val single = TimetableLogic.defaultSemester(periods = periods, courses = courses)
+        return encodeStateToJson(
+            TimetableState(
+                semesters = listOf(single),
+                activeSemesterId = single.id
+            )
+        )
+    }
+
+    /**
+     * 向下相容單學期 JSON 解碼（回傳作用中學期的節次與課程）
+     */
+    fun decodeFromJson(rawJson: String?): Pair<List<TimetablePeriod>, Map<String, TimetableCourse>> {
+        val state = decodeStateFromJson(rawJson)
+        return state.periods to state.courses
+    }
+
+    /**
+     * 轉換為 Google 雲端硬碟同步 Payload Map（同時附帶多學期清單與作用中學期向下相容欄位）
      */
     fun toCloudPayload(state: TimetableState): Map<String, Any?> {
-        val normalizedPeriods = TimetableLogic.normalizePeriods(state.periods)
+        val normalized = TimetableLogic.normalizeState(state)
+        val active = normalized.activeSemester
+        return mapOf(
+            "activeSemesterId" to normalized.activeSemesterId,
+            "semesters" to normalized.semesters.map { semester ->
+                mapOf(
+                    "id" to semester.id,
+                    "name" to semester.name,
+                    "createdAt" to semester.createdAt,
+                    "periods" to periodsToPayloadList(semester.periods),
+                    "courses" to coursesToPayloadList(semester.periods, semester.courses)
+                )
+            },
+            // 保留頂層作用中學期欄位供舊版裝置向下相容讀取
+            "periods" to periodsToPayloadList(active.periods),
+            "courses" to coursesToPayloadList(active.periods, active.courses)
+        )
+    }
+
+    /**
+     * 從 Google 雲端硬碟同步 Payload Map 還原多學期課表狀態（同時相容舊單學期格式）
+     */
+    fun stateFromCloudPayload(payload: Map<String, Any?>): TimetableState {
+        val rawSemesters = payload["semesters"] as? Iterable<*>
+        if (rawSemesters != null) {
+            val parsedSemesters = mutableListOf<TimetableSemester>()
+            rawSemesters.forEach { entry ->
+                val map = entry as? Map<*, *> ?: return@forEach
+                val id = (map["id"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: UUID.randomUUID().toString()
+                val name = (map["name"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: TimetableLogic.DEFAULT_SEMESTER_NAME
+                val createdAt = (map["createdAt"] as? Number)?.toLong() ?: 0L
+                val periods = parsePeriodsPayload(map["periods"])
+                val courses = parseCoursesPayload(map["courses"], periods.size)
+                parsedSemesters.add(
+                    TimetableSemester(
+                        id = id,
+                        name = name,
+                        periods = periods,
+                        courses = courses,
+                        createdAt = createdAt
+                    )
+                )
+            }
+            if (parsedSemesters.isNotEmpty()) {
+                val activeId = (payload["activeSemesterId"] as? String)?.trim()
+                    ?.takeIf { id -> parsedSemesters.any { it.id == id } }
+                    ?: parsedSemesters.first().id
+                return TimetableLogic.normalizeState(
+                    TimetableState(
+                        semesters = parsedSemesters,
+                        activeSemesterId = activeId
+                    )
+                )
+            }
+        }
+
+        // 舊版單學期雲端快照無損轉換
+        val legacyPeriods = parsePeriodsPayload(payload["periods"])
+        val legacyCourses = parseCoursesPayload(payload["courses"], legacyPeriods.size)
+        val migrated = TimetableLogic.defaultSemester(
+            periods = legacyPeriods,
+            courses = legacyCourses
+        )
+        return TimetableState(
+            semesters = listOf(migrated),
+            activeSemesterId = migrated.id
+        )
+    }
+
+    /**
+     * 向下相容單學期雲端 Payload 解碼（回傳作用中學期的節次與課程）
+     */
+    fun fromCloudPayload(payload: Map<String, Any?>): Pair<List<TimetablePeriod>, Map<String, TimetableCourse>> {
+        val state = stateFromCloudPayload(payload)
+        return state.periods to state.courses
+    }
+
+    private fun writePeriodsAndCourses(
+        writer: JsonWriter,
+        periods: List<TimetablePeriod>,
+        courses: Map<String, TimetableCourse>
+    ) {
+        val normalizedPeriods = TimetableLogic.normalizePeriods(periods)
         val periodCount = normalizedPeriods.size
-        val sortedCourses = state.courses.values
+        val sortedCourses = courses.values
             .filter {
                 TimetableLogic.isValidCoordinate(it.periodIndex, it.dayOfWeek, periodCount) &&
                     it.courseName.isNotBlank()
             }
             .sortedWith(compareBy<TimetableCourse> { it.periodIndex }.thenBy { it.dayOfWeek })
 
-        return mapOf(
-            "periods" to normalizedPeriods.map { period ->
-                mapOf(
-                    "index" to period.index,
-                    "periodLabel" to period.periodLabel,
-                    "timeLabel" to period.timeLabel
-                )
-            },
-            "courses" to sortedCourses.map { course ->
+        writer.name("periods")
+        writer.beginArray()
+        normalizedPeriods.forEach { period ->
+            writer.beginObject()
+            writer.name("index").value(period.index.toLong())
+            writer.name("periodLabel").value(period.periodLabel)
+            writer.name("timeLabel").value(period.timeLabel)
+            writer.endObject()
+        }
+        writer.endArray()
+
+        writer.name("courses")
+        writer.beginArray()
+        sortedCourses.forEach { course ->
+            writer.beginObject()
+            writer.name("periodIndex").value(course.periodIndex.toLong())
+            writer.name("dayOfWeek").value(course.dayOfWeek.toLong())
+            writer.name("courseName").value(course.courseName)
+            writer.name("location").value(course.location)
+            writer.name("note").value(course.note)
+            writer.name("color").value(course.color)
+            if (course.groupId.isNotBlank()) {
+                writer.name("groupId").value(course.groupId)
+            }
+            writer.endObject()
+        }
+        writer.endArray()
+    }
+
+    private fun periodsToPayloadList(periods: List<TimetablePeriod>): List<Map<String, Any?>> {
+        return TimetableLogic.normalizePeriods(periods).map { period ->
+            mapOf(
+                "index" to period.index,
+                "periodLabel" to period.periodLabel,
+                "timeLabel" to period.timeLabel
+            )
+        }
+    }
+
+    private fun coursesToPayloadList(
+        periods: List<TimetablePeriod>,
+        courses: Map<String, TimetableCourse>
+    ): List<Map<String, Any?>> {
+        val periodCount = TimetableLogic.normalizePeriods(periods).size
+        return courses.values
+            .filter {
+                TimetableLogic.isValidCoordinate(it.periodIndex, it.dayOfWeek, periodCount) &&
+                    it.courseName.isNotBlank()
+            }
+            .sortedWith(compareBy<TimetableCourse> { it.periodIndex }.thenBy { it.dayOfWeek })
+            .map { course ->
                 mapOf(
                     "periodIndex" to course.periodIndex,
                     "dayOfWeek" to course.dayOfWeek,
@@ -707,15 +1071,11 @@ object TimetableCodec {
                     "groupId" to course.groupId
                 )
             }
-        )
     }
 
-    /**
-     * 從 Google 雲端硬碟同步 Payload Map 還原課表節次與課程
-     */
-    fun fromCloudPayload(payload: Map<String, Any?>): Pair<List<TimetablePeriod>, Map<String, TimetableCourse>> {
+    private fun parsePeriodsPayload(raw: Any?): List<TimetablePeriod> {
         val parsedPeriods = mutableListOf<TimetablePeriod>()
-        (payload["periods"] as? Iterable<*>)?.forEach { entry ->
+        (raw as? Iterable<*>)?.forEach { entry ->
             val map = entry as? Map<*, *> ?: return@forEach
             val idx = (map["index"] as? Number)?.toInt() ?: return@forEach
             if (idx !in 0 until TimetableLogic.MAX_PERIOD_COUNT) return@forEach
@@ -723,11 +1083,12 @@ object TimetableCodec {
             val timeLabel = (map["timeLabel"] as? String)?.trim().orEmpty()
             parsedPeriods.add(TimetablePeriod(index = idx, periodLabel = periodLabel, timeLabel = timeLabel))
         }
+        return TimetableLogic.normalizePeriods(parsedPeriods)
+    }
 
-        val normalizedPeriods = TimetableLogic.normalizePeriods(parsedPeriods)
-        val periodCount = normalizedPeriods.size
+    private fun parseCoursesPayload(raw: Any?, periodCount: Int): Map<String, TimetableCourse> {
         val parsedCourses = linkedMapOf<String, TimetableCourse>()
-        (payload["courses"] as? Iterable<*>)?.forEach { entry ->
+        (raw as? Iterable<*>)?.forEach { entry ->
             val map = entry as? Map<*, *> ?: return@forEach
             val periodIndex = (map["periodIndex"] as? Number)?.toInt() ?: return@forEach
             val dayOfWeek = (map["dayOfWeek"] as? Number)?.toInt() ?: return@forEach
@@ -748,8 +1109,53 @@ object TimetableCodec {
             )
             parsedCourses[course.key] = course
         }
+        return parsedCourses
+    }
 
-        return normalizedPeriods to parsedCourses
+    private fun readSemestersArray(reader: JsonReader, target: MutableList<TimetableSemester>) {
+        if (reader.peek() != JsonReader.Token.BEGIN_ARRAY) {
+            reader.skipValue()
+            return
+        }
+        reader.beginArray()
+        while (reader.hasNext()) {
+            if (reader.peek() != JsonReader.Token.BEGIN_OBJECT) {
+                reader.skipValue()
+                continue
+            }
+            var id: String? = null
+            var name: String? = null
+            var createdAt = 0L
+            val periods = mutableListOf<TimetablePeriod>()
+            val courses = linkedMapOf<String, TimetableCourse>()
+            reader.beginObject()
+            while (reader.hasNext()) {
+                when (reader.nextName()) {
+                    "id" -> id = readNullableString(reader)
+                    "name" -> name = readNullableString(reader)
+                    "createdAt" -> createdAt = readNullableLong(reader) ?: 0L
+                    "periods" -> readPeriodsArray(reader, periods)
+                    "courses" -> readCoursesArray(reader, courses)
+                    else -> reader.skipValue()
+                }
+            }
+            reader.endObject()
+
+            val normalizedPeriods = TimetableLogic.normalizePeriods(periods)
+            val validCourses = courses.filterValues { course ->
+                TimetableLogic.isValidCoordinate(course.periodIndex, course.dayOfWeek, normalizedPeriods.size)
+            }
+            target.add(
+                TimetableSemester(
+                    id = id?.trim()?.takeIf { it.isNotEmpty() } ?: UUID.randomUUID().toString(),
+                    name = name?.trim()?.takeIf { it.isNotEmpty() } ?: TimetableLogic.DEFAULT_SEMESTER_NAME,
+                    periods = normalizedPeriods,
+                    courses = validCourses,
+                    createdAt = createdAt
+                )
+            )
+        }
+        reader.endArray()
     }
 
     private fun readPeriodsArray(reader: JsonReader, target: MutableList<TimetablePeriod>) {

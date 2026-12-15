@@ -411,6 +411,18 @@ class CloudSyncManagerTest {
                 color = 0xFF4CAF50L,
                 updatedAt = 6000L
             )
+            val nextSemester = deviceA.timetablePreferences.addSemester(
+                name = "115-2 學期",
+                copyPeriodsFromActive = true,
+                updatedAt = 6500L
+            )
+            deviceA.timetablePreferences.upsertCourse(
+                periodIndex = 0,
+                dayOfWeek = 2,
+                courseName = "機率論",
+                location = "數學館 202",
+                updatedAt = 7000L
+            )
 
             val uploadResult = deviceA.syncManager.syncNow(isManual = true)
             assertTrue(uploadResult.succeeded)
@@ -419,9 +431,16 @@ class CloudSyncManagerTest {
             val downloadResult = deviceB.syncManager.syncNow(isManual = true)
             assertTrue(downloadResult.succeeded)
             val syncedOnB = deviceB.timetablePreferences.getTimetableOnce()
+            assertEquals(2, syncedOnB.semesters.size)
+            assertEquals(nextSemester.id, syncedOnB.activeSemesterId)
+            assertEquals("115-2 學期", syncedOnB.activeSemester.name)
             assertEquals("早自習", syncedOnB.periods[0].periodLabel)
             assertEquals("07:40-08:10", syncedOnB.periods[0].timeLabel)
-            val courseOnB = syncedOnB.getCourse(0, 1)
+            assertEquals("機率論", syncedOnB.getCourse(0, 2)?.courseName)
+
+            // 切回第 1 學期確認原學期資料亦同步完整
+            val firstOnB = syncedOnB.semesters.first { it.id != nextSemester.id }
+            val courseOnB = firstOnB.courses["0_1"]
             assertNotNull(courseOnB)
             assertEquals("線性代數", courseOnB?.courseName)
             assertEquals("數學館 101", courseOnB?.location)

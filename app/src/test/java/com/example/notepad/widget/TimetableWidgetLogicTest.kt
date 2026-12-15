@@ -127,5 +127,14 @@ class TimetableWidgetLogicTest {
             WidgetDeepLink.OpenTimetableTab,
             QuickNoteWidgetContract.parseWidgetDeepLink(QuickNoteWidgetContract.ACTION_OPEN_TIMETABLE_TAB)
         )
+
+        // 多學期時整週模式標題顯示目前學期名稱，切換學期即呈現對應學期課程
+        var multiState = TimetableLogic.defaultState()
+        multiState = TimetableLogic.upsertCourse(multiState, 0, 1, "上學期微積分")
+        multiState = TimetableLogic.addSemester(multiState, "115-2 學期", newId = "sem-next")
+        multiState = TimetableLogic.upsertCourse(multiState, 0, 1, "下學期線代")
+        val resolvedNext = TimetableWidgetLogic.resolveWidgetState(multiState, TimetableWidgetMode.WEEK, todayWeekday = 1)
+        assertEquals("115-2 學期", resolvedNext.headerTitle)
+        assertEquals("下學期線代", resolvedNext.weekRows[0].cells[0]?.courseName)
     }
 }

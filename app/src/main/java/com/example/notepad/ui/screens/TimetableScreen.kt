@@ -1,6 +1,7 @@
 package com.example.notepad.ui.screens
 
 import android.app.TimePickerDialog
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,12 +15,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.DriveFileRenameOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,6 +45,7 @@ import androidx.compose.ui.window.Dialog
 import com.example.notepad.data.local.entity.TimetableCourse
 import com.example.notepad.data.local.entity.TimetableLogic
 import com.example.notepad.data.local.entity.TimetablePeriod
+import com.example.notepad.data.local.entity.TimetableSemester
 import com.example.notepad.data.local.entity.TimetableSlot
 import com.example.notepad.data.local.entity.TimetableState
 import com.example.notepad.data.preferences.TimetablePreferences
@@ -61,12 +70,11 @@ private data class PendingCourseRemoval(
 )
 
 /**
- * 可動態增減列數（1～15 列 × 7 欄）之每週課表主畫面（置於「待辦」與「月曆」之間）
+ * 支援多學期切換、1～15 列動態增減與檢視／編輯鎖定模式之每週課表主畫面（置於「待辦」與「月曆」之間）
  *
- * - 固定 7 欄：第 1 欄「節數」、第 2 欄「時間」（點擊皆可自由更改或刪除此列）、第 3～7 欄「星期一～星期五」
- * - 支援自由新增／減少節次列（預設 12 列，範圍 1～15 列），刪列前一律二次確認並自動遞補下方課程
- * - 一屏完整顯示全部 7 欄免左右滑動，表頭固定於頂部、節次內容支援流暢垂直捲動
- * - 每格課程支援自訂名稱、教室／地點、教師／備註與底色（自動套用 WCAG 高對比字色）
+ * - 支援建立並保留多學期課表（不刪除當學期即可新增下學期課表，並隨時切換、重新命名或刪除）
+ * - 預設為「檢視模式」防誤觸：不能直接點擊課表修改節數、時間或課程（點已有課程僅顯示唯讀詳情）；
+ *   須按下頂部「編輯」鍵後才解鎖所有編輯、多節選課與增減列操作，按「完成」即鎖回檢視模式
  */
 @Composable
 fun TimetableScreen(
@@ -80,11 +88,21 @@ fun TimetableScreen(
     val timetableState by timetablePreferences.timetableFlow.collectAsState(
         initial = TimetableLogic.defaultState()
     )
+    val activeSemester = timetableState.activeSemester
     val todayWeekday = remember { TimetableLogic.currentWeekdayIndex() }
     val periodCount = timetableState.periods.size
     val canAddRow = periodCount < TimetableLogic.MAX_PERIOD_COUNT
     val canRemoveRow = periodCount > TimetableLogic.MIN_PERIOD_COUNT
 
+    // 預設鎖定為檢視模式，需按下「編輯」鍵才能更動課表內容
+    var isEditMode by remember { mutableStateOf(false) }
+
+    var showSemesterMenu by remember { mutableStateOf(false) }
+    var showAddSemesterDialog by remember { mutableStateOf(false) }
+    var renamingSemester by remember { mutableStateOf<TimetableSemester?>(null) }
+    var pendingDeleteSemester by remember { mutableStateOf<TimetableSemester?>(null) }
+
+    var viewingCourse by remember { mutableStateOf<TimetableCourse?>(null) }
     var editingPeriod by remember { mutableStateOf<TimetablePeriod?>(null) }
     var editingCell by remember { mutableStateOf<Pair<TimetablePeriod, Int>?>(null) }
     var pendingCourseRemoval by remember { mutableStateOf<PendingCourseRemoval?>(null) }
@@ -94,9 +112,15 @@ fun TimetableScreen(
     var showConfirmResetPeriods by remember { mutableStateOf(false) }
 
     val gridBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    val cardBorderColor = if (isEditMode) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
+    } else {
+        gridBorderColor
+    }
     val surfaceColor = MaterialTheme.colorScheme.surface
 
     fun handleAddRow() {
+        if (!isEditMode) return
         if (!canAddRow) {
             showFeedback(context, "課表列數已達上限 ${TimetableLogic.MAX_PERIOD_COUNT} 列")
             return
@@ -124,7 +148,7 @@ fun TimetableScreen(
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // 頂部精簡狀態列與增減列控制工具列
+        // === 第 1 排：多學期切換選單 + 「編輯 / 完成」鎖定鍵 ===
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -132,146 +156,369 @@ fun TimetableScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // 左側：學期切換與管理下拉選單（檢視與編輯模式下皆可隨時切換學期）
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = "${periodCount}/${TimetableLogic.MAX_PERIOD_COUNT} 列",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)
-                ) {
-                    Text(
-                        text = "已排 ${timetableState.courses.size} 堂",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                // 減少最末列按鈕
-                FilledTonalIconButton(
-                    onClick = {
-                        timetableState.periods.lastOrNull()?.let { lastPeriod ->
-                            pendingDeletePeriod = lastPeriod
-                        }
-                    },
-                    enabled = canRemoveRow,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Remove,
-                        contentDescription = "減少一列",
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-
-                // 新增一列按鈕（上限 15 列）
-                FilledTonalButton(
-                    onClick = { handleAddRow() },
-                    enabled = canAddRow,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                    modifier = Modifier.height(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
-                    Text("加列", style = MaterialTheme.typography.labelMedium)
-                }
-
                 Box {
-                    IconButton(
-                        onClick = { showOverflowMenu = true },
-                        modifier = Modifier.size(32.dp)
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showSemesterMenu = true },
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = "課表更多操作",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.School,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = activeSemester.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 128.dp)
+                            )
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = "切換或管理學期",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
+
                     DropdownMenu(
-                        expanded = showOverflowMenu,
-                        onDismissRequest = { showOverflowMenu = false }
+                        expanded = showSemesterMenu,
+                        onDismissRequest = { showSemesterMenu = false }
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("重設預設節數與時間") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.RestartAlt,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            onClick = {
-                                showOverflowMenu = false
-                                showConfirmResetPeriods = true
-                            }
-                        )
+                        timetableState.semesters.forEach { semester ->
+                            val isSelected = semester.id == activeSemester.id
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = semester.name,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            }
+                                        )
+                                        Text(
+                                            text = "(${semester.courses.size}堂)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                },
+                                leadingIcon = {
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = "目前學期",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    } else {
+                                        Spacer(modifier = Modifier.size(18.dp))
+                                    }
+                                },
+                                onClick = {
+                                    showSemesterMenu = false
+                                    if (!isSelected) {
+                                        coroutineScope.launch {
+                                            try {
+                                                timetablePreferences.selectSemester(semester.id)
+                                                onTimetableChanged()
+                                                showFeedback(context, "已切換至「${semester.name}」")
+                                            } catch (e: Exception) {
+                                                showFeedback(context, "切換學期失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                        }
+
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = "清空全部課程",
-                                    color = if (timetableState.courses.isNotEmpty()) {
-                                        MaterialTheme.colorScheme.error
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                    }
+                                    text = "新增學期課表",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             },
-                            enabled = timetableState.courses.isNotEmpty(),
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.DeleteSweep,
+                                    imageVector = Icons.Default.Add,
                                     contentDescription = null,
-                                    tint = if (timetableState.courses.isNotEmpty()) {
-                                        MaterialTheme.colorScheme.error
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                    },
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
                             onClick = {
-                                showOverflowMenu = false
-                                showConfirmClearAll = true
+                                showSemesterMenu = false
+                                showAddSemesterDialog = true
                             }
                         )
+
+                        DropdownMenuItem(
+                            text = { Text("重新命名目前學期") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.DriveFileRenameOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showSemesterMenu = false
+                                renamingSemester = activeSemester
+                            }
+                        )
+
+                        if (timetableState.semesters.size > 1) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "刪除目前學期",
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showSemesterMenu = false
+                                    pendingDeleteSemester = activeSemester
+                                }
+                            )
+                        }
+                    }
+                }
+
+                if (!isEditMode) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                    ) {
+                        Text(
+                            text = "已排 ${timetableState.courses.size} 堂",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            // 右側：檢視／編輯切換按鈕（未按編輯鍵時課表為唯讀鎖定狀態）
+            if (isEditMode) {
+                Button(
+                    onClick = {
+                        isEditMode = false
+                        showFeedback(context, "已結束課表編輯模式")
+                    },
+                    colors = AppButtonThemeDefaults.filledColors(),
+                    border = AppButtonThemeDefaults.filledBorder(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    modifier = Modifier.height(34.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("完成", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                FilledTonalButton(
+                    onClick = {
+                        isEditMode = true
+                        showFeedback(context, "已進入編輯模式，點擊節數／時間或課程格即可修改")
+                    },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    modifier = Modifier.height(34.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("編輯", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        // === 第 2 排（僅編輯模式展開）：列數調整（- 減列 / + 加列）與重設／清空選單 ===
+        AnimatedVisibility(visible = isEditMode) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "編輯中・${periodCount}/${TimetableLogic.MAX_PERIOD_COUNT} 列・已排 ${timetableState.courses.size} 堂",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "點擊節數／時間或課程格修改內容",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FilledTonalIconButton(
+                            onClick = {
+                                timetableState.periods.lastOrNull()?.let { lastPeriod ->
+                                    pendingDeletePeriod = lastPeriod
+                                }
+                            },
+                            enabled = canRemoveRow,
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Remove,
+                                contentDescription = "減少一列",
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+
+                        FilledTonalButton(
+                            onClick = { handleAddRow() },
+                            enabled = canAddRow,
+                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
+                            modifier = Modifier.height(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(2.dp))
+                            Text("加列", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        }
+
+                        Box {
+                            IconButton(
+                                onClick = { showOverflowMenu = true },
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = "本學期課表更多操作",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showOverflowMenu,
+                                onDismissRequest = { showOverflowMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("重設本學期節數與時間") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.RestartAlt,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        showConfirmResetPeriods = true
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "清空本學期課程",
+                                            color = if (timetableState.courses.isNotEmpty()) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                            }
+                                        )
+                                    },
+                                    enabled = timetableState.courses.isNotEmpty(),
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.DeleteSweep,
+                                            contentDescription = null,
+                                            tint = if (timetableState.courses.isNotEmpty()) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                            },
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        showConfirmClearAll = true
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // 主體 N×7 課表卡片（固定表頭 + 可動態增減至 15 列之垂直捲動格線）
+        // === 主體 N×7 課表卡片（固定表頭 + 可動態增減至 15 列之垂直捲動格線） ===
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
             shape = RoundedCornerShape(16.dp),
             color = surfaceColor,
-            border = BorderStroke(1.dp, gridBorderColor),
+            border = BorderStroke(if (isEditMode) 1.5.dp else 1.dp, cardBorderColor),
             shadowElevation = 1.dp
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -292,57 +539,74 @@ fun TimetableScreen(
                 ) {
                     items(
                         items = timetableState.periods,
-                        key = { period -> period.index }
+                        key = { period -> "${activeSemester.id}_${period.index}" }
                     ) { period ->
                         TimetablePeriodRow(
                             period = period,
                             timetableState = timetableState,
                             todayWeekday = todayWeekday,
+                            isEditMode = isEditMode,
                             borderColor = gridBorderColor,
-                            onPeriodClick = { editingPeriod = period },
-                            onCellClick = { dayOfWeek -> editingCell = period to dayOfWeek }
+                            onPeriodClick = {
+                                if (isEditMode) {
+                                    editingPeriod = period
+                                }
+                            },
+                            onCellClick = { dayOfWeek ->
+                                if (isEditMode) {
+                                    editingCell = period to dayOfWeek
+                                } else {
+                                    timetableState.getCourse(period.index, dayOfWeek)?.let { course ->
+                                        viewingCourse = course
+                                    }
+                                }
+                            }
                         )
-                        HorizontalDivider(thickness = 0.6.dp, color = gridBorderColor)
+                        if (isEditMode || period.index < timetableState.periods.lastIndex) {
+                            HorizontalDivider(thickness = 0.6.dp, color = gridBorderColor)
+                        }
                     }
 
-                    // 表格底部快速新增列或上限提示
-                    item(key = "timetable_footer_row") {
-                        if (canAddRow) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { handleAddRow() }
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f))
-                                    .padding(vertical = 12.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "新增第 ${periodCount + 1} 列（上限 ${TimetableLogic.MAX_PERIOD_COUNT} 列）",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "已達最大列數上限（${TimetableLogic.MAX_PERIOD_COUNT} 列），點擊節數或時間可編輯或刪除該列",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline
-                                )
+                    // 表格底部快速新增列（僅於編輯模式顯示，檢視模式維持清爽不誤觸）
+                    if (isEditMode) {
+                        item(key = "timetable_footer_row") {
+                            if (canAddRow) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { handleAddRow() }
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f))
+                                        .padding(vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "新增第 ${periodCount + 1} 列（上限 ${TimetableLogic.MAX_PERIOD_COUNT} 列）",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "已達最大列數上限（${TimetableLogic.MAX_PERIOD_COUNT} 列），點擊節數或時間可編輯或刪除該列",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.outline
+                                    )
+                                }
                             }
                         }
                     }
@@ -351,7 +615,92 @@ fun TimetableScreen(
         }
     }
 
-    // --- 對話框：自由編輯節數與時間（含刪除此列選項） ---
+    // --- 唯讀對話框（檢視模式點擊課程格僅顯示詳情，不可直接編輯） ---
+    viewingCourse?.let { course ->
+        CourseDetailReadOnlyDialog(
+            timetableState = timetableState,
+            course = course,
+            onDismiss = { viewingCourse = null }
+        )
+    }
+
+    // --- 對話框：新增下學期／新學期課表（保留既有學期不刪除） ---
+    if (showAddSemesterDialog) {
+        AddSemesterDialog(
+            suggestedName = TimetableLogic.suggestNextSemesterName(timetableState.semesters),
+            activeSemesterName = activeSemester.name,
+            existingSemesters = timetableState.semesters,
+            onDismiss = { showAddSemesterDialog = false },
+            onCreate = { name, copyPeriods ->
+                coroutineScope.launch {
+                    try {
+                        val created = timetablePreferences.addSemester(
+                            name = name,
+                            copyPeriodsFromActive = copyPeriods
+                        )
+                        onTimetableChanged()
+                        showFeedback(context, "已新增並切換至「${created.name}」（原學期已完整保留）")
+                        showAddSemesterDialog = false
+                    } catch (e: Exception) {
+                        showFeedback(context, e.localizedMessage ?: "新增學期失敗")
+                    }
+                }
+            }
+        )
+    }
+
+    // --- 對話框：重新命名學期 ---
+    renamingSemester?.let { targetSemester ->
+        RenameSemesterDialog(
+            semester = targetSemester,
+            existingSemesters = timetableState.semesters,
+            onDismiss = { renamingSemester = null },
+            onRename = { newName ->
+                coroutineScope.launch {
+                    try {
+                        timetablePreferences.renameSemester(targetSemester.id, newName)
+                        onTimetableChanged()
+                        showFeedback(context, "已重新命名為「$newName」")
+                        renamingSemester = null
+                    } catch (e: Exception) {
+                        showFeedback(context, e.localizedMessage ?: "重新命名失敗")
+                    }
+                }
+            }
+        )
+    }
+
+    // --- 二次確認：刪除指定學期 ---
+    pendingDeleteSemester?.let { semesterToDelete ->
+        val label = buildString {
+            append("學期「${semesterToDelete.name}」")
+            if (semesterToDelete.courses.isNotEmpty()) {
+                append("（含 ${semesterToDelete.courses.size} 堂課程）")
+            }
+        }
+        ConfirmDeleteDialog(
+            itemName = label,
+            onConfirm = {
+                coroutineScope.launch {
+                    try {
+                        val deleted = timetablePreferences.deleteSemester(semesterToDelete.id)
+                        if (deleted) {
+                            onTimetableChanged()
+                            showFeedback(context, "已刪除學期「${semesterToDelete.name}」")
+                        } else {
+                            showFeedback(context, "至少需保留一個學期課表")
+                        }
+                        pendingDeleteSemester = null
+                    } catch (e: Exception) {
+                        showFeedback(context, "刪除學期失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                    }
+                }
+            },
+            onDismiss = { pendingDeleteSemester = null }
+        )
+    }
+
+    // --- 對話框：自由編輯節數與時間（僅編輯模式觸發） ---
     editingPeriod?.let { targetPeriod ->
         EditTimetablePeriodDialog(
             period = targetPeriod,
@@ -380,7 +729,7 @@ fun TimetableScreen(
         )
     }
 
-    // --- 對話框：新增／編輯課程（支援一門課同日與跨星期多選節次） ---
+    // --- 對話框：新增／編輯課程（僅編輯模式觸發，支援一門課同日與跨星期多選節次） ---
     editingCell?.let { (targetPeriod, dayOfWeek) ->
         val existingCourse = timetableState.getCourse(targetPeriod.index, dayOfWeek)
         val anchorSlot = TimetableSlot(periodIndex = targetPeriod.index, dayOfWeek = dayOfWeek)
@@ -503,16 +852,16 @@ fun TimetableScreen(
         )
     }
 
-    // --- 二次確認：清空全部課程 ---
+    // --- 二次確認：清空目前學期全部課程 ---
     if (showConfirmClearAll) {
         ConfirmDeleteDialog(
-            itemName = "全部 ${timetableState.courses.size} 堂課表課程（節數、時間與列數將保留）",
+            itemName = "「${activeSemester.name}」全部 ${timetableState.courses.size} 堂課程（其他學期及本學期節數時間將保留）",
             onConfirm = {
                 coroutineScope.launch {
                     try {
                         timetablePreferences.clearAllCourses()
                         onTimetableChanged()
-                        showFeedback(context, "已清空全部課程")
+                        showFeedback(context, "已清空「${activeSemester.name}」全部課程")
                         showConfirmClearAll = false
                     } catch (e: Exception) {
                         showFeedback(context, "清空失敗: ${e.localizedMessage ?: "發生錯誤"}")
@@ -523,12 +872,14 @@ fun TimetableScreen(
         )
     }
 
-    // --- 二次確認：重設目前各列預設節數與時間 ---
+    // --- 二次確認：重設目前學期預設節數與時間 ---
     if (showConfirmResetPeriods) {
         AlertDialog(
             onDismissRequest = { showConfirmResetPeriods = false },
             title = { Text("重設預設節數與時間", fontWeight = FontWeight.Bold) },
-            text = { Text("確定要將目前 $periodCount 列的「節數」與「時間」恢復為預設課表設定嗎？已排入的課程將完整保留。") },
+            text = {
+                Text("確定要將「${activeSemester.name}」目前 $periodCount 列的「節數」與「時間」恢復為預設設定嗎？已排入的課程與其他學期將完整保留。")
+            },
             confirmButton = {
                 Button(
                     onClick = {
@@ -536,7 +887,7 @@ fun TimetableScreen(
                             try {
                                 timetablePreferences.resetPeriodsToDefault()
                                 onTimetableChanged()
-                                showFeedback(context, "已恢復預設節數與時間")
+                                showFeedback(context, "已恢復「${activeSemester.name}」預設節數與時間")
                                 showConfirmResetPeriods = false
                             } catch (e: Exception) {
                                 showFeedback(context, "重設失敗: ${e.localizedMessage ?: "發生錯誤"}")
@@ -635,6 +986,7 @@ private fun TimetablePeriodRow(
     period: TimetablePeriod,
     timetableState: TimetableState,
     todayWeekday: Int?,
+    isEditMode: Boolean,
     borderColor: Color,
     onPeriodClick: () -> Unit,
     onCellClick: (dayOfWeek: Int) -> Unit
@@ -650,13 +1002,13 @@ private fun TimetablePeriodRow(
             .heightIn(min = 62.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 第 1 欄：節數（點擊可自由修改或刪除此列）
+        // 第 1 欄：節數（僅編輯模式可點擊修改或刪除此列）
         Box(
             modifier = Modifier
                 .width(COL_PERIOD_WIDTH)
                 .fillMaxHeight()
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
-                .clickable(onClick = onPeriodClick)
+                .then(if (isEditMode) Modifier.clickable(onClick = onPeriodClick) else Modifier)
                 .padding(horizontal = 2.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -674,19 +1026,19 @@ private fun TimetablePeriodRow(
 
         VerticalDivider(thickness = 0.6.dp, color = borderColor)
 
-        // 第 2 欄：時間（點擊可自由修改或刪除此列）
+        // 第 2 欄：時間（僅編輯模式可點擊修改或刪除此列）
         Box(
             modifier = Modifier
                 .width(COL_TIME_WIDTH)
                 .fillMaxHeight()
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.16f))
-                .clickable(onClick = onPeriodClick)
+                .then(if (isEditMode) Modifier.clickable(onClick = onPeriodClick) else Modifier)
                 .padding(horizontal = 2.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
             if (startTimeLine.isEmpty()) {
                 Text(
-                    text = "時間",
+                    text = if (isEditMode) "時間" else "",
                     fontSize = 9.sp,
                     color = MaterialTheme.colorScheme.outline,
                     textAlign = TextAlign.Center
@@ -729,6 +1081,7 @@ private fun TimetablePeriodRow(
             TimetableCourseCell(
                 course = course,
                 isTodayColumn = isTodayColumn,
+                isEditMode = isEditMode,
                 onClick = { onCellClick(dayOfWeek) },
                 modifier = Modifier
                     .weight(1f)
@@ -742,6 +1095,7 @@ private fun TimetablePeriodRow(
 private fun TimetableCourseCell(
     course: TimetableCourse?,
     isTodayColumn: Boolean,
+    isEditMode: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -750,11 +1104,13 @@ private fun TimetableCourseCell(
     } else {
         Color.Transparent
     }
+    // 檢視模式下：空白格不可點擊（避免誤觸），已有課程格點擊僅開啟唯讀詳情；編輯模式下全格皆可點擊編輯
+    val cellClickable = isEditMode || course != null
 
     Box(
         modifier = modifier
             .background(emptyBg)
-            .clickable(onClick = onClick)
+            .then(if (cellClickable) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(2.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -803,6 +1159,329 @@ private fun TimetableCourseCell(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 檢視模式唯讀課程詳情對話框（僅供檢視完整時段、教室與備註，如需修改須按下課表上方「編輯」鍵）
+ */
+@Composable
+private fun CourseDetailReadOnlyDialog(
+    timetableState: TimetableState,
+    course: TimetableCourse,
+    onDismiss: () -> Unit
+) {
+    val relatedSlots = remember(timetableState, course) {
+        TimetableLogic.findRelatedSlots(timetableState, course)
+    }
+    val slotsSummary = remember(timetableState.periods, relatedSlots) {
+        TimetableLogic.formatSelectedSlotsSummary(timetableState.periods, relatedSlots)
+    }
+    val headerBg = Color(course.color)
+    val headerTextColor = ColorContrastUtils.bestOnBackgroundColor(headerBg)
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // 課程主題色橫幅
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(headerBg)
+                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = course.courseName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = headerTextColor
+                        )
+                        Text(
+                            text = "${timetableState.activeSemester.name} · 共 ${relatedSlots.size} 節",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = headerTextColor.copy(alpha = 0.88f)
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .padding(top = 1.dp)
+                        )
+                        Text(
+                            text = slotsSummary,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    if (course.location.isNotBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .padding(top = 1.dp)
+                            )
+                            Text(
+                                text = course.location,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+
+                    if (course.note.isNotBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Notes,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .padding(top = 1.dp)
+                            )
+                            Text(
+                                text = course.note,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "目前為檢視模式，若需修改或刪除課程請先點選課表上方「編輯」鍵。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        Button(
+                            onClick = onDismiss,
+                            colors = AppButtonThemeDefaults.filledColors(),
+                            border = AppButtonThemeDefaults.filledBorder()
+                        ) {
+                            Text("關閉")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 新增學期課表對話框（完整保留既有學期，並可選擇是否沿用目前學期之節數與時間）
+ */
+@Composable
+private fun AddSemesterDialog(
+    suggestedName: String,
+    activeSemesterName: String,
+    existingSemesters: List<TimetableSemester>,
+    onDismiss: () -> Unit,
+    onCreate: (name: String, copyPeriodsFromActive: Boolean) -> Unit
+) {
+    val context = LocalContext.current
+    var semesterName by remember(suggestedName) { mutableStateOf(suggestedName) }
+    var copyPeriods by remember { mutableStateOf(true) }
+    var nameError by remember { mutableStateOf<String?>(null) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "新增學期課表",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "原有的「$activeSemesterName」與其他學期課表將完整保留不會刪除",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                OutlinedTextField(
+                    value = semesterName,
+                    onValueChange = {
+                        semesterName = it
+                        nameError = null
+                    },
+                    label = { Text("新學期名稱 *") },
+                    placeholder = { Text("例如：115-2 學期、下學期、暑修") },
+                    isError = nameError != null,
+                    supportingText = nameError?.let { msg -> { Text(msg) } },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { copyPeriods = !copyPeriods }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = copyPeriods,
+                        onCheckedChange = { copyPeriods = it }
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Column {
+                        Text(
+                            text = "沿用目前學期的節數與時間設定",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = "僅複製節數與時間列，課程將為全新空白",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("取消")
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Button(
+                        onClick = {
+                            val validation = runCatching {
+                                TimetableLogic.requireValidSemesterName(semesterName, existingSemesters)
+                            }
+                            validation.onSuccess { validName ->
+                                onCreate(validName, copyPeriods)
+                            }.onFailure { err ->
+                                val msg = err.localizedMessage ?: "請輸入有效的學期名稱"
+                                nameError = msg
+                                showFeedback(context, msg)
+                            }
+                        },
+                        colors = AppButtonThemeDefaults.filledColors(),
+                        border = AppButtonThemeDefaults.filledBorder()
+                    ) {
+                        Text("建立並切換")
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 重新命名學期課表對話框
+ */
+@Composable
+private fun RenameSemesterDialog(
+    semester: TimetableSemester,
+    existingSemesters: List<TimetableSemester>,
+    onDismiss: () -> Unit,
+    onRename: (newName: String) -> Unit
+) {
+    val context = LocalContext.current
+    var semesterName by remember(semester) { mutableStateOf(semester.name) }
+    var nameError by remember { mutableStateOf<String?>(null) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "重新命名學期",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                OutlinedTextField(
+                    value = semesterName,
+                    onValueChange = {
+                        semesterName = it
+                        nameError = null
+                    },
+                    label = { Text("學期名稱 *") },
+                    isError = nameError != null,
+                    supportingText = nameError?.let { msg -> { Text(msg) } },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("取消")
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Button(
+                        onClick = {
+                            val validation = runCatching {
+                                TimetableLogic.requireValidSemesterName(
+                                    rawName = semesterName,
+                                    existingSemesters = existingSemesters,
+                                    excludeSemesterId = semester.id
+                                )
+                            }
+                            validation.onSuccess { validName ->
+                                onRename(validName)
+                            }.onFailure { err ->
+                                val msg = err.localizedMessage ?: "請輸入有效的學期名稱"
+                                nameError = msg
+                                showFeedback(context, msg)
+                            }
+                        },
+                        colors = AppButtonThemeDefaults.filledColors(),
+                        border = AppButtonThemeDefaults.filledBorder()
+                    ) {
+                        Text("儲存")
                     }
                 }
             }
@@ -1246,7 +1925,6 @@ private fun EditTimetableCourseDialog(
                                             }
                                         }
                                     }
-                                    // 末列不足 4 格時補白對齊
                                     repeat(4 - rowPeriods.size) {
                                         Spacer(modifier = Modifier.weight(1f))
                                     }
@@ -1263,7 +1941,6 @@ private fun EditTimetableCourseDialog(
                             )
                         }
 
-                        // 若勾選的時段已有其他課程，即時提示將覆蓋的內容
                         if (conflictingCourses.isNotEmpty()) {
                             val periodLabelByIndex = remember(timetableState.periods) {
                                 timetableState.periods.associate { it.index to it.periodLabel }
