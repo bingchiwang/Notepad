@@ -14,15 +14,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +37,7 @@ import androidx.compose.ui.window.Dialog
 import com.example.notepad.data.local.entity.TimetableCourse
 import com.example.notepad.data.local.entity.TimetableLogic
 import com.example.notepad.data.local.entity.TimetablePeriod
+import com.example.notepad.data.local.entity.TimetableSlot
 import com.example.notepad.data.local.entity.TimetableState
 import com.example.notepad.data.preferences.TimetablePreferences
 import com.example.notepad.ui.components.AppButtonThemeDefaults
@@ -46,6 +50,15 @@ import java.util.Locale
 
 private val COL_PERIOD_WIDTH = 38.dp
 private val COL_TIME_WIDTH = 50.dp
+
+/**
+ * 待二次確認清除之課程節次群組（支援單格清除或整門多節課清除）
+ */
+private data class PendingCourseRemoval(
+    val courseName: String,
+    val slots: Set<TimetableSlot>,
+    val confirmLabel: String
+)
 
 /**
  * 可動態增減列數（1～15 列 × 7 欄）之每週課表主畫面（置於「待辦」與「月曆」之間）
@@ -74,7 +87,7 @@ fun TimetableScreen(
 
     var editingPeriod by remember { mutableStateOf<TimetablePeriod?>(null) }
     var editingCell by remember { mutableStateOf<Pair<TimetablePeriod, Int>?>(null) }
-    var pendingDeleteCourse by remember { mutableStateOf<TimetableCourse?>(null) }
+    var pendingCourseRemoval by remember { mutableStateOf<PendingCourseRemoval?>(null) }
     var pendingDeletePeriod by remember { mutableStateOf<TimetablePeriod?>(null) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showConfirmClearAll by remember { mutableStateOf(false) }
@@ -367,40 +380,64 @@ fun TimetableScreen(
         )
     }
 
-    // --- 對話框：新增／編輯單一課程格 ---
+    // --- 對話框：新增／編輯課程（支援一門課同日與跨星期多選節次） ---
     editingCell?.let { (targetPeriod, dayOfWeek) ->
         val existingCourse = timetableState.getCourse(targetPeriod.index, dayOfWeek)
+        val anchorSlot = TimetableSlot(periodIndex = targetPeriod.index, dayOfWeek = dayOfWeek)
+        val originalSlots = remember(existingCourse, timetableState, anchorSlot) {
+            if (existingCourse != null) {
+                TimetableLogic.findRelatedSlots(timetableState, existingCourse)
+            } else {
+                emptySet()
+            }
+        }
         EditTimetableCourseDialog(
-            period = targetPeriod,
-            dayOfWeek = dayOfWeek,
+            timetableState = timetableState,
+            anchorPeriod = targetPeriod,
+            anchorDayOfWeek = dayOfWeek,
             existingCourse = existingCourse,
+            originalSlots = originalSlots,
             onDismiss = { editingCell = null },
-            onSave = { name, location, note, color ->
+            onSave = { selectedSlots, name, location, note, color ->
                 coroutineScope.launch {
                     try {
-                        timetablePreferences.upsertCourse(
-                            periodIndex = targetPeriod.index,
-                            dayOfWeek = dayOfWeek,
+                        timetablePreferences.upsertCourseSlots(
+                            selectedSlots = selectedSlots,
+                            originalSlots = originalSlots,
                             courseName = name,
                             location = location,
                             note = note,
-                            color = color
+                            color = color,
+                            groupId = existingCourse?.groupId.orEmpty()
                         )
                         onTimetableChanged()
-                        showFeedback(
-                            context,
-                            if (existingCourse == null) "已新增課程「$name」" else "已更新課程「$name」"
-                        )
+                        val msg = if (selectedSlots.size > 1) {
+                            "已將「$name」套用至 ${selectedSlots.size} 節課"
+                        } else if (existingCourse == null) {
+                            "已新增課程「$name」"
+                        } else {
+                            "已更新課程「$name」"
+                        }
+                        showFeedback(context, msg)
                         editingCell = null
                     } catch (e: Exception) {
                         showFeedback(context, "儲存課程失敗: ${e.localizedMessage ?: "發生錯誤"}")
                     }
                 }
             },
-            onRequestDelete = {
-                if (existingCourse != null) {
+            onRequestDeleteSlots = { slotsToDelete, deleteAllForCourse ->
+                if (existingCourse != null && slotsToDelete.isNotEmpty()) {
                     editingCell = null
-                    pendingDeleteCourse = existingCourse
+                    val label = if (deleteAllForCourse && slotsToDelete.size > 1) {
+                        "「${existingCourse.courseName}」全部 ${slotsToDelete.size} 節課"
+                    } else {
+                        "「${existingCourse.courseName}」（${TimetableLogic.weekdayShortLabel(dayOfWeek)} 節 ${targetPeriod.periodLabel}）"
+                    }
+                    pendingCourseRemoval = PendingCourseRemoval(
+                        courseName = existingCourse.courseName,
+                        slots = slotsToDelete,
+                        confirmLabel = label
+                    )
                 }
             }
         )
@@ -441,26 +478,28 @@ fun TimetableScreen(
         )
     }
 
-    // --- 二次確認：刪除單一課程 ---
-    pendingDeleteCourse?.let { courseToDelete ->
+    // --- 二次確認：刪除單格或整門多節課程 ---
+    pendingCourseRemoval?.let { removal ->
         ConfirmDeleteDialog(
-            itemName = courseToDelete.courseName,
+            itemName = removal.confirmLabel,
             onConfirm = {
                 coroutineScope.launch {
                     try {
-                        timetablePreferences.removeCourse(
-                            periodIndex = courseToDelete.periodIndex,
-                            dayOfWeek = courseToDelete.dayOfWeek
-                        )
+                        timetablePreferences.removeCourseSlots(removal.slots)
                         onTimetableChanged()
-                        showFeedback(context, "已清除課程「${courseToDelete.courseName}」")
-                        pendingDeleteCourse = null
+                        val msg = if (removal.slots.size > 1) {
+                            "已清除「${removal.courseName}」共 ${removal.slots.size} 節課"
+                        } else {
+                            "已清除課程「${removal.courseName}」"
+                        }
+                        showFeedback(context, msg)
+                        pendingCourseRemoval = null
                     } catch (e: Exception) {
                         showFeedback(context, "清除課程失敗: ${e.localizedMessage ?: "發生錯誤"}")
                     }
                 }
             },
-            onDismiss = { pendingDeleteCourse = null }
+            onDismiss = { pendingCourseRemoval = null }
         )
     }
 
@@ -956,31 +995,61 @@ private fun EditTimetablePeriodDialog(
 }
 
 /**
- * 新增或編輯單一課表課程格對話框
+ * 新增或編輯課表課程對話框（支援一門課同日與跨星期多選節次、編輯自動帶出同門課全部節次與衝突警示）
  */
 @Composable
 private fun EditTimetableCourseDialog(
-    period: TimetablePeriod,
-    dayOfWeek: Int,
+    timetableState: TimetableState,
+    anchorPeriod: TimetablePeriod,
+    anchorDayOfWeek: Int,
     existingCourse: TimetableCourse?,
+    originalSlots: Set<TimetableSlot>,
     onDismiss: () -> Unit,
-    onSave: (courseName: String, location: String, note: String, color: Long) -> Unit,
-    onRequestDelete: () -> Unit
+    onSave: (
+        selectedSlots: Set<TimetableSlot>,
+        courseName: String,
+        location: String,
+        note: String,
+        color: Long
+    ) -> Unit,
+    onRequestDeleteSlots: (slots: Set<TimetableSlot>, deleteAllForCourse: Boolean) -> Unit
 ) {
     val context = LocalContext.current
-    var courseName by remember(existingCourse, period.index, dayOfWeek) {
+    val anchorSlot = remember(anchorPeriod.index, anchorDayOfWeek) {
+        TimetableSlot(periodIndex = anchorPeriod.index, dayOfWeek = anchorDayOfWeek)
+    }
+    val initialSelected = remember(existingCourse, originalSlots, anchorSlot) {
+        if (originalSlots.isNotEmpty()) originalSlots else setOf(anchorSlot)
+    }
+
+    var activeDay by remember(anchorDayOfWeek) { mutableIntStateOf(anchorDayOfWeek) }
+    var selectedSlots by remember(initialSelected) { mutableStateOf(initialSelected) }
+    var courseName by remember(existingCourse, anchorSlot) {
         mutableStateOf(existingCourse?.courseName ?: "")
     }
-    var location by remember(existingCourse, period.index, dayOfWeek) {
+    var location by remember(existingCourse, anchorSlot) {
         mutableStateOf(existingCourse?.location ?: "")
     }
-    var note by remember(existingCourse, period.index, dayOfWeek) {
+    var note by remember(existingCourse, anchorSlot) {
         mutableStateOf(existingCourse?.note ?: "")
     }
-    var selectedColor by remember(existingCourse, period.index, dayOfWeek) {
+    var selectedColor by remember(existingCourse, anchorSlot) {
         mutableLongStateOf(existingCourse?.color ?: TimetableLogic.DEFAULT_COURSE_COLOR)
     }
     var nameError by remember { mutableStateOf<String?>(null) }
+    var slotsError by remember { mutableStateOf<String?>(null) }
+    var showDeleteChoiceMenu by remember { mutableStateOf(false) }
+
+    val selectedSummary = remember(timetableState.periods, selectedSlots) {
+        TimetableLogic.formatSelectedSlotsSummary(timetableState.periods, selectedSlots)
+    }
+    val conflictingCourses = remember(timetableState, selectedSlots, originalSlots) {
+        TimetableLogic.findConflictingCourses(
+            state = timetableState,
+            selectedSlots = selectedSlots,
+            excludedSlots = originalSlots
+        )
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -993,24 +1062,242 @@ private fun EditTimetableCourseDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = if (existingCourse == null) "新增課程" else "編輯課程",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                    val subtitle = buildString {
-                        append(TimetableLogic.weekdayFullLabel(dayOfWeek))
-                        append(" · 節數 ${period.periodLabel}")
-                        if (period.timeLabel.isNotBlank()) {
-                            append("（${period.timeLabel}）")
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "已選 ${selectedSlots.size} 節 · $selectedSummary",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+
+                // === 一門課多選節次區塊（同日與跨星期自由多選） ===
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+                    border = if (slotsError != null) {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                    } else null,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "選擇上課時段（可多選）",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "可切換星期跨天勾選",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        // 週一～週五切換列（顯示各日已選節數）
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            for (day in 1..TimetableLogic.DAY_COUNT) {
+                                val isCurrentDay = activeDay == day
+                                val daySelectedCount = selectedSlots.count { it.dayOfWeek == day }
+                                val dayLabel = if (daySelectedCount > 0) {
+                                    "${TimetableLogic.WEEKDAY_SINGLE_CHAR_LABELS[day - 1]}($daySelectedCount)"
+                                } else {
+                                    TimetableLogic.WEEKDAY_SHORT_LABELS[day - 1]
+                                }
+
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { activeDay = day },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = when {
+                                        isCurrentDay -> MaterialTheme.colorScheme.primary
+                                        daySelectedCount > 0 -> MaterialTheme.colorScheme.primaryContainer
+                                        else -> MaterialTheme.colorScheme.surface
+                                    },
+                                    border = if (!isCurrentDay) {
+                                        BorderStroke(
+                                            0.8.dp,
+                                            if (daySelectedCount > 0) {
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                            } else {
+                                                MaterialTheme.colorScheme.outlineVariant
+                                            }
+                                        )
+                                    } else null
+                                ) {
+                                    Text(
+                                        text = dayLabel,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isCurrentDay || daySelectedCount > 0) {
+                                            FontWeight.Bold
+                                        } else {
+                                            FontWeight.Medium
+                                        },
+                                        color = when {
+                                            isCurrentDay -> MaterialTheme.colorScheme.onPrimary
+                                            daySelectedCount > 0 -> MaterialTheme.colorScheme.onPrimaryContainer
+                                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // 當日 1～N 節多選網格（每列 4 格）
+                        val chunkedPeriods = remember(timetableState.periods) {
+                            timetableState.periods.chunked(4)
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            chunkedPeriods.forEach { rowPeriods ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    rowPeriods.forEach { period ->
+                                        val slot = TimetableSlot(period.index, activeDay)
+                                        val isSelected = slot in selectedSlots
+                                        val occupiedByOther = slot !in originalSlots &&
+                                            timetableState.getCourse(period.index, activeDay) != null
+
+                                        Surface(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable {
+                                                    slotsError = null
+                                                    selectedSlots = if (isSelected) {
+                                                        selectedSlots - slot
+                                                    } else {
+                                                        selectedSlots + slot
+                                                    }
+                                                },
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = when {
+                                                isSelected -> MaterialTheme.colorScheme.primaryContainer
+                                                occupiedByOther -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
+                                                else -> MaterialTheme.colorScheme.surface
+                                            },
+                                            border = BorderStroke(
+                                                width = if (isSelected) 1.5.dp else 0.8.dp,
+                                                color = when {
+                                                    isSelected -> MaterialTheme.colorScheme.primary
+                                                    occupiedByOther -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f)
+                                                    else -> MaterialTheme.colorScheme.outlineVariant
+                                                }
+                                            )
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 4.dp, vertical = 7.dp),
+                                                horizontalArrangement = Arrangement.Center,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                if (isSelected) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(2.dp))
+                                                }
+                                                Text(
+                                                    text = period.periodLabel,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = when {
+                                                        isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
+                                                        occupiedByOther -> MaterialTheme.colorScheme.onTertiaryContainer
+                                                        else -> MaterialTheme.colorScheme.onSurface
+                                                    },
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                    // 末列不足 4 格時補白對齊
+                                    repeat(4 - rowPeriods.size) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+
+                        slotsError?.let { err ->
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        // 若勾選的時段已有其他課程，即時提示將覆蓋的內容
+                        if (conflictingCourses.isNotEmpty()) {
+                            val periodLabelByIndex = remember(timetableState.periods) {
+                                timetableState.periods.associate { it.index to it.periodLabel }
+                            }
+                            val previewList = conflictingCourses.take(3).joinToString("、") { conflict ->
+                                val pLabel = periodLabelByIndex[conflict.periodIndex] ?: "${conflict.periodIndex + 1}"
+                                "${TimetableLogic.weekdayShortLabel(conflict.dayOfWeek)}節$pLabel「${conflict.courseName}」"
+                            }
+                            val moreSuffix = if (conflictingCourses.size > 3) " 等" else ""
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.8f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Warning,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = "儲存將覆蓋 ${conflictingCourses.size} 節既有課程：$previewList$moreSuffix",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                                    )
+                                }
+                            }
                         }
                     }
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
 
                 OutlinedTextField(
@@ -1065,19 +1352,57 @@ private fun EditTimetableCourseDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (existingCourse != null) {
-                        TextButton(
-                            onClick = onRequestDelete,
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteOutline,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("清除")
+                        Box {
+                            TextButton(
+                                onClick = {
+                                    if (originalSlots.size > 1) {
+                                        showDeleteChoiceMenu = true
+                                    } else {
+                                        onRequestDeleteSlots(setOf(anchorSlot), false)
+                                    }
+                                },
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("清除")
+                            }
+
+                            DropdownMenu(
+                                expanded = showDeleteChoiceMenu,
+                                onDismissRequest = { showDeleteChoiceMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            "僅清除此格（${TimetableLogic.weekdayShortLabel(anchorDayOfWeek)} 節 ${anchorPeriod.periodLabel}）"
+                                        )
+                                    },
+                                    onClick = {
+                                        showDeleteChoiceMenu = false
+                                        onRequestDeleteSlots(setOf(anchorSlot), false)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "清除整門課（全部 ${originalSlots.size} 節）",
+                                            color = MaterialTheme.colorScheme.error,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    },
+                                    onClick = {
+                                        showDeleteChoiceMenu = false
+                                        onRequestDeleteSlots(originalSlots, true)
+                                    }
+                                )
+                            }
                         }
                     } else {
                         Spacer(modifier = Modifier.width(1.dp))
@@ -1091,17 +1416,30 @@ private fun EditTimetableCourseDialog(
                         Button(
                             onClick = {
                                 val trimmedName = courseName.trim()
-                                if (trimmedName.isEmpty()) {
-                                    nameError = "課程名稱不得為空白"
-                                    showFeedback(context, "課程名稱不得為空白")
-                                } else {
-                                    onSave(trimmedName, location.trim(), note.trim(), selectedColor)
+                                when {
+                                    trimmedName.isEmpty() -> {
+                                        nameError = "課程名稱不得為空白"
+                                        showFeedback(context, "課程名稱不得為空白")
+                                    }
+                                    selectedSlots.isEmpty() -> {
+                                        slotsError = "請至少選擇一節上課時段"
+                                        showFeedback(context, "請至少選擇一節上課時段")
+                                    }
+                                    else -> {
+                                        onSave(
+                                            selectedSlots,
+                                            trimmedName,
+                                            location.trim(),
+                                            note.trim(),
+                                            selectedColor
+                                        )
+                                    }
                                 }
                             },
                             colors = AppButtonThemeDefaults.filledColors(),
                             border = AppButtonThemeDefaults.filledBorder()
                         ) {
-                            Text("儲存")
+                            Text(if (selectedSlots.size > 1) "儲存 (${selectedSlots.size}節)" else "儲存")
                         }
                     }
                 }

@@ -4,6 +4,16 @@
 
 ---
 
+## [1.23.0] - 2026-12-15
+### 新增與優化 (Added / Improved)
+- **課表一門課一次選擇多節課（支援同日與跨星期多選、`TimetableModels` / `TimetablePreferences` / `TimetableScreen`）**：
+  - 擴充 [TimetableModels.kt](app/src/main/java/com/example/notepad/data/local/entity/TimetableModels.kt) 新增 `TimetableSlot` 與選填欄位 `TimetableCourse.groupId`（完整向下相容舊資料與雲端同步快照），並實作 `findRelatedSlots`（`groupId` 精準匹配＋舊版欄位自動歸納）、`findConflictingCourses`、`upsertCourseSlots`、`removeCourseSlots` 與 `formatSelectedSlotsSummary`。
+  - 擴充 [TimetablePreferences.kt](app/src/main/java/com/example/notepad/data/preferences/TimetablePreferences.kt) 新增多節原子寫入 `upsertCourseSlots` 與批次清除 `removeCourseSlots`。
+  - 升級 [TimetableScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableScreen.kt) 之 `EditTimetableCourseDialog`：新增「週一～週五切換列（顯示每日已選節數）」與「當日 1～N 節多選格」，一門課可一次勾選同日多節或跨星期多節；編輯既有課程時自動帶出同門課全部節次供同步修改或增減節次，勾選已有其他課程的時段即時顯示覆蓋警示，清除時支援「僅清除此格」或「清除整門課（全部 N 節）」（均經二次確認）。
+- **測試覆蓋擴充**：擴充 [TimetableLogicAndCodecTest.kt](app/src/test/java/com/example/notepad/data/local/entity/TimetableLogicAndCodecTest.kt)（+1 項，達 9 項，驗證同日／跨日多選、群組編輯、衝突偵測、舊版相容歸納與多節持久化），全專案單元測試達 **25 個測試套件、136 項測試**（0 失敗、0 Lint `NewApi`/`ObsoleteSdkInt`/`UnusedResources`）。
+
+---
+
 ## [1.22.0] - 2026-12-14
 ### 新增與優化 (Added / Improved)
 - **課表列數自由增減（1～15 列上限，`TimetableModels` / `TimetablePreferences` / `TimetableScreen`）**：

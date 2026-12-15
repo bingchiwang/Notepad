@@ -89,7 +89,7 @@
 - 完整處理 Android 12+（`minSdk = 31`）三大通知頻道與權限：Android 13+ 動態申請 `POST_NOTIFICATIONS`，於 `AppSettingsDialog` 結合 `ON_RESUME` 即時檢查系統通知與 Android 12+ 精準鬧鐘（`canScheduleExactAlarms`）狀態，並提供系統音效頻道直達與一鍵發送測試通知。
 
 ### 3.4 每週課表（1～15 列動態增減）、離線農曆萬年曆、每日排程與番茄鐘
-- **可動態增減列數每週課表（`TimetableScreen` / `TimetablePreferences` / `TimetableLogic` / `TimetableCodec`）**：位於底部導覽「待辦」與「月曆」之間，採固定表頭一屏完整顯示 7 欄（第 1 欄「節數」、第 2 欄「時間」、第 3–7 欄「星期一～星期五」，自動淡色標註今日星期）搭配 **1～15 列（預設 12 列）** 自由增減與垂直捲動；支援頂部與底端一鍵加列、減列及編輯節次時刪除指定列（均附二次確認且自動遞補下方課程）；節數名稱與時間皆可點擊自由修改（亦內建起訖 `TimePickerDialog` 快捷填寫），課程格支援課程名稱、教室／地點、授課教師／備註與自訂底色（自動套用 WCAG 高對比字色與細邊框防護），並透過 `SyncEntityType.TIMETABLE` 納入 Google 雲端硬碟雙向同步及即時刷新桌面課表小工具。
+- **可動態增減列數每週課表（`TimetableScreen` / `TimetablePreferences` / `TimetableLogic` / `TimetableCodec`）**：位於底部導覽「待辦」與「月曆」之間，採固定表頭一屏完整顯示 7 欄（第 1 欄「節數」、第 2 欄「時間」、第 3–7 欄「星期一～星期五」，自動淡色標註今日星期）搭配 **1～15 列（預設 12 列）** 自由增減與垂直捲動；支援頂部與底端一鍵加列、減列及編輯節次時刪除指定列（均附二次確認且自動遞補下方課程）；節數名稱與時間皆可點擊自由修改（亦內建起訖 `TimePickerDialog` 快捷填寫）；課程編輯支援**一門課一次選擇多節課（同日與跨星期自由多選）**、編輯自動帶出同門課全部節次（透過 `groupId` 綁定並向下相容舊資料）同步修改／增減、覆蓋衝突即時警示、單格或整門課二次確認清除，以及課程名稱、教室／地點、授課教師／備註與自訂底色（自動套用 WCAG 高對比字色與細邊框防護），並透過 `SyncEntityType.TIMETABLE` 納入 Google 雲端硬碟雙向同步及即時刷新桌面課表小工具。
 - **離線農曆萬年曆（`LunarCalendarFacade` / `LunarCalendarEngine` / `SolarTermAstronomy` / `CalendarScreen`）**：支援 1900–2100 年全表校驗之農曆日、閏月（「閏X月」標示）、干支生肖、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）與台灣節慶演算，並連動當日記事、待辦與提醒項目。
 - **每日時間規畫與內嵌番茄鐘（`ScheduleScreen` / `PomodoroScreen`）**：於「時間規畫表」內整合「`⏰ 時間規畫`」與「`🍅 番茄鐘`」雙分頁，以日期切換檢視時間區塊、計算當日完成率進度條，並可一鍵將排程或待辦任務帶入番茄鐘（專注工作 25 分鐘、短暫休息 5 分鐘、深度休息 15 分鐘）自動寫入 `PomodoroRecord`。
 
@@ -161,7 +161,7 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **25 個測試類別、135 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **25 個測試類別、136 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -178,7 +178,7 @@
 13. `NoteDraftPreferencesTest`（1 項）：驗證未儲存記事草稿（含 `imagePaths`）保存、讀取與清除。
 14. `SyncConflictResolverTest`（8 項）：驗證 LWW 雙向合併與刪除墓碑衝突決策。
 15. `CloudSyncManagerTest`（6 項）：驗證本地優先上傳、雲端下載合併、離線恢復補傳、回收桶狀態／子任務與 12×7 課表跨裝置雙向同步及個人化設定同步。
-16. `TimetableLogicAndCodecTest`（8 項）：驗證預設 12 節課表、1～15 列動態增減與刪列課程自動遞補、自訂節數／時間編輯、課程新增檢核／清空／重設隔離、時間兩行拆行與星期索引、R8 安全 JSON／雲端 Payload 編解碼及 `TimetablePreferences` 持久化。
+16. `TimetableLogicAndCodecTest`（9 項）：驗證預設 12 節課表、1～15 列動態增減與刪列課程自動遞補、一門課同日／跨日多選節次與群組同步編輯／衝突偵測／批次清除、自訂節數／時間編輯、課程新增檢核／清空／重設隔離、時間兩行拆行與星期索引、R8 安全 JSON／雲端 Payload 編解碼及 `TimetablePreferences` 持久化。
 17. `GoogleDriveSyncPayloadSerializerTest`（2 項）：驗證 Google 雲端硬碟快照 JSON 之 64 位元整數、空值、各實體與墓碑來回序列化與異常防護。
 18. `GoogleDriveRemoteDataSourceTest`（2 項）：驗證 Google Drive `appDataFolder` 建立與增量更新合併保留未異動文件及 HTTP 401 提示。
 19. `ColorContrastUtilsTest`（5 項）：驗證 WCAG 對比度計算、同色防隱形文字翻轉、Hex 解析、6 款月曆樣式對比度與星期日紅字保持。

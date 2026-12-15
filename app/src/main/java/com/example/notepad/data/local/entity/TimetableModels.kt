@@ -4,6 +4,7 @@ import com.squareup.moshi.JsonReader
 import com.squareup.moshi.JsonWriter
 import okio.Buffer
 import java.util.Calendar
+import java.util.UUID
 
 /**
  * 課表單一節次列定義（第一欄「節數」與第二欄「時間」，皆可由使用者自由修改）
@@ -19,6 +20,17 @@ data class TimetablePeriod(
 )
 
 /**
+ * 課表單一時段座標（節次索引 0..N-1 × 星期 1..5）
+ */
+data class TimetableSlot(
+    val periodIndex: Int,
+    val dayOfWeek: Int
+) {
+    val key: String
+        get() = TimetableLogic.cellKey(periodIndex, dayOfWeek)
+}
+
+/**
  * 課表單一課程格子資料（對應 N×7 表格中星期一至星期五的單一節次）
  *
  * @property periodIndex 節次索引（0..periods.lastIndex）
@@ -27,6 +39,7 @@ data class TimetablePeriod(
  * @property location 教室或上課地點（選填）
  * @property note 授課教師或課程備註（選填）
  * @property color 課程格底色色碼（自動搭配 WCAG 高對比字色）
+ * @property groupId 同門多節課程群組識別碼（空字串代表舊版單格資料，編輯時將自動依欄位比對升級）
  */
 data class TimetableCourse(
     val periodIndex: Int,
@@ -34,10 +47,14 @@ data class TimetableCourse(
     val courseName: String,
     val location: String = "",
     val note: String = "",
-    val color: Long = TimetableLogic.DEFAULT_COURSE_COLOR
+    val color: Long = TimetableLogic.DEFAULT_COURSE_COLOR,
+    val groupId: String = ""
 ) {
     val key: String
         get() = TimetableLogic.cellKey(periodIndex, dayOfWeek)
+
+    val slot: TimetableSlot
+        get() = TimetableSlot(periodIndex = periodIndex, dayOfWeek = dayOfWeek)
 }
 
 /**
@@ -325,6 +342,149 @@ object TimetableLogic {
     }
 
     /**
+     * 找出與指定課程屬於「同一門課」的所有已排節次：
+     * - 若具 `groupId`，以相同 `groupId` 精準匹配
+     * - 若為舊版未設 `groupId` 之資料，改以相同（課程名稱、地點、備註、顏色）自動歸納
+     */
+    fun findRelatedSlots(
+        state: TimetableState,
+        anchorCourse: TimetableCourse
+    ): Set<TimetableSlot> {
+        val periodCount = normalizePeriods(state.periods).size
+        val matched = state.courses.values
+            .filter { candidate ->
+                isValidCoordinate(candidate.periodIndex, candidate.dayOfWeek, periodCount) &&
+                    if (anchorCourse.groupId.isNotBlank()) {
+                        candidate.groupId == anchorCourse.groupId
+                    } else {
+                        candidate.groupId.isBlank() &&
+                            candidate.courseName == anchorCourse.courseName &&
+                            candidate.location == anchorCourse.location &&
+                            candidate.note == anchorCourse.note &&
+                            candidate.color == anchorCourse.color
+                    }
+            }
+            .map { it.slot }
+            .toMutableSet()
+        if (isValidCoordinate(anchorCourse.periodIndex, anchorCourse.dayOfWeek, periodCount)) {
+            matched.add(anchorCourse.slot)
+        }
+        return matched
+    }
+
+    /**
+     * 檢查使用者勾選的節次集合中，哪些格子目前已有「其他不同課程」（將被覆蓋）
+     */
+    fun findConflictingCourses(
+        state: TimetableState,
+        selectedSlots: Set<TimetableSlot>,
+        excludedSlots: Set<TimetableSlot> = emptySet()
+    ): List<TimetableCourse> {
+        return selectedSlots
+            .asSequence()
+            .filter { it !in excludedSlots }
+            .mapNotNull { slot -> state.getCourse(slot.periodIndex, slot.dayOfWeek) }
+            .sortedWith(compareBy<TimetableCourse> { it.dayOfWeek }.thenBy { it.periodIndex })
+            .toList()
+    }
+
+    /**
+     * 一門課一次儲存至多個節次（支援同日與跨星期多選、編輯增減節次及群組識別綁定）：
+     * - 至少須選取 1 節課，且課程名稱不得為空白
+     * - 自動移除 `originalSlots - selectedSlots`（編輯時取消勾選之原節次）
+     * - 為本次選取的所有節次賦予統一 `groupId`
+     */
+    fun upsertCourseSlots(
+        state: TimetableState,
+        selectedSlots: Set<TimetableSlot>,
+        originalSlots: Set<TimetableSlot> = emptySet(),
+        courseName: String,
+        location: String = "",
+        note: String = "",
+        color: Long = DEFAULT_COURSE_COLOR,
+        groupId: String = "",
+        nowMillis: Long = System.currentTimeMillis()
+    ): TimetableState {
+        val periodCount = normalizePeriods(state.periods).size
+        val validSelected = selectedSlots.filter {
+            isValidCoordinate(it.periodIndex, it.dayOfWeek, periodCount)
+        }
+        require(validSelected.isNotEmpty()) { "請至少選擇一節上課時段" }
+        val validName = requireValidCourseName(courseName)
+        val cleanLocation = location.trim()
+        val cleanNote = note.trim()
+        val resolvedGroupId = groupId.trim().ifEmpty { UUID.randomUUID().toString() }
+
+        val updatedCourses = state.courses.toMutableMap()
+        // 移除本次編輯中取消勾選的原本同門課節次
+        originalSlots.forEach { slot ->
+            if (slot !in validSelected) {
+                updatedCourses.remove(slot.key)
+            }
+        }
+        // 寫入本次選取的全部節次
+        validSelected.forEach { slot ->
+            val course = TimetableCourse(
+                periodIndex = slot.periodIndex,
+                dayOfWeek = slot.dayOfWeek,
+                courseName = validName,
+                location = cleanLocation,
+                note = cleanNote,
+                color = color,
+                groupId = resolvedGroupId
+            )
+            updatedCourses[course.key] = course
+        }
+
+        return state.copy(
+            courses = updatedCourses,
+            updatedAt = nowMillis,
+            syncPending = true
+        )
+    }
+
+    /**
+     * 一次清除多個指定節次的課程（供單格清除或整門多節課批次清除使用）
+     */
+    fun removeCourseSlots(
+        state: TimetableState,
+        slots: Set<TimetableSlot>,
+        nowMillis: Long = System.currentTimeMillis()
+    ): TimetableState {
+        if (slots.isEmpty()) return state
+        val keysToRemove = slots.map { it.key }.toSet()
+        val remaining = state.courses.filterKeys { it !in keysToRemove }
+        if (remaining.size == state.courses.size) return state
+        return state.copy(
+            courses = remaining,
+            updatedAt = nowMillis,
+            syncPending = true
+        )
+    }
+
+    /**
+     * 將已選節次集合格式化為精簡可讀摘要（例如「週一 1、2 節 · 週三 3 節」）
+     */
+    fun formatSelectedSlotsSummary(
+        periods: List<TimetablePeriod>,
+        slots: Set<TimetableSlot>
+    ): String {
+        if (slots.isEmpty()) return "尚未選擇節次"
+        val periodLabelByIndex = periods.associate { it.index to it.periodLabel }
+        return slots
+            .groupBy { it.dayOfWeek }
+            .toSortedMap()
+            .entries
+            .joinToString(" · ") { (day, daySlots) ->
+                val labels = daySlots
+                    .sortedBy { it.periodIndex }
+                    .map { periodLabelByIndex[it.periodIndex] ?: "${it.periodIndex + 1}" }
+                    .joinToString("、")
+                "${weekdayShortLabel(day)} $labels 節"
+            }
+    }
+
+    /**
      * 移除指定課程格的課程內容
      */
     fun removeCourse(
@@ -469,6 +629,9 @@ object TimetableCodec {
                 writer.name("location").value(course.location)
                 writer.name("note").value(course.note)
                 writer.name("color").value(course.color)
+                if (course.groupId.isNotBlank()) {
+                    writer.name("groupId").value(course.groupId)
+                }
                 writer.endObject()
             }
             writer.endArray()
@@ -540,7 +703,8 @@ object TimetableCodec {
                     "courseName" to course.courseName,
                     "location" to course.location,
                     "note" to course.note,
-                    "color" to course.color
+                    "color" to course.color,
+                    "groupId" to course.groupId
                 )
             }
         )
@@ -572,13 +736,15 @@ object TimetableCodec {
             val location = (map["location"] as? String)?.trim().orEmpty()
             val note = (map["note"] as? String)?.trim().orEmpty()
             val color = (map["color"] as? Number)?.toLong() ?: TimetableLogic.DEFAULT_COURSE_COLOR
+            val groupId = (map["groupId"] as? String)?.trim().orEmpty()
             val course = TimetableCourse(
                 periodIndex = periodIndex,
                 dayOfWeek = dayOfWeek,
                 courseName = courseName,
                 location = location,
                 note = note,
-                color = color
+                color = color,
+                groupId = groupId
             )
             parsedCourses[course.key] = course
         }
@@ -640,6 +806,7 @@ object TimetableCodec {
             var location: String? = null
             var note: String? = null
             var color: Long? = null
+            var groupId: String? = null
             reader.beginObject()
             while (reader.hasNext()) {
                 when (reader.nextName()) {
@@ -649,6 +816,7 @@ object TimetableCodec {
                     "location" -> location = readNullableString(reader)
                     "note" -> note = readNullableString(reader)
                     "color" -> color = readNullableLong(reader)
+                    "groupId" -> groupId = readNullableString(reader)
                     else -> reader.skipValue()
                 }
             }
@@ -664,7 +832,8 @@ object TimetableCodec {
                     courseName = cleanName,
                     location = location?.trim().orEmpty(),
                     note = note?.trim().orEmpty(),
-                    color = color ?: TimetableLogic.DEFAULT_COURSE_COLOR
+                    color = color ?: TimetableLogic.DEFAULT_COURSE_COLOR,
+                    groupId = groupId?.trim().orEmpty()
                 )
                 target[course.key] = course
             }

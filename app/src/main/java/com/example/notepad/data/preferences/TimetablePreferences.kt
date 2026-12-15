@@ -12,6 +12,7 @@ import com.example.notepad.data.local.entity.TimetableCodec
 import com.example.notepad.data.local.entity.TimetableCourse
 import com.example.notepad.data.local.entity.TimetableLogic
 import com.example.notepad.data.local.entity.TimetablePeriod
+import com.example.notepad.data.local.entity.TimetableSlot
 import com.example.notepad.data.local.entity.TimetableState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -149,6 +150,50 @@ class TimetablePreferences(
                 location = location,
                 note = note,
                 color = color,
+                nowMillis = updatedAt
+            )
+        }
+    }
+
+    /**
+     * 一門課一次新增或更新多個上課節次（支援同日與跨星期多選、編輯同步調整節次與群組綁定）
+     */
+    suspend fun upsertCourseSlots(
+        selectedSlots: Set<TimetableSlot>,
+        originalSlots: Set<TimetableSlot> = emptySet(),
+        courseName: String,
+        location: String = "",
+        note: String = "",
+        color: Long = TimetableLogic.DEFAULT_COURSE_COLOR,
+        groupId: String = "",
+        updatedAt: Long = System.currentTimeMillis()
+    ) {
+        mutateState(updatedAt) { current ->
+            TimetableLogic.upsertCourseSlots(
+                state = current,
+                selectedSlots = selectedSlots,
+                originalSlots = originalSlots,
+                courseName = courseName,
+                location = location,
+                note = note,
+                color = color,
+                groupId = groupId,
+                nowMillis = updatedAt
+            )
+        }
+    }
+
+    /**
+     * 一次清除多個指定節次的課程（供單格或整門多節課清除使用）
+     */
+    suspend fun removeCourseSlots(
+        slots: Set<TimetableSlot>,
+        updatedAt: Long = System.currentTimeMillis()
+    ) {
+        mutateState(updatedAt) { current ->
+            TimetableLogic.removeCourseSlots(
+                state = current,
+                slots = slots,
                 nowMillis = updatedAt
             )
         }

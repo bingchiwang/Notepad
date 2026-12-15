@@ -35,7 +35,7 @@
   * **Room Database v8 (`2.8.4`)**：包含 `Note`（含回收桶 `deletedAt` 與圖片附件 `imagePaths`）、`Category`、`ToDo`（含子任務 `subtasks`）、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6`、`MIGRATION_6_7` 與 `MIGRATION_7_8`）。
   * **DataStore Preferences (`1.2.1`)**：包含 `ThemePreferences`、`NotificationPreferences`、`NoteDraftPreferences`、`TimetablePreferences`、`SyncPreferences`。
 * **雲端服務 (Cloud Backend)**：Google Play Services Auth (`21.3.0`) + OkHttp (`5.3.2`) + Moshi (`1.15.2`) + Google Drive REST v3 (`appDataFolder`)
-* **品質驗證與 CI/CD**：25 個單元測試套件（135 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
+* **品質驗證與 CI/CD**：25 個單元測試套件（136 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
 
 ---
 
@@ -438,6 +438,17 @@
 - **驗收標準 (Acceptance Criteria):**
   - 課表支援 1～15 列自由增減與刪列遞補，桌面課表小工具支援整週／今日雙模式切換、擬真預覽與即時刷新
   - `./gradlew test build`（135 項測試）、R8 Release、APK 簽章驗證通過並同步更新全部五份文件透過 SSH 推送至 GitHub
+
+### Task_40_MultiSlotTimetableCourseSelection: 實作課表一門課一次選擇多節課（支援同日與跨星期多選、編輯自動帶出同門課全部節次與衝突警示）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 擴充 `TimetableModels.kt` 新增 `TimetableSlot` 與選填欄位 `TimetableCourse.groupId`（JSON 與雲端 Payload 完整向下相容），實作 `findRelatedSlots`、`findConflictingCourses`、`upsertCourseSlots`、`removeCourseSlots` 與 `formatSelectedSlotsSummary`。
+  - 擴充 `TimetablePreferences.kt` 新增多節原子寫入 `upsertCourseSlots` 與批次清除 `removeCourseSlots`。
+  - 升級 `TimetableScreen.kt` 之 `EditTimetableCourseDialog` 加入「週一～週五切換列（顯示每日已選節數）＋當日 1～N 節多選網格」、既有課程自動帶出全節次同步編輯、覆蓋衝突即時警示與「僅清除此格／清除整門課」二次確認選單。
+  - 擴充 `TimetableLogicAndCodecTest`（+1 項，達 9 項），全專案達 **25 套件、136 項單元測試** 0 失敗、0 Lint 錯誤。
+- **驗收標準 (Acceptance Criteria):**
+  - 一門課可於單一對話框內一次勾選同日或跨星期多節課，編輯已有課程自動帶出全部節次並支援衝突警示與單格／整門清除
+  - `./gradlew test build`（136 項測試）、R8 Release、APK 簽章驗證通過並同步更新文件透過 SSH 推送至 GitHub
 
 ---
 

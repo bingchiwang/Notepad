@@ -243,4 +243,98 @@ class TimetableLogicAndCodecTest {
         assertTrue(prefs.removePeriod(12, 2000L))
         assertEquals(12, prefs.getTimetableOnce().periods.size)
     }
+
+    @Test
+    fun `multi-slot course supports same-day and cross-day selection, group sync edits, conflict detection, and batch removal`() = runTest {
+        var state = TimetableLogic.defaultState()
+
+        // 先放一門既有其他課程於週三第 4 節
+        state = TimetableLogic.upsertCourse(state, 3, 3, "英文", location = "文館 101", nowMillis = 50L)
+
+        // 一門「微積分」一次選週一 1、2 節 + 週三 3 節
+        val initialSlots = setOf(
+            TimetableSlot(0, 1),
+            TimetableSlot(1, 1),
+            TimetableSlot(2, 3)
+        )
+        state = TimetableLogic.upsertCourseSlots(
+            state = state,
+            selectedSlots = initialSlots,
+            courseName = "微積分",
+            location = "工館 201",
+            note = "王教授",
+            color = 0xFF2196F3L,
+            nowMillis = 100L
+        )
+
+        val anchor = state.getCourse(0, 1)!!
+        assertTrue(anchor.groupId.isNotBlank())
+        assertEquals(anchor.groupId, state.getCourse(1, 1)?.groupId)
+        assertEquals(anchor.groupId, state.getCourse(2, 3)?.groupId)
+        assertEquals(initialSlots, TimetableLogic.findRelatedSlots(state, anchor))
+        assertEquals("週一 1、2 節 · 週三 3 節", TimetableLogic.formatSelectedSlotsSummary(state.periods, initialSlots))
+
+        // 衝突檢查：改選包含週三第 4 節（已有「英文」）時應偵測出 1 筆衝突，但不把原本自己的格子當衝突
+        val editedSlots = setOf(
+            TimetableSlot(0, 1),
+            TimetableSlot(2, 3),
+            TimetableSlot(3, 3)
+        )
+        val conflicts = TimetableLogic.findConflictingCourses(
+            state = state,
+            selectedSlots = editedSlots,
+            excludedSlots = initialSlots
+        )
+        assertEquals(1, conflicts.size)
+        assertEquals("英文", conflicts[0].courseName)
+
+        // 同步編輯：取消週一第 2 節、新增週三第 4 節並修改教室
+        state = TimetableLogic.upsertCourseSlots(
+            state = state,
+            selectedSlots = editedSlots,
+            originalSlots = initialSlots,
+            courseName = "微積分（上）",
+            location = "工館 305",
+            note = "王教授",
+            color = 0xFF4CAF50L,
+            groupId = anchor.groupId,
+            nowMillis = 200L
+        )
+        assertNull(state.getCourse(1, 1))
+        assertEquals("微積分（上）", state.getCourse(0, 1)?.courseName)
+        assertEquals("工館 305", state.getCourse(3, 3)?.location)
+        assertEquals(anchor.groupId, state.getCourse(3, 3)?.groupId)
+
+        // JSON 與雲端 Payload 皆保留 groupId
+        val json = TimetableCodec.encodeToJson(state.periods, state.courses)
+        val (_, jsonCourses) = TimetableCodec.decodeFromJson(json)
+        assertEquals(anchor.groupId, jsonCourses[TimetableLogic.cellKey(3, 3)]?.groupId)
+
+        val (_, cloudCourses) = TimetableCodec.fromCloudPayload(TimetableCodec.toCloudPayload(state))
+        assertEquals(anchor.groupId, cloudCourses[TimetableLogic.cellKey(0, 1)]?.groupId)
+
+        // 舊版無 groupId 之相同課程仍可自動歸納全部節次
+        val legacyState = TimetableLogic.upsertCourse(
+            TimetableLogic.upsertCourse(TimetableLogic.defaultState(), 4, 2, "體育", "操場", "", 0xFFFF9800L),
+            5, 2, "體育", "操場", "", 0xFFFF9800L
+        )
+        assertEquals(
+            setOf(TimetableSlot(4, 2), TimetableSlot(5, 2)),
+            TimetableLogic.findRelatedSlots(legacyState, legacyState.getCourse(4, 2)!!)
+        )
+
+        // 驗證 DataStore 多節原子寫入與批次刪除
+        val dataStore = TestPreferenceDataStore.create { File(tempFolder.root, "timetable_multislot.preferences_pb") }
+        val prefs = TimetablePreferences(dataStore)
+        prefs.upsertCourseSlots(
+            selectedSlots = setOf(TimetableSlot(0, 2), TimetableSlot(1, 2), TimetableSlot(0, 4)),
+            courseName = "物理實驗",
+            location = "物理館 B1",
+            updatedAt = 3000L
+        )
+        val saved = prefs.getTimetableOnce()
+        assertEquals(3, saved.courses.size)
+        prefs.removeCourseSlots(setOf(TimetableSlot(0, 2), TimetableSlot(1, 2), TimetableSlot(0, 4)), updatedAt = 4000L)
+        assertTrue(prefs.getTimetableOnce().courses.isEmpty())
+    }
 }
