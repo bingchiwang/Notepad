@@ -4,6 +4,18 @@
 
 ---
 
+## [1.26.0] - 2026-12-15
+### 品牌識別與圖示升級 (Branding & Icon)
+- **App 更名為 `DayFlow` 並全面升級向量自適應啟動圖示（`strings.xml` / `ic_launcher_*`）**：
+  - 於 [strings.xml](app/src/main/res/values/strings.xml) 將應用程式顯示名稱更新為 **`DayFlow`**（完整保留原 `applicationId = com.example.notepad`，覆蓋安裝不遺失既有資料與 Google Drive 授權）。
+  - 重新設計並建立品牌一致之向量自適應圖示（Adaptive Icon，所有核心元素落於嚴格安全區內，圓形／方圓／圓角方形皆完整置中不裁切）：
+    - [ic_launcher_background.xml](app/src/main/res/drawable/ic_launcher_background.xml)：品牌靛藍對角漸層底色（`#2F6DF6` → `#1E4ED8` → `#14255C`）搭配右上微暖金光暈。
+    - [ic_launcher_foreground.xml](app/src/main/res/drawable/ic_launcher_foreground.xml)：柔白圓角筆記頁（右上以平滑負空間弧缺口襯托暖金漸層彎月，呼應農曆與提醒），紙面呈現極簡記事橫線與品牌藍俐落打勾。
+    - [ic_launcher_monochrome.xml](app/src/main/res/drawable/ic_launcher_monochrome.xml)：新增 Android 13+ Material You 動態配色單色主題圖示層，並於 [ic_launcher.xml](app/src/main/res/mipmap-anydpi/ic_launcher.xml) 與 [ic_launcher_round.xml](app/src/main/res/mipmap-anydpi/ic_launcher_round.xml) 註冊 `<monochrome>`。
+    - 同步以相同幾何重新產生 `mipmap-mdpi`～`xxxhdpi` 備援圖示（具透明圓角邊距）並清除過時點陣前景檔，使 Android Lint `MonochromeLauncherIcon` 與 `IconLauncherShape` 告警同步歸零（0 Error、139 項單元測試全數通過）。
+
+---
+
 ## [1.25.0] - 2026-12-15
 ### 新增與優化 (Added / Improved)
 - **主介面導覽列自訂：課表分頁可自由移除／加回、其餘四項核心分頁不可移除、全部分頁（含課表）支援交換位置（`MainNavTab` / `MainNavTabLogic` / `ThemePreferences` / `AppSettingsDialog` / `AppNavigation` / `CloudSyncManager`）**：

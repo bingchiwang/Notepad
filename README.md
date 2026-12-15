@@ -1,4 +1,4 @@
-# Lunar To-Do & Notepad App（農曆萬年曆與雙軌待辦提醒記事）
+# DayFlow（農曆萬年曆與雙軌待辦提醒記事）
 
 [![Android CI](https://github.com/bingchiwang/Notepad/actions/workflows/android.yml/badge.svg)](https://github.com/bingchiwang/Notepad/actions/workflows/android.yml)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-purple.svg)](https://kotlinlang.org)
@@ -26,7 +26,7 @@
 
 ## 🌟 專案概述 (Overview)
 
-**Lunar To-Do & Notepad App** 是一款專為日常高效生產力設計的現代化 Android 應用程式（支援 **Android 12 API 31** 以上裝置）。本應用整合以下七大核心模組於單一清爽介面中：
+**DayFlow** 是一款專為日常高效生產力設計的現代化 Android 應用程式（支援 **Android 12 API 31** 以上裝置）。本應用整合以下八大核心模組於單一清爽介面中：
 
 1. **📝 記事管理、核取清單、圖片附件、語音快記與 30 天回收桶**：支援草稿自動保存、釘選置頂、Markdown 核取方塊（`- [ ]`）一鍵轉待辦／排程、Photo Picker 本機壓縮圖片附件（縮圖＋全螢幕預覽）、繁中語音轉文字快記、30 天自動清除回收桶與防重複分類搜尋。
 2. **📋 雙軌待辦事項、子任務拆解、重複任務與多日提醒**：將「待做任務（含高／中／低優先級、子任務步驟拆解與卡片展開勾選、每天／每週／每月自動重複與截止日）」與「自由跨年月多日提醒（精確系統鬧鐘推播、開機自動復原）」分軌管理並支援完成連動取消。
@@ -299,7 +299,7 @@ com.example.notepad/
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
 - **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v8 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_42`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_43`）之實作細節與驗收標準。
 
 ---
 

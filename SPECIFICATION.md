@@ -1,7 +1,7 @@
 ﻿# 專案規格書 (Project Specification)
 
 ## 1. 專案基本資訊
-- **應用程式名稱**：Lunar To-Do & Notepad App（農曆萬年曆與雙軌待辦提醒記事）
+- **應用程式名稱**：DayFlow（農曆萬年曆與雙軌待辦提醒記事；保留原套件識別碼無縫升級）
 - **套件識別碼 (`applicationId`)**：`com.example.notepad`
 - **開發語言與框架**：Kotlin 2.2.10、Jetpack Compose（Material Design 3）、Jetpack Navigation 3、Compose Material Adaptive
 - **SDK 支援範圍**：`minSdk = 31`（Android 12）、`compileSdk = 37`、`targetSdk = 37`

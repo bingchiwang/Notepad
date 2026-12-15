@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 圓角筆記頁柔和投影 -->
+    <path
+        android:fillColor="#380A1230"
+        android:pathData="M 39.50,34.70 L 58.24,34.70 A 12.90,12.90 0 0,0 73.50,51.25 L 73.50,72.20 A 8.50,8.50 0 0,1 65.00,80.70 L 39.50,80.70 A 8.50,8.50 0 0,1 31.00,72.20 L 31.00,43.20 A 8.50,8.50 0 0,1 39.50,34.70 Z" />
+
+    <!-- 圓角筆記頁（右上負空間平滑弧缺口襯托暖金彎月） -->
+    <path android:pathData="M 38.50,32.50 L 57.24,32.50 A 12.90,12.90 0 0,0 72.50,49.05 L 72.50,70.00 A 8.50,8.50 0 0,1 64.00,78.50 L 38.50,78.50 A 8.50,8.50 0 0,1 30.00,70.00 L 30.00,41.00 A 8.50,8.50 0 0,1 38.50,32.50 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="51.25"
+                android:endY="78.5"
+                android:startX="51.25"
+                android:startY="32.5"
+                android:type="linear">
+                <item
+                    android:color="#FFFFFFFF"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFEFF4FF"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 紙面極簡記事橫線 -->
+    <path
+        android:pathData="M 36.8,44.5 L 53.2,44.5"
+        android:strokeColor="#FFBACCED"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.8" />
+    <path
+        android:pathData="M 36.8,53.5 L 65.2,53.5"
+        android:strokeColor="#FFBACCED"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.8" />
+    <path
+        android:pathData="M 53.2,65.4 L 65.2,65.4"
+        android:strokeColor="#FF93C5FD"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.8" />
+
+    <!-- 紙面左下俐落品牌藍打勾 -->
+    <path
+        android:pathData="M 36.8,65.2 L 40.8,69.2 L 48.0,61.2"
+        android:strokeColor="#FF2563EB"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.1" />
+
+    <!-- 右上角暖金漸層彎月（呼應農曆月曆與提醒） -->
+    <path android:pathData="M 79.68,38.61 A 10.40,10.40 0 1,1 68.08,26.20 A 8.50,8.50 0 0,0 79.68,38.61 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="79.7"
+                android:endY="46.9"
+                android:startX="59.1"
+                android:startY="26.1"
+                android:type="linear">
+                <item
+                    android:color="#FFFEF08A"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFFBBF24"
+                    android:offset="0.5" />
+                <item
+                    android:color="#FFF59E0B"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

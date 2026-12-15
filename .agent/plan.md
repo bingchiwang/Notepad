@@ -472,6 +472,16 @@
   - 主介面僅「課表」分頁可自由移除或加回，其餘四項不可移除；全部分頁（含課表）皆可自由交換順序並持久化及同步雲端
   - `./gradlew test build`（139 項測試）、R8 Release、APK 簽章驗證通過並同步更新五份專案文件透過 SSH 推送至 GitHub
 
+### Task_43_DayFlowRebrandAndAdaptiveIcon: 將 App 品牌名稱更新為 DayFlow 並全面升級向量自適應圖示與 Android 13+ 單色主題圖示。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 更新 `strings.xml` 之 `app_name` 為 `DayFlow`（維持 `applicationId = com.example.notepad` 不變，確保覆蓋安裝資料不遺失）。
+  - 打造品牌靛藍漸層底、柔白圓角筆記頁（右上平滑負空間缺口嵌暖金漸層彎月，呼應農曆與提醒；紙面極簡橫線與品牌藍俐落打勾）之向量自適應圖示（`ic_launcher_background.xml`、`ic_launcher_foreground.xml`、`ic_launcher_monochrome.xml`），並註冊於 `mipmap-anydpi/ic_launcher.xml` 與 `ic_launcher_round.xml`。
+  - 重新輸出一致的 `mipmap-mdpi`～`xxxhdpi` 圓角／圓形備援圖示並移除舊版點陣前景圖，消除全部 `MonochromeLauncherIcon` 與 `IconLauncherShape` Lint 告警。
+- **驗收標準 (Acceptance Criteria):**
+  - 桌面顯示名稱為 `DayFlow`，圓形／方圓／圓角方形與 Material You 單色圖示皆置中清晰不裁切
+  - `./gradlew test build`（25 套件、139 項測試）、Lint 檢查、APK 簽章驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)
