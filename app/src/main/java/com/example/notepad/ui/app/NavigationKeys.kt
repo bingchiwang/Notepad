@@ -1,6 +1,14 @@
 package com.example.notepad.ui.app
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation3.runtime.NavKey
+import com.example.notepad.data.preferences.MainNavTab
 import kotlinx.serialization.Serializable
 
 /**
@@ -34,3 +42,25 @@ data object ScheduleRoute : NavKey
 
 @Serializable
 data object PomodoroRoute : NavKey
+
+/**
+ * 將主介面導覽分頁列舉對應至 Navigation 3 頂層路由（DRY 共用轉換）
+ */
+fun MainNavTab.toNavRoute(): NavKey = when (this) {
+    MainNavTab.NOTES -> NotesRoute
+    MainNavTab.TASK -> TaskRoute
+    MainNavTab.TIMETABLE -> TimetableRoute
+    MainNavTab.CALENDAR -> CalendarRoute
+    MainNavTab.SCHEDULE -> ScheduleRoute
+}
+
+/**
+ * 將主介面導覽分頁列舉對應至標準圖示（供主介面導覽列與設定中心共用）
+ */
+fun MainNavTab.navIcon(): ImageVector = when (this) {
+    MainNavTab.NOTES -> Icons.Default.EditNote
+    MainNavTab.TASK -> Icons.AutoMirrored.Filled.List
+    MainNavTab.TIMETABLE -> Icons.Default.TableChart
+    MainNavTab.CALENDAR -> Icons.Default.DateRange
+    MainNavTab.SCHEDULE -> Icons.Default.Schedule
+}

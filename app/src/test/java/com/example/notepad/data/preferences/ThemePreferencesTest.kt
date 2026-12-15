@@ -140,4 +140,105 @@ class ThemePreferencesTest {
         assertEquals(AppFontScale.MEDIUM, AppFontScale.fromString("invalid"))
         assertEquals(AppFontScale.MEDIUM, AppFontScale.fromString(null))
     }
+
+    @Test
+    fun `MainNavTabLogic enforces timetable-only removability and supports swapping and moving across all tabs`() {
+        // 僅課表可移除，其餘四項核心分頁皆不可移除
+        assertTrue(MainNavTab.TIMETABLE.isRemovable)
+        assertFalse(MainNavTab.NOTES.isRemovable)
+        assertFalse(MainNavTab.TASK.isRemovable)
+        assertFalse(MainNavTab.CALENDAR.isRemovable)
+        assertFalse(MainNavTab.SCHEDULE.isRemovable)
+
+        // 關閉課表時僅隱藏課表，必保留四個核心分頁
+        val visibleWithoutTimetable = MainNavTabLogic.resolveVisibleTabs(
+            order = MainNavTab.DEFAULT_ORDER,
+            showTimetableTab = false
+        )
+        assertEquals(
+            listOf(MainNavTab.NOTES, MainNavTab.TASK, MainNavTab.CALENDAR, MainNavTab.SCHEDULE),
+            visibleWithoutTimetable
+        )
+
+        // 任意兩分頁皆可直接交換位置（含課表與核心分頁互換）
+        val swappedWithTimetable = MainNavTabLogic.swapTabs(
+            order = MainNavTab.DEFAULT_ORDER,
+            first = MainNavTab.TIMETABLE,
+            second = MainNavTab.NOTES
+        )
+        assertEquals(
+            listOf(MainNavTab.TIMETABLE, MainNavTab.TASK, MainNavTab.NOTES, MainNavTab.CALENDAR, MainNavTab.SCHEDULE),
+            swappedWithTimetable
+        )
+
+        // 課表隱藏時移動可見分頁會直接越過隱藏課表，與相鄰可見分頁互換並保留課表記憶位置
+        val movedWhileHidden = MainNavTabLogic.moveVisibleTab(
+            order = MainNavTab.DEFAULT_ORDER,
+            showTimetableTab = false,
+            tab = MainNavTab.CALENDAR,
+            direction = -1
+        )
+        assertEquals(
+            listOf(MainNavTab.NOTES, MainNavTab.CALENDAR, MainNavTab.TIMETABLE, MainNavTab.TASK, MainNavTab.SCHEDULE),
+            movedWhileHidden
+        )
+        assertEquals(
+            listOf(MainNavTab.NOTES, MainNavTab.CALENDAR, MainNavTab.TASK, MainNavTab.SCHEDULE),
+            MainNavTabLogic.resolveVisibleTabs(movedWhileHidden, showTimetableTab = false)
+        )
+
+        // 編碼／解碼遇到殘缺、重複或無效資料時仍安全正規化為完整 5 項
+        val decoded = MainNavTabLogic.decodeOrder("SCHEDULE,INVALID,NOTES,SCHEDULE")
+        assertEquals(
+            listOf(MainNavTab.SCHEDULE, MainNavTab.NOTES, MainNavTab.TASK, MainNavTab.TIMETABLE, MainNavTab.CALENDAR),
+            decoded
+        )
+        assertEquals(MainNavTab.DEFAULT_ORDER, MainNavTabLogic.decodeOrder(null))
+    }
+
+    @Test
+    fun `nav bar showTimetableTab and custom order persist across restarts and reset cleanly`() = runTest {
+        val file = File(tempFolder.root, "nav_bar_persist.preferences_pb")
+        val testDispatcher = UnconfinedTestDispatcher(testScheduler)
+        val storeScope1 = CoroutineScope(Job() + testDispatcher)
+        val prefs1 = ThemePreferences(
+            TestPreferenceDataStore.create(scope = storeScope1, produceFile = { file })
+        )
+
+        val initial = prefs1.personalizationFlow.first()
+        assertTrue(initial.showTimetableTab)
+        assertEquals(MainNavTab.DEFAULT_ORDER, initial.navTabOrder)
+        assertEquals(5, initial.visibleNavTabs.size)
+
+        val customOrder = listOf(
+            MainNavTab.CALENDAR,
+            MainNavTab.TIMETABLE,
+            MainNavTab.NOTES,
+            MainNavTab.SCHEDULE,
+            MainNavTab.TASK
+        )
+        prefs1.setNavTabOrder(customOrder)
+        prefs1.setShowTimetableTab(false)
+        storeScope1.cancel()
+
+        // 重新建立 DataStore 實例確認持久化生效
+        val storeScope2 = CoroutineScope(Job() + testDispatcher)
+        val prefs2 = ThemePreferences(
+            TestPreferenceDataStore.create(scope = storeScope2, produceFile = { file })
+        )
+        val restored = prefs2.personalizationFlow.first()
+        assertFalse(restored.showTimetableTab)
+        assertEquals(customOrder, restored.navTabOrder)
+        assertEquals(
+            listOf(MainNavTab.CALENDAR, MainNavTab.NOTES, MainNavTab.SCHEDULE, MainNavTab.TASK),
+            restored.visibleNavTabs
+        )
+
+        // 恢復導覽列預設值後，課表恢復顯示且順序回到預設
+        prefs2.resetNavBarDefaults()
+        val afterReset = prefs2.personalizationFlow.first()
+        assertTrue(afterReset.showTimetableTab)
+        assertEquals(MainNavTab.DEFAULT_ORDER, afterReset.navTabOrder)
+        storeScope2.cancel()
+    }
 }

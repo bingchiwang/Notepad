@@ -33,7 +33,7 @@
 ### 2.2 偏好設定持久化（DataStore Preferences）
 | 類別 | DataStore 檔名 | 儲存資料結構與預設狀態 | 功能說明 |
 | :--- | :--- | :--- | :--- |
-| `ThemePreferences` | `theme_preferences` | `PersonalizationSettings`（`themeMode = SYSTEM`, `buttonColorLong = null`, `calendarStyle = CLASSIC`, `calendarAccentColorLong = null`, `fontScale = MEDIUM`） | 支援淺／深／系統模式、自訂按鍵顏色、6 款月曆樣式／選色及全局字體大小倍率（`0.85x ~ 1.30x`），跨頁面一致且重開 App 維持有效 |
+| `ThemePreferences` | `theme_preferences` | `PersonalizationSettings`（`themeMode = SYSTEM`, `buttonColorLong = null`, `calendarStyle = CLASSIC`, `calendarAccentColorLong = null`, `fontScale = MEDIUM`, `showTimetableTab = true`, `navTabOrder = MainNavTab.DEFAULT_ORDER`） | 支援淺／深／系統模式、自訂按鍵顏色、6 款月曆樣式／選色、全局字體大小倍率（`0.85x ~ 1.30x`）及主介面底部導覽列自訂（僅課表可移除／加回、全部 5 分頁皆可交換順序），跨頁面一致且重開 App 維持有效 |
 | `NotificationPreferences` | `notification_preferences` | `NotificationSettings`（`notificationsEnabled = true`, `dailyDigestEnabled = false`, `dailyDigestHour = 8`, `dailyDigestMinute = 30`, `quietHoursEnabled = false`, `quietHoursStart = 22:00`, `quietHoursEnd = 07:00`, `quietHoursBehavior = SILENT`） | 全域通知總開關、每日摘要排程時刻與勿擾時段設定；關閉總開關時取消所有待觸發鬧鐘與每日摘要排程，並納入雲端雙向同步 |
 | `NoteDraftPreferences` | `note_draft_preferences` | `NoteDraft`（`hasActiveDraft`, `editingNoteId`, `title`, `content`, `categoryId`, `color`, `isPinned`, `imagePaths`） | 即時保存尚未儲存之記事編輯內容與圖片附件清單，避免切換分頁或系統回收遺失草稿 |
 | `TimetablePreferences` | `timetable_preferences` | `TimetableState`（多學期 `semesters`、`activeSemesterId`；各學期獨立保存 1～15 列可動態增減與自訂 `TimetablePeriod`、預設 12 列及週一至週五 `TimetableCourse`、`updatedAt`, `syncPending`） | 保存多學期可動態增減（1～15 列 × 7 欄）每週課表之自訂節數／時間與各節課程（名稱、地點、備註、底色），向下相容舊單學期資料，支援離線優先、桌面課表小工具即時刷新與 Google 雲端硬碟雙向同步 |
@@ -94,7 +94,7 @@
 - **每日時間規畫與內嵌番茄鐘（`ScheduleScreen` / `PomodoroScreen`）**：於「時間規畫表」內整合「`⏰ 時間規畫`」與「`🍅 番茄鐘`」雙分頁，以日期切換檢視時間區塊、計算當日完成率進度條，並可一鍵將排程或待辦任務帶入番茄鐘（專注工作 25 分鐘、短暫休息 5 分鐘、深度休息 15 分鐘）自動寫入 `PomodoroRecord`。
 
 ### 3.5 全局導航、現代化設計系統、系統欄安全防護與操作規範
-- **導航架構（`AppNavigation`）**：採用 Jetpack Navigation 3 與 `NavigationSuiteScaffold`，全應用所有主要頁面維持一致的 5 項底部導覽（`記事`、`待辦`、`課表`、`月曆`、`時間規畫表`；番茄鐘內嵌於「時間規畫表」內部切換分頁），頂部工具列統一呈現「圓角向量圖示徽章＋粗體頁面標題」及三項職責明確的快捷按鈕（雲端同步狀態與待同步徽章、一鍵循環切換淺／深／系統外觀模式、設定中心含通知關閉紅點提示）。
+- **導航架構（`AppNavigation` / `MainNavTabLogic`）**：採用 Jetpack Navigation 3 與 `NavigationSuiteScaffold`，預設提供 5 項底部導覽（`記事`、`待辦`、`課表`、`月曆`、`時間規畫表`；番茄鐘內嵌於「時間規畫表」內部切換分頁），並支援於設定中心「主介面導覽列」自由決定是否顯示或移除「`課表`」分頁（其餘四項核心分頁不可移除；隱藏期間保留原課表資料與桌面小工具，且若正停留於課表頁會自動安全切換至首個可見分頁）以及將全部分頁（含課表）以「點選兩項互換」或 `↑`／`↓` 調整順序；頂部工具列統一呈現「圓角向量圖示徽章＋粗體頁面標題」及三項職責明確的快捷按鈕（雲端同步狀態與待同步徽章、一鍵循環切換淺／深／系統外觀模式、設定中心含通知關閉紅點提示）。
 - **現代化設計系統與共用元件（`Color.kt` / `Theme.kt` / `Type.kt` / `NotepadComponents.kt`）**：採用專屬「靛藍主色 × 柔和冷灰畫布 × 立體微邊框卡片」淺／深色系統與繁體中文優化字級行高；提供共用膠囊分段切換列（`AppSegmentedTabBar`）、空狀態卡片（`AppEmptyStateCard`）、膠囊搜尋列與時間規畫表「回到今天」快捷鍵，全面提升視覺層次與操作效率。
 - **系統欄與挖孔防護**：外層容器套用 `statusBarsPadding()`、`navigationBarsPadding()`、`displayCutoutPadding()`，編輯器套用 `imePadding()`，防止手機系統導覽列、狀態欄、鏡頭挖孔或鍵盤遮擋介面。
 - **操作反饋與二次確認**：所有新增、更新、刪除、狀態勾選、設定變更與雲端同步結果皆透過 `showFeedback` 提供清楚即時反饋；所有刪除操作皆經由 `ConfirmDeleteDialog` 二次確認防護。
@@ -108,7 +108,7 @@
 6. **智慧合併與最新修改優先衝突解決（`SyncConflictResolver`）**：雙向比對 `updatedAt` 時間戳記（與刪除時間 `deletedAt`），以最新修改時間勝出（Last-Write-Wins）；若離線雙邊修改同一資料且本機於雲端刪除後仍有更新編輯，智慧保留本機修改並復原雲端版本。
 
 ### 3.7 個人化設定管理與 WCAG 防重色演算法（`AppSettingsDialog` / `ColorContrastUtils` / `CalendarThemeResolver`）
-- **摺疊式五大設定分類架構（點擊分類後展開設定）**：`AppSettingsDialog` 將所有設定歸納為五大摺疊分類卡片（`主題與按鍵外觀`、`月曆與桌面小工具`、`全局字體大小`、`提醒與系統通知`、`Google 雲端硬碟同步`），預設全數收合並於標題列下方顯示目前設定摘要，點擊分類後才透過 `AnimatedVisibility` 展開細部選項。
+- **摺疊式六大設定分類架構（點擊分類後展開設定）**：`AppSettingsDialog` 將所有設定歸納為六大摺疊分類卡片（`主題與按鍵外觀`、`主介面導覽列`、`月曆與桌面小工具`、`全局字體大小`、`提醒與系統通知`、`Google 雲端硬碟同步`），預設全數收合並於標題列下方顯示目前設定摘要，點擊分類後才透過 `AnimatedVisibility` 展開細部選項。
 - **WCAG 2.1 相對明度與對比度公式**：
   - 對任意 RGB 色彩通道進行伽瑪線性化後計算相對明度 $L = 0.2126 R + 0.7152 G + 0.0722 B$，並以 $CR = \frac{\max(L_1, L_2) + 0.05}{\min(L_1, L_2) + 0.05}$ 計算對比度。
   - 當前景文字與背景色之對比度 $CR < 4.5$ 時，`ColorContrastUtils.ensureReadableTextColor` 自動將文字切換為高對比深墨色（`#121316`）或純白色（`#FFFFFF`）；當按鍵底色與卡片表面對比度 $CR < 1.6$ 時，自動啟用細邊框保護（`needsSubtleBorder`）。
@@ -161,7 +161,7 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **25 個測試類別、137 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **25 個測試類別、139 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -173,7 +173,7 @@
 8. `SubtaskAndTrashLogicTest`（4 項）：驗證 30 天回收桶到期計算與剩餘天數標籤、子任務增刪改排序進度與下期重置、`SubtaskCodec` R8 安全編解碼與小工具排除回收桶／顯示子任務進度。
 9. `ReminderSchedulerLogicTest`（8 項）：驗證過期時間攔截、通知總開關、開機／更新後重排篩選、系統廣播動作白名單、延後 15 分／1 小時／明早 09:00 時間計算、`buildSnoozedReminder` 狀態重置與無碰撞通知動作 requestCode。
 10. `NotificationExperienceLogicTest`（8 項）：驗證跨午夜與同日勿擾時段邊界、勿擾順延至結束時間計算、每日摘要下次排程時間與逾期／今日／行程彙整（含子步驟進度）、關聯待辦優先級與子步驟豐富內文及設定摘要格式化。
-11. `ThemePreferencesTest`（6 項）：驗證主題模式、按鍵色、月曆樣式、字體大小持久化與重設預設值。
+11. `ThemePreferencesTest`（8 項）：驗證主題模式、按鍵色、月曆樣式、字體大小、主介面課表分頁顯示開關（僅課表可移除約束）與全部分頁位置交換／排序正規化持久化及重設預設值。
 12. `NotificationPreferencesTest`（1 項）：驗證通知總開關 DataStore 持久化。
 13. `NoteDraftPreferencesTest`（1 項）：驗證未儲存記事草稿（含 `imagePaths`）保存、讀取與清除。
 14. `SyncConflictResolverTest`（8 項）：驗證 LWW 雙向合併與刪除墓碑衝突決策。

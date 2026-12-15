@@ -20,6 +20,7 @@ import com.example.notepad.data.local.entity.TimeBlock
 import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.data.preferences.AppFontScale
 import com.example.notepad.data.preferences.CalendarStyle
+import com.example.notepad.data.preferences.MainNavTab
 import com.example.notepad.data.preferences.NotificationPreferences
 import com.example.notepad.data.preferences.SyncPreferences
 import com.example.notepad.data.preferences.SyncSettings
@@ -346,11 +347,20 @@ class CloudSyncManagerTest {
                     syncStatus = SyncStatus.PENDING_UPLOAD
                 )
             )
+            val customNavOrder = listOf(
+                MainNavTab.TASK,
+                MainNavTab.TIMETABLE,
+                MainNavTab.NOTES,
+                MainNavTab.SCHEDULE,
+                MainNavTab.CALENDAR
+            )
             deviceB.themePreferences.setThemeMode(ThemeMode.DARK)
             deviceB.themePreferences.setButtonColor(0xFF009688L)
             deviceB.themePreferences.setCalendarStyle(CalendarStyle.OCEAN_NIGHT)
             deviceB.themePreferences.setCalendarAccentColor(0xFFFFEB3BL)
             deviceB.themePreferences.setFontScale(AppFontScale.LARGE)
+            deviceB.themePreferences.setShowTimetableTab(false)
+            deviceB.themePreferences.setNavTabOrder(customNavOrder)
             deviceB.notificationPreferences.setNotificationsEnabled(false)
             deviceB.syncPreferences.markSettingsPending(updatedAt = 6000L)
 
@@ -383,6 +393,8 @@ class CloudSyncManagerTest {
             assertEquals(CalendarStyle.OCEAN_NIGHT, syncedPersonalizationA.calendarStyle)
             assertEquals(0xFFFFEB3BL, syncedPersonalizationA.calendarAccentColorLong)
             assertEquals(AppFontScale.LARGE, syncedPersonalizationA.fontScale)
+            assertFalse(syncedPersonalizationA.showTimetableTab)
+            assertEquals(customNavOrder, syncedPersonalizationA.navTabOrder)
             assertFalse(deviceA.notificationPreferences.isNotificationsEnabled())
         } finally {
             deviceA.close()

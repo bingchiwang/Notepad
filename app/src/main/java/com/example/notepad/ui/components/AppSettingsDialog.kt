@@ -36,14 +36,19 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -64,6 +69,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.notepad.data.preferences.AppFontScale
 import com.example.notepad.data.preferences.CalendarStyle
+import com.example.notepad.data.preferences.MainNavTab
+import com.example.notepad.data.preferences.MainNavTabLogic
 import com.example.notepad.data.preferences.NotificationSettings
 import com.example.notepad.data.preferences.PERSONALIZATION_COLOR_PRESETS
 import com.example.notepad.data.preferences.PersonalizationSettings
@@ -73,16 +80,18 @@ import com.example.notepad.data.sync.CloudSyncUiState
 import com.example.notepad.reminder.NotificationChannelManager
 import com.example.notepad.reminder.NotificationExperienceLogic
 import com.example.notepad.reminder.ReminderScheduler
+import com.example.notepad.ui.app.navIcon
 import com.example.notepad.ui.theme.CalendarThemeResolver
 import com.example.notepad.ui.theme.ColorContrastUtils
 import com.example.notepad.ui.theme.LocalCustomButtonColors
 import com.example.notepad.widget.CalendarWidgetDateFontSize
 
 /**
- * 設定管理中心的五大摺疊分類列舉（預設全數收合，點擊分類項目後才展開對應設定）
+ * 設定管理中心的六大摺疊分類列舉（預設全數收合，點擊分類項目後才展開對應設定）
  */
 private enum class SettingsCategory {
     THEME_AND_BUTTON,
+    MAIN_NAV_BAR,
     CALENDAR_AND_WIDGET,
     FONT_SCALE,
     NOTIFICATIONS,
@@ -92,12 +101,13 @@ private enum class SettingsCategory {
 /**
  * 個人化設定管理中心對話框（採用分類摺疊架構，點擊分類後展開設定）
  *
- * 整合五大分類模組：
+ * 整合六大分類模組：
  * 1. 主題與按鍵外觀（淺／深／系統模式、自訂按鍵顏色與全域文字高對比自動防重色）
- * 2. 月曆與桌面小工具（小工具月曆日期字體大小、App 月曆視覺樣式與選取底色）
- * 3. 全局字體大小（即時全局縮放與預覽）
- * 4. 提醒與系統通知（通知總開關與 Android 8.0+ / 13+ 權限狀態檢查）
- * 5. Google 雲端硬碟同步（連線狀態檢視、一鍵同步與連線設定入口）
+ * 2. 主介面導覽列（課表分頁自由顯示／移除、全部導覽分頁位置交換與排序）
+ * 3. 月曆與桌面小工具（小工具月曆日期字體大小、App 月曆視覺樣式與選取底色）
+ * 4. 全局字體大小（即時全局縮放與預覽）
+ * 5. 提醒與系統通知（通知總開關與 Android 8.0+ / 13+ 權限狀態檢查）
+ * 6. Google 雲端硬碟同步（連線狀態檢視、一鍵同步與連線設定入口）
  */
 @Composable
 fun AppSettingsDialog(
@@ -124,7 +134,10 @@ fun AppSettingsDialog(
     onOpenCloudSyncSettings: () -> Unit,
     onDismiss: () -> Unit,
     widgetDateFontSize: CalendarWidgetDateFontSize = CalendarWidgetDateFontSize.MEDIUM,
-    onWidgetDateFontSizeSelected: (CalendarWidgetDateFontSize) -> Unit = {}
+    onWidgetDateFontSizeSelected: (CalendarWidgetDateFontSize) -> Unit = {},
+    onShowTimetableTabChanged: (Boolean) -> Unit = {},
+    onNavTabOrderChanged: (List<MainNavTab>) -> Unit = {},
+    onResetNavBarDefaults: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -192,11 +205,44 @@ fun AppSettingsDialog(
         )
     }
 
+    val normalizedNavOrder = remember(personalization.navTabOrder) {
+        MainNavTabLogic.normalizeOrder(personalization.navTabOrder)
+    }
+    val visibleNavTabs = remember(normalizedNavOrder, personalization.showTimetableTab) {
+        MainNavTabLogic.resolveVisibleTabs(
+            order = normalizedNavOrder,
+            showTimetableTab = personalization.showTimetableTab
+        )
+    }
+    var selectedTabForSwap by remember { mutableStateOf<MainNavTab?>(null) }
+
+    fun handleTabSwapTap(tab: MainNavTab) {
+        val pending = selectedTabForSwap
+        when {
+            pending == null -> selectedTabForSwap = tab
+            pending == tab -> selectedTabForSwap = null
+            else -> {
+                selectedTabForSwap = null
+                onNavTabOrderChanged(
+                    MainNavTabLogic.swapTabs(
+                        order = normalizedNavOrder,
+                        first = pending,
+                        second = tab
+                    )
+                )
+            }
+        }
+    }
+
+    val hasCustomNavBar = !personalization.showTimetableTab ||
+        normalizedNavOrder != MainNavTab.DEFAULT_ORDER
+
     val hasAnyCustomStyle = personalization.buttonColorLong != null ||
         personalization.calendarStyle != CalendarStyle.CLASSIC ||
         personalization.calendarAccentColorLong != null ||
         personalization.fontScale != AppFontScale.MEDIUM ||
-        widgetDateFontSize != CalendarWidgetDateFontSize.MEDIUM
+        widgetDateFontSize != CalendarWidgetDateFontSize.MEDIUM ||
+        hasCustomNavBar
 
     // 各分類收合時的目前設定摘要文字
     val themeSummary = buildString {
@@ -208,6 +254,10 @@ fun AppSettingsDialog(
             append("預設按鍵色")
         }
     }
+    val navBarSummary = MainNavTabLogic.buildSettingsSummary(
+        order = normalizedNavOrder,
+        showTimetableTab = personalization.showTimetableTab
+    )
     val calendarAndWidgetSummary =
         "小工具字體：${widgetDateFontSize.label}・月曆：${personalization.calendarStyle.label}"
     val fontScaleSummary = "目前比例：${personalization.fontScale.label}"
@@ -460,7 +510,369 @@ fun AppSettingsDialog(
                     }
                 }
 
-                // === 分類 2：月曆與桌面小工具（含小工具月曆日期字體大小調整） ===
+                // === 分類 2：主介面導覽列（課表分頁顯示／移除與全部項目順序交換） ===
+                SettingsCategorySection(
+                    icon = Icons.Default.SwapHoriz,
+                    title = "主介面導覽列",
+                    summary = navBarSummary,
+                    expanded = expandedCategory == SettingsCategory.MAIN_NAV_BAR,
+                    onToggle = {
+                        selectedTabForSwap = null
+                        toggleCategory(SettingsCategory.MAIN_NAV_BAR)
+                    }
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // 2A. 課表分頁自由顯示／移除開關（其餘四項核心分頁不可移除）
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.TableChart,
+                                    contentDescription = null,
+                                    tint = if (personalization.showTimetableTab) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "主介面顯示「課表」分頁",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "僅課表可自由移除或加回（隱藏後原課表資料仍完整保留），其餘 4 項核心分頁不可移除。",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = personalization.showTimetableTab,
+                                    onCheckedChange = { enabled ->
+                                        selectedTabForSwap = null
+                                        onShowTimetableTabChanged(enabled)
+                                    }
+                                )
+                            }
+                        }
+
+                        // 2B. 即時底部導覽列預覽與順序交換操作
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "分頁順序與位置交換",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    if (hasCustomNavBar) {
+                                        TextButton(
+                                            onClick = {
+                                                selectedTabForSwap = null
+                                                onResetNavBarDefaults()
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Text("恢復預設", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+
+                                // 底部導覽即時預覽列
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceEvenly,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        visibleNavTabs.forEach { tab ->
+                                            val isSelectedForSwap = selectedTabForSwap == tab
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(
+                                                        if (isSelectedForSwap) {
+                                                            MaterialTheme.colorScheme.primaryContainer
+                                                        } else {
+                                                            Color.Transparent
+                                                        }
+                                                    )
+                                                    .clickable { handleTabSwapTap(tab) }
+                                                    .padding(vertical = 4.dp, horizontal = 2.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = tab.navIcon(),
+                                                    contentDescription = tab.label,
+                                                    tint = if (isSelectedForSwap) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                    },
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Text(
+                                                    text = tab.label,
+                                                    fontSize = 10.sp,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    fontWeight = if (isSelectedForSwap) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isSelectedForSwap) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                val swapHint = if (selectedTabForSwap != null) {
+                                    "已選取「${selectedTabForSwap!!.label}」，點選另一分頁即可直接交換位置（再點一次取消）"
+                                } else {
+                                    "點選任兩個分頁可直接交換位置，或使用右側 ↑ ↓ 調整左右順序"
+                                }
+                                Text(
+                                    text = swapHint,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selectedTabForSwap != null) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    fontWeight = if (selectedTabForSwap != null) FontWeight.SemiBold else FontWeight.Normal
+                                )
+
+                                // 可見分頁排序清單（點擊任兩列互換，或使用 ↑ / ↓ 微調）
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    visibleNavTabs.forEachIndexed { visibleIndex, tab ->
+                                        val isPicked = selectedTabForSwap == tab
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isPicked) {
+                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                            } else {
+                                                MaterialTheme.colorScheme.surface
+                                            },
+                                            border = BorderStroke(
+                                                width = if (isPicked) 1.5.dp else 0.8.dp,
+                                                color = if (isPicked) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.outlineVariant
+                                                }
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable { handleTabSwapTap(tab) }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(22.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            if (isPicked) {
+                                                                MaterialTheme.colorScheme.primary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.primaryContainer
+                                                            }
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = "${visibleIndex + 1}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (isPicked) {
+                                                            MaterialTheme.colorScheme.onPrimary
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                                        }
+                                                    )
+                                                }
+
+                                                Icon(
+                                                    imageVector = tab.navIcon(),
+                                                    contentDescription = tab.label,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = tab.label,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                    ) {
+                                                        if (!tab.isRemovable) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Lock,
+                                                                contentDescription = null,
+                                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier.size(11.dp)
+                                                            )
+                                                        }
+                                                        Text(
+                                                            text = if (tab.isRemovable) {
+                                                                "選用・可於上方開關移除"
+                                                            } else {
+                                                                "核心分頁・不可移除"
+                                                            },
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = if (tab.isRemovable) {
+                                                                MaterialTheme.colorScheme.primary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                            }
+                                                        )
+                                                    }
+                                                }
+
+                                                IconButton(
+                                                    onClick = {
+                                                        selectedTabForSwap = null
+                                                        onNavTabOrderChanged(
+                                                            MainNavTabLogic.moveVisibleTab(
+                                                                order = normalizedNavOrder,
+                                                                showTimetableTab = personalization.showTimetableTab,
+                                                                tab = tab,
+                                                                direction = -1
+                                                            )
+                                                        )
+                                                    },
+                                                    enabled = visibleIndex > 0,
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.KeyboardArrowUp,
+                                                        contentDescription = "往前移動「${tab.label}」",
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        selectedTabForSwap = null
+                                                        onNavTabOrderChanged(
+                                                            MainNavTabLogic.moveVisibleTab(
+                                                                order = normalizedNavOrder,
+                                                                showTimetableTab = personalization.showTimetableTab,
+                                                                tab = tab,
+                                                                direction = 1
+                                                            )
+                                                        )
+                                                    },
+                                                    enabled = visibleIndex < visibleNavTabs.lastIndex,
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.KeyboardArrowDown,
+                                                        contentDescription = "往後移動「${tab.label}」",
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // 課表移除後仍清楚呈現於下方，方便隨時一鍵加回主介面
+                                if (!personalization.showTimetableTab) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.TableChart,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "課表（已自底部導覽移除）",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    text = "資料與桌面小工具皆已保留，可隨時加回並調整位置",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    selectedTabForSwap = null
+                                                    onShowTimetableTabChanged(true)
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                            ) {
+                                                Text("加回", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // === 分類 3：月曆與桌面小工具（含小工具月曆日期字體大小調整） ===
                 SettingsCategorySection(
                     icon = Icons.Default.CalendarMonth,
                     title = "月曆與桌面小工具",

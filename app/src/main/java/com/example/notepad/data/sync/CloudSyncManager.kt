@@ -23,6 +23,7 @@ import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.data.preferences.AppFontScale
 import com.example.notepad.data.preferences.CalendarStyle
 import com.example.notepad.data.preferences.CloudBackendProvider
+import com.example.notepad.data.preferences.MainNavTabLogic
 import com.example.notepad.data.preferences.NotificationPreferences
 import com.example.notepad.data.preferences.NotificationSettings
 import com.example.notepad.data.preferences.PersonalizationSettings
@@ -893,6 +894,11 @@ class CloudSyncManager(
                 val remoteCalendarStyle = CalendarStyle.fromString(remote.payload["calendarStyle"] as? String)
                 val remoteCalendarAccent = (remote.payload["calendarAccentColorLong"] as? Number)?.toLong()
                 val remoteFontScale = AppFontScale.fromString(remote.payload["fontScale"] as? String)
+                val remoteShowTimetableTab = (remote.payload["showTimetableTab"] as? Boolean)
+                    ?: localPersonalization.showTimetableTab
+                val remoteNavTabOrder = (remote.payload["navTabOrder"] as? String)
+                    ?.let { MainNavTabLogic.decodeOrder(it) }
+                    ?: localPersonalization.navTabOrder
                 val remoteNotifSettings = NotificationSettings(
                     notificationsEnabled = (remote.payload["notificationsEnabled"] as? Boolean)
                         ?: localNotifications.notificationsEnabled,
@@ -923,7 +929,9 @@ class CloudSyncManager(
                         buttonColorLong = remoteButtonColor,
                         calendarStyle = remoteCalendarStyle,
                         calendarAccentColorLong = remoteCalendarAccent,
-                        fontScale = remoteFontScale
+                        fontScale = remoteFontScale,
+                        showTimetableTab = remoteShowTimetableTab,
+                        navTabOrder = remoteNavTabOrder
                     )
                 )
                 notificationPreferences.applySettings(remoteNotifSettings)
@@ -945,6 +953,8 @@ class CloudSyncManager(
         "calendarStyle" to personalization.calendarStyle.name,
         "calendarAccentColorLong" to personalization.calendarAccentColorLong,
         "fontScale" to personalization.fontScale.name,
+        "showTimetableTab" to personalization.showTimetableTab,
+        "navTabOrder" to MainNavTabLogic.encodeOrder(personalization.navTabOrder),
         "notificationsEnabled" to notificationSettings.notificationsEnabled,
         "dailyDigestEnabled" to notificationSettings.dailyDigestEnabled,
         "dailyDigestHour" to notificationSettings.dailyDigestHour,

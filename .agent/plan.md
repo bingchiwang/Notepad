@@ -35,7 +35,7 @@
   * **Room Database v8 (`2.8.4`)**：包含 `Note`（含回收桶 `deletedAt` 與圖片附件 `imagePaths`）、`Category`、`ToDo`（含子任務 `subtasks`）、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6`、`MIGRATION_6_7` 與 `MIGRATION_7_8`）。
   * **DataStore Preferences (`1.2.1`)**：包含 `ThemePreferences`、`NotificationPreferences`、`NoteDraftPreferences`、`TimetablePreferences`、`SyncPreferences`。
 * **雲端服務 (Cloud Backend)**：Google Play Services Auth (`21.3.0`) + OkHttp (`5.3.2`) + Moshi (`1.15.2`) + Google Drive REST v3 (`appDataFolder`)
-* **品質驗證與 CI/CD**：25 個單元測試套件（137 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
+* **品質驗證與 CI/CD**：25 個單元測試套件（139 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
 
 ---
 
@@ -460,6 +460,17 @@
 - **驗收標準 (Acceptance Criteria):**
   - 可在不刪除當學期的前提下新增下學期課表並自由切換／更名／刪除；預設無法直接點擊課表修改，需按頂部「編輯」鍵才可變更
   - `./gradlew test build`（137 項測試）、R8 Release、APK 簽章驗證通過並同步更新文件透過 SSH 推送至 GitHub
+
+### Task_42_CustomizableMainNavBar: 實作主介面底部導覽列自訂（課表分頁可自由移除／加回、其餘四項核心分頁不可移除、全部分頁含課表皆可交換順序）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 擴充 `ThemePreferences.kt` 新增 `MainNavTab`（僅 `TIMETABLE` 可移除，`NOTES`/`TASK`/`CALENDAR`/`SCHEDULE` 不可移除）與 `MainNavTabLogic`（順序正規化、可見分頁解析、任意兩分頁直接互換 `swapTabs`、隱藏課表時越過隱藏項之相鄰移動 `moveVisibleTab`、安全編解碼與摘要格式化），並將 `showTimetableTab` 與 `navTabOrder` 整合進 `PersonalizationSettings` DataStore 持久化與 `CloudSyncManager` 雙向雲端同步（維持 Room v8 無需遷移）。
+  - 擴充 `NavigationKeys.kt` 新增共用 `toNavRoute()` 與 `navIcon()`，並升級 `AppSettingsDialog.kt` 新增「`主介面導覽列`」摺疊分類（課表開關與隱藏後一鍵加回、即時底部導覽預覽、點選任兩項直接交換位置、`↑`／`↓` 調整與恢復預設）。
+  - 升級 `AppNavigation.kt` 依使用者自訂順序與課表顯示設定動態渲染 `NavigationSuiteScaffold`，並於課表分頁關閉時若正停留在課表頁自動安全切回首個可見分頁。
+  - 擴充 `ThemePreferencesTest`（+2 項，達 8 項）與 `CloudSyncManagerTest`，全專案達 **25 套件、139 項單元測試** 0 失敗、0 Lint 錯誤。
+- **驗收標準 (Acceptance Criteria):**
+  - 主介面僅「課表」分頁可自由移除或加回，其餘四項不可移除；全部分頁（含課表）皆可自由交換順序並持久化及同步雲端
+  - `./gradlew test build`（139 項測試）、R8 Release、APK 簽章驗證通過並同步更新五份專案文件透過 SSH 推送至 GitHub
 
 ---
 

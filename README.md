@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-137%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-139%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -65,7 +65,7 @@
 
 ### 3. 🎨 現代化 Material 3 介面、摺疊式設定中心與 WCAG 防重色引擎 (`Theme.kt` / `AppSettingsDialog` / `ColorContrastUtils`)
 - **專屬靛藍冷灰設計系統與一致現代化元件**：內建繁體中文優化字級行高、立體微邊框卡片、膠囊搜尋列、膠囊分段分頁切換（`AppSegmentedTabBar`）、統一空狀態卡片（`AppEmptyStateCard`）、頂部一鍵循環切換淺／深／系統主題按鈕與時間規畫表「回到今天」快捷鍵。
-- **五大摺疊分類選單（點擊展開設定）**：將設定歸納為「主題與按鍵外觀」、「月曆與桌面小工具」、「全局字體大小」、「提醒與系統通知」、「Google 雲端硬碟同步」五大分類，預設收合並顯示摘要，點擊分類後展開對應設定。
+- **六大摺疊分類選單（點擊展開設定）與主介面導覽列自訂**：將設定歸納為「主題與按鍵外觀」、「主介面導覽列」、「月曆與桌面小工具」、「全局字體大小」、「提醒與系統通知」、「Google 雲端硬碟同步」六大分類；其中「主介面導覽列」可自由選擇顯示或移除「課表」分頁（其餘四項核心分頁不可移除，隱藏課表時資料完整保留），並支援將全部分頁（含課表）以點選兩項直接交換或 `↑`／`↓` 自由排序並同步雲端。
 - **主題與自訂按鍵配色**：支援淺色、深色、跟隨系統三模式；提供 12 款精選按鍵色票與 `#RRGGBB` 色碼自訂輸入。
 - **6 款月曆視覺樣式（`CalendarStyle`）**：內建「經典簡約」、「水墨東方」、「青翠森境」、「湛藍晴空」、「暖陽暮靄」、「極簡高對比」6 種風格，並可自訂選日強調色。
 - **WCAG 2.1 自動文字對比保護**：當使用者選擇與文字顏色相近或一致的按鍵／月曆底色（如純白、亮黃、珊瑚紅或曜石黑）時，`ColorContrastUtils` 與 `CalendarThemeResolver` 會即時計算相對明度與對比度（$\ge 4.5:1$），自動將文字、圖示、節慶紅字或節氣綠字切換為高對比深墨色（`#121316`）或純白色（`#FFFFFF`），並為近底色按鍵補上細邊框。
@@ -150,7 +150,7 @@
 | **偏好設定** | AndroidX DataStore Preferences `1.2.1` | 持久化儲存個人化主題、通知總開關、記事草稿與雲端同步設定 |
 | **雲端同步** | Play Services Auth `21.3.0` + OkHttp `5.3.2` + Moshi `1.15.2` | Google Drive REST v3（`appDataFolder`）本地優先雙向同步、離線墓碑追蹤與網路恢復自動上傳 |
 | **系統提醒排程** | `AlarmManager` + `BroadcastReceiver` | 精確喚醒鬧鐘排程、開機／更新後 `BootCompletedReceiver` 自動復原、通知頻道管理與待辦完成連動取消 |
-| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、Android Lint 靜態分析與 137 項單元測試 |
+| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、Android Lint 靜態分析與 139 項單元測試 |
 
 ---
 
@@ -252,7 +252,7 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **25 個單元測試套件、共 137 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、待辦子任務拆解、自動化重複任務計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、每日摘要與勿擾邏輯、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化與合併、WCAG 色彩對比計算與五大桌面小工具邏輯：
+本專案包含 **25 個單元測試套件、共 139 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、待辦子任務拆解、自動化重複任務計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化與合併、WCAG 色彩對比計算與五大桌面小工具邏輯：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
@@ -266,7 +266,7 @@ com.example.notepad/
 | `TaskRepositoryTest` | 6 | 待辦空白名稱攔截、進行中/已完成分離、優先級排序、子任務勾選保留手動結案、重複任務自動建下期並重置子任務、離線刪除墓碑 |
 | `ReminderSchedulerLogicTest` | 8 | 過期時間攔截、未來時間允許、通知總開關、開機／更新後提醒重排篩選與延後 15m/1h/明早 9:00 計算及通知動作 requestCode 測試 |
 | `NotificationExperienceLogicTest` | 8 | 跨午夜與同日勿擾判斷、勿擾結束順延計算、每日摘要排程與逾期／今日／行程彙整、關聯待辦優先級與子步驟豐富內文及設定摘要測試 |
-| `ThemePreferencesTest` | 6 | 淺色/深色/系統模式、自訂按鍵色、月曆樣式、字體大小持久化與一鍵重設預設值 |
+| `ThemePreferencesTest` | 8 | 淺色/深色/系統模式、自訂按鍵色、月曆樣式、字體大小、主介面課表分頁顯示開關（僅課表可移除）與全分頁位置交換／排序持久化及重設 |
 | `NotificationPreferencesTest` | 1 | 全域通知總開關預設值與切換持久化驗證 |
 | `NoteDraftPreferencesTest` | 1 | 未保存記事草稿寫入、跨頁面讀取還原與儲存後清除驗證 |
 | `SyncConflictResolverTest` | 8 | 本機與雲端雙向新增、LWW 時間戳比對、本機/雲端刪除墓碑衝突與離線編輯復活決策 |
@@ -299,7 +299,7 @@ com.example.notepad/
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
 - **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v8 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_41`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_42`）之實作細節與驗收標準。
 
 ---
 
@@ -312,7 +312,7 @@ com.example.notepad/
 
 ### 常用 Gradle 指令
 ```bash
-# 1. 執行全部 137 項單元測試
+# 1. 執行全部 139 項單元測試
 ./gradlew testDebugUnitTest
 
 # 2. 建置 Debug APK

@@ -143,6 +143,14 @@ fun AppNavigation(
     val currentTopRoute = navigationState.topLevelRoute
     val currentLeafRoute = navigationState.backStacks[currentTopRoute]?.lastOrNull() ?: currentTopRoute
     val isDetailScreen = currentLeafRoute is NoteEditorRoute || currentLeafRoute is TaskDetailRoute
+    val visibleNavTabs = personalization.visibleNavTabs
+
+    // 當使用者自訂移除主介面「課表」分頁時，若目前正停留在課表頁則自動切回首個可見分頁
+    LaunchedEffect(personalization.showTimetableTab) {
+        if (!personalization.showTimetableTab && navigationState.topLevelRoute == TimetableRoute) {
+            navigationState.topLevelRoute = personalization.visibleNavTabs.firstOrNull()?.toNavRoute() ?: NotesRoute
+        }
+    }
 
     // 處理來自桌面小工具（快速記事／待辦事項／今日行程）的深度連結導航
     LaunchedEffect(pendingWidgetDeepLink) {
@@ -214,6 +222,9 @@ fun AppNavigation(
                     while (timetableStack.size > 1) {
                         timetableStack.removeLastOrNull()
                     }
+                }
+                if (!personalization.showTimetableTab) {
+                    showFeedback(context, "已開啟課表（底部列目前已隱藏課表，可於設定中心加回）")
                 }
             }
             is WidgetDeepLink.OpenCalendarDay -> {
@@ -373,36 +384,15 @@ fun AppNavigation(
         NavigationSuiteScaffold(
             modifier = Modifier.fillMaxSize(),
             navigationSuiteItems = {
-                item(
-                    selected = currentTopRoute == NotesRoute,
-                    onClick = { navigator.navigate(NotesRoute) },
-                    icon = { Icon(Icons.Default.EditNote, contentDescription = "記事") },
-                    label = { Text("記事", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                )
-                item(
-                    selected = currentTopRoute == TaskRoute,
-                    onClick = { navigator.navigate(TaskRoute) },
-                    icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = "待辦") },
-                    label = { Text("待辦", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                )
-                item(
-                    selected = currentTopRoute == TimetableRoute,
-                    onClick = { navigator.navigate(TimetableRoute) },
-                    icon = { Icon(Icons.Default.TableChart, contentDescription = "課表") },
-                    label = { Text("課表", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                )
-                item(
-                    selected = currentTopRoute == CalendarRoute,
-                    onClick = { navigator.navigate(CalendarRoute) },
-                    icon = { Icon(Icons.Default.DateRange, contentDescription = "月曆") },
-                    label = { Text("月曆", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                )
-                item(
-                    selected = currentTopRoute == ScheduleRoute,
-                    onClick = { navigator.navigate(ScheduleRoute) },
-                    icon = { Icon(Icons.Default.Schedule, contentDescription = "時間規畫表") },
-                    label = { Text("時間規畫表", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                )
+                visibleNavTabs.forEach { tab ->
+                    val route = tab.toNavRoute()
+                    item(
+                        selected = currentTopRoute == route,
+                        onClick = { navigator.navigate(route) },
+                        icon = { Icon(tab.navIcon(), contentDescription = tab.label) },
+                        label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                    )
+                }
             }
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -614,13 +604,33 @@ fun AppNavigation(
                     themePreferences.setFontScale(fontScale)
                 }
             },
+            onShowTimetableTabChanged = { show ->
+                val feedback = if (show) {
+                    "已於主介面顯示「課表」分頁"
+                } else {
+                    "已自主介面移除「課表」分頁（原課表資料已保留，可隨時加回）"
+                }
+                updatePersonalization(feedback) {
+                    themePreferences.setShowTimetableTab(show)
+                }
+            },
+            onNavTabOrderChanged = { newOrder ->
+                updatePersonalization("已更新主介面導覽列順序") {
+                    themePreferences.setNavTabOrder(newOrder)
+                }
+            },
+            onResetNavBarDefaults = {
+                updatePersonalization("已恢復主介面導覽列預設顯示與順序") {
+                    themePreferences.resetNavBarDefaults()
+                }
+            },
             onResetPersonalization = {
                 widgetDateFontSize = CalendarWidgetDateFontSize.MEDIUM
                 CalendarWidgetUpdater.updateAllWidgetsDateFontSize(
                     context = context,
                     fontSize = CalendarWidgetDateFontSize.MEDIUM
                 )
-                updatePersonalization("已重設外觀、月曆樣式與字體大小為預設值") {
+                updatePersonalization("已重設外觀、導覽列、月曆樣式與字體大小為預設值") {
                     themePreferences.resetPersonalizationDefaults()
                 }
             },

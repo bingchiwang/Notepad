@@ -4,6 +4,17 @@
 
 ---
 
+## [1.25.0] - 2026-12-15
+### 新增與優化 (Added / Improved)
+- **主介面導覽列自訂：課表分頁可自由移除／加回、其餘四項核心分頁不可移除、全部分頁（含課表）支援交換位置（`MainNavTab` / `MainNavTabLogic` / `ThemePreferences` / `AppSettingsDialog` / `AppNavigation` / `CloudSyncManager`）**：
+  - 擴充 [ThemePreferences.kt](app/src/main/java/com/example/notepad/data/preferences/ThemePreferences.kt) 新增 `MainNavTab`（僅 `TIMETABLE` 設為 `isRemovable = true`，`NOTES`／`TASK`／`CALENDAR`／`SCHEDULE` 皆為不可移除核心分頁）與 `MainNavTabLogic`（順序正規化、可見分頁解析、任意兩分頁互換 `swapTabs`、隱藏課表時越過隱藏項之可見相鄰移動 `moveVisibleTab`、安全編解碼與設定摘要），並於 `PersonalizationSettings` 新增 `showTimetableTab` 與 `navTabOrder` 持久化至 DataStore（維持 Room v8 無需資料庫遷移）。
+  - 擴充 [CloudSyncManager.kt](app/src/main/java/com/example/notepad/data/sync/CloudSyncManager.kt) 將主介面課表顯示開關與分頁順序完整納入 Google 雲端硬碟雙向同步（完全向下相容舊版雲端設定快照）。
+  - 擴充 [NavigationKeys.kt](app/src/main/java/com/example/notepad/ui/app/NavigationKeys.kt) 提供共用 `toNavRoute()` 與 `navIcon()` 對應，並升級 [AppSettingsDialog.kt](app/src/main/java/com/example/notepad/ui/components/AppSettingsDialog.kt) 新增「`主介面導覽列`」摺疊分類：提供「顯示課表分頁」開關（關閉時保留原課表資料與小工具並提供一鍵加回按鈕）、即時底部導覽預覽列、點選任兩分頁直接交換位置、右側 `↑`／`↓` 微調與一鍵恢復預設順序。
+  - 升級 [AppNavigation.kt](app/src/main/java/com/example/notepad/ui/app/AppNavigation.kt) 依使用者設定動態渲染 `NavigationSuiteScaffold` 項目順序與課表顯示狀態；若使用者於課表頁面關閉顯示則自動安全切換至首個可見分頁，並維持透過桌面課表小工具深層連結開啟課表的相容提示。
+- **測試覆蓋擴充**：擴充 [ThemePreferencesTest.kt](app/src/test/java/com/example/notepad/data/preferences/ThemePreferencesTest.kt)（+2 項，達 8 項，驗證僅課表可移除約束、含課表任意兩分頁交換、隱藏課表時移動、異常字串正規化與持久化重設）與 [CloudSyncManagerTest.kt](app/src/test/java/com/example/notepad/data/sync/CloudSyncManagerTest.kt)（驗證導覽列設定跨裝置雙向同步），全專案單元測試達 **25 個測試套件、139 項測試**（0 失敗、0 Lint `NewApi`/`ObsoleteSdkInt`/`UnusedResources`）。
+
+---
+
 ## [1.24.0] - 2026-12-15
 ### 新增與優化 (Added / Improved)
 - **課表多學期管理（保留當學期、自由新增下學期課表）與「檢視／編輯模式」防誤觸鎖定（`TimetableModels` / `TimetablePreferences` / `TimetableScreen` / `TimetableWidgetLogic` / `CloudSyncManager`）**：
