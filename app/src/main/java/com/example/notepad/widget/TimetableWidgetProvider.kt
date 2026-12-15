@@ -209,6 +209,7 @@ class TimetableWidgetProvider : AppWidgetProvider() {
             // Android 12+（minSdk = 31）使用 RemoteCollectionItems 直接建構捲動清單
             val collectionBuilder = RemoteViews.RemoteCollectionItems.Builder()
             if (resolved.mode == TimetableWidgetMode.WEEK) {
+                val primaryTextColor = ContextCompat.getColor(context, R.color.widget_text_primary)
                 val emptyTextColor = ContextCompat.getColor(context, R.color.widget_text_secondary)
                 resolved.weekRows.forEach { row ->
                     val rowViews = RemoteViews(context.packageName, R.layout.widget_timetable_week_row)
@@ -219,7 +220,7 @@ class TimetableWidgetProvider : AppWidgetProvider() {
                         val cell = row.cells.getOrNull(dayIdx)
                         if (cell != null) {
                             rowViews.setTextViewText(cellViewId, cell.displayText)
-                            rowViews.setTextColor(cellViewId, cell.textColorInt)
+                            rowViews.setTextColor(cellViewId, primaryTextColor)
                             rowViews.setInt(
                                 cellViewId,
                                 "setBackgroundResource",
@@ -228,7 +229,7 @@ class TimetableWidgetProvider : AppWidgetProvider() {
                             rowViews.setColorStateList(
                                 cellViewId,
                                 "setBackgroundTintList",
-                                ColorStateList.valueOf(cell.bgColorInt)
+                                ColorStateList.valueOf(cell.borderColorInt)
                             )
                         } else {
                             val isTodayCol = resolved.todayWeekday == (dayIdx + 1)

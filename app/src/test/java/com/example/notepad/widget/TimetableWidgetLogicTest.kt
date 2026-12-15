@@ -49,11 +49,13 @@ class TimetableWidgetLogicTest {
         val firstCell = resolved.weekRows[0].cells[0]
         assertNotNull(firstCell)
         assertEquals("微積分\n工館 201", firstCell?.displayText)
+        assertEquals(0xFFFFEB3BL.toInt(), firstCell?.borderColorInt)
         assertEquals(TimetableWidgetLogic.DARK_INK_ARGB, firstCell?.textColorInt)
 
         val lastRowFriday = resolved.weekRows[14].cells[4]
         assertNotNull(lastRowFriday)
         assertEquals("夜間專題", lastRowFriday?.displayText)
+        assertEquals(0xFF9C27B0L.toInt(), lastRowFriday?.borderColorInt)
         assertEquals(TimetableWidgetLogic.PURE_WHITE_ARGB, lastRowFriday?.textColorInt)
         assertNull(resolved.weekRows[0].cells[1])
     }

@@ -1115,20 +1115,13 @@ private fun TimetableCourseCell(
         contentAlignment = Alignment.Center
     ) {
         if (course != null) {
-            val bgColor = Color(course.color)
-            val textColor = ColorContrastUtils.bestOnBackgroundColor(bgColor)
-            val needBorder = ColorContrastUtils.needsSubtleBorder(
-                containerColor = bgColor,
-                surfaceColor = MaterialTheme.colorScheme.surface
-            )
+            val accentBorderColor = Color(course.color)
 
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(7.dp),
-                color = bgColor,
-                border = if (needBorder) {
-                    BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-                } else null
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(2.dp, accentBorderColor)
             ) {
                 Column(
                     modifier = Modifier
@@ -1142,7 +1135,7 @@ private fun TimetableCourseCell(
                         fontSize = 10.5.sp,
                         lineHeight = 12.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = textColor,
+                        color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis
@@ -1154,7 +1147,7 @@ private fun TimetableCourseCell(
                             text = subtitle,
                             fontSize = 8.5.sp,
                             lineHeight = 10.sp,
-                            color = textColor.copy(alpha = 0.88f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -2012,7 +2005,7 @@ private fun EditTimetableCourseDialog(
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "課程顏色標記",
+                        text = "課程邊框顏色",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

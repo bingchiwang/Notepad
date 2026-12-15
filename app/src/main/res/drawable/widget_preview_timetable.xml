@@ -24,17 +24,17 @@
     <path
         android:fillColor="#FFE5EAF3"
         android:pathData="M16,36 h208 a5,5 0 0 1 5,5 v8 a5,5 0 0 1 -5,5 h-208 a5,5 0 0 1 -5,-5 v-8 a5,5 0 0 1 5,-5 z" />
-    <!-- 第 1 列課程塊 -->
+    <!-- 第 1 列課程格（彩色邊框上色） -->
     <path android:fillColor="#FFCBD5E1" android:pathData="M16,60 h32 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-32 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
-    <path android:fillColor="#FF2196F3" android:pathData="M56,60 h30 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
-    <path android:fillColor="#FF4CAF50" android:pathData="M126,60 h30 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
-    <path android:fillColor="#FFFF9800" android:pathData="M196,60 h26 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-26 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
-    <!-- 第 2 列課程塊 -->
+    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FF2196F3" android:strokeWidth="2" android:pathData="M56,60 h30 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
+    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FF4CAF50" android:strokeWidth="2" android:pathData="M126,60 h30 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
+    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FFFF9800" android:strokeWidth="2" android:pathData="M196,60 h26 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-26 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
+    <!-- 第 2 列課程格（彩色邊框上色） -->
     <path android:fillColor="#FFCBD5E1" android:pathData="M16,88 h32 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-32 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
-    <path android:fillColor="#FF9C27B0" android:pathData="M91,88 h30 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
-    <path android:fillColor="#FF009688" android:pathData="M161,88 h30 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
-    <!-- 第 3 列課程塊 -->
+    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FF9C27B0" android:strokeWidth="2" android:pathData="M91,88 h30 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
+    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FF009688" android:strokeWidth="2" android:pathData="M161,88 h30 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
+    <!-- 第 3 列課程格（彩色邊框上色） -->
     <path android:fillColor="#FFCBD5E1" android:pathData="M16,116 h32 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-32 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
-    <path android:fillColor="#FFF44336" android:pathData="M56,116 h30 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
-    <path android:fillColor="#FF2196F3" android:pathData="M126,116 h30 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
+    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FFF44336" android:strokeWidth="2" android:pathData="M56,116 h30 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
+    <path android:fillColor="#FFFFFFFF" android:strokeColor="#FF2196F3" android:strokeWidth="2" android:pathData="M126,116 h30 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-30 a4,4 0 0 1 -4,-4 v-14 a4,4 0 0 1 4,-4 z" />
 </vector>

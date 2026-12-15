@@ -482,6 +482,15 @@
   - 桌面顯示名稱為 `DayFlow`，圓形／方圓／圓角方形與 Material You 單色圖示皆置中清晰不裁切
   - `./gradlew test build`（25 套件、139 項測試）、Lint 檢查、APK 簽章驗證通過並同步更新文件推送至 GitHub
 
+### Task_44_TimetableCourseBorderColoring: 將課表與桌面課表小工具之課程格由實心底色調整為彩色邊框上色。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 更新 `TimetableScreen.kt` 之 `TimetableCourseCell` 採用中性卡片底色（`surface`）搭配 `2.dp` 課程主題色邊框及自動適配淺／深色高對比文字（`onSurface`／`onSurfaceVariant`），同步更新編輯對話框標籤為「`課程邊框顏色`」。
+  - 同步更新桌面課表小工具 `widget_timetable_cell_bg.xml`（透明底＋`1.5dp` 圓角外框）、`TimetableWidgetLogic.kt`（`borderColorInt`）、`TimetableWidgetProvider.kt`（改用主題主文字色並對外框套用 `backgroundTint`）、預覽版面與 `TimetableWidgetLogicTest.kt`。
+- **驗收標準 (Acceptance Criteria):**
+  - App 課表與桌面課表小工具之課程格皆以彩色邊框標示且於淺／深色模式清晰易讀
+  - `./gradlew test build`（25 套件、139 項測試）、Lint 檢查、APK 簽章驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

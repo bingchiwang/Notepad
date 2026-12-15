@@ -37,14 +37,15 @@ enum class TimetableWidgetMode(
 }
 
 /**
- * 整週網格模式中的單一課程格呈現模型
+ * 整週網格模式中的單一課程格呈現模型（以課程主題色繪製圓角外框，內部維持透明底配主題高對比文字）
  */
 data class TimetableWidgetGridCell(
     val courseName: String,
     val location: String,
     val displayText: String,
-    val bgColorInt: Int,
-    val textColorInt: Int
+    val borderColorInt: Int,
+    val textColorInt: Int,
+    val bgColorInt: Int = borderColorInt
 )
 
 /**
@@ -118,8 +119,8 @@ object TimetableWidgetLogic {
             val timeDisplay = if (endLine != null) "$startLine\n$endLine" else startLine
             val cells = (1..TimetableLogic.DAY_COUNT).map { day ->
                 validCourses[TimetableLogic.cellKey(period.index, day)]?.let { course ->
-                    val bgInt = course.color.toInt()
-                    val textInt = bestOnColorInt(bgInt)
+                    val borderInt = course.color.toInt()
+                    val textInt = bestOnColorInt(borderInt)
                     val display = if (course.location.isNotBlank()) {
                         "${course.courseName}\n${course.location}"
                     } else {
@@ -129,7 +130,7 @@ object TimetableWidgetLogic {
                         courseName = course.courseName,
                         location = course.location,
                         displayText = display,
-                        bgColorInt = bgInt,
+                        borderColorInt = borderInt,
                         textColorInt = textInt
                     )
                 }

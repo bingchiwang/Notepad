@@ -4,6 +4,14 @@
 
 ---
 
+## [1.26.1] - 2026-12-15
+### 介面優化 (UI/UX Polish)
+- **課表課程格改為彩色邊框上色（`TimetableScreen` / `TimetableWidgetProvider` / `TimetableWidgetLogic`）**：
+  - 調整 [TimetableScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableScreen.kt) 之 `TimetableCourseCell`：課程格由實心色塊底色改為中性卡片底色（`MaterialTheme.colorScheme.surface`）搭配 `2.dp` 課程主題色彩色邊框（`BorderStroke(2.dp, Color(course.color))`），課程名稱與地點／備註文字自動採用淺／深色主題高對比字色（`onSurface`／`onSurfaceVariant`），同步將編輯對話框選色標籤更新為「`課程邊框顏色`」。
+  - 同步調整桌面課表小工具 [widget_timetable_cell_bg.xml](app/src/main/res/drawable/widget_timetable_cell_bg.xml)（透明底＋`1.5dp` 圓角邊框）、[TimetableWidgetLogic.kt](app/src/main/java/com/example/notepad/widget/TimetableWidgetLogic.kt)（`borderColorInt`）、[TimetableWidgetProvider.kt](app/src/main/java/com/example/notepad/widget/TimetableWidgetProvider.kt)（主文字自動適配淺／深色桌面主題）與預覽版面 [widget_preview_layout_timetable.xml](app/src/main/res/layout/widget_preview_layout_timetable.xml)、[widget_preview_timetable.xml](app/src/main/res/drawable/widget_preview_timetable.xml)，並於 [TimetableWidgetLogicTest.kt](app/src/test/java/com/example/notepad/widget/TimetableWidgetLogicTest.kt) 補齊 `borderColorInt` 驗證（25 套件、139 項測試全數通過、0 Lint Error）。
+
+---
+
 ## [1.26.0] - 2026-12-15
 ### 品牌識別與圖示升級 (Branding & Icon)
 - **App 更名為 `DayFlow` 並全面升級向量自適應啟動圖示（`strings.xml` / `ic_launcher_*`）**：
