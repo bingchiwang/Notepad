@@ -66,7 +66,7 @@
   - 強制檢核任務名稱不可為空白（UI 行內錯誤提示 + `TaskRepository.requireValidTitle` 前置防禦）。
   - 優先級分為 **高（`HIGH`, level=3）**、**中（`MEDIUM`, level=2）**、**低（`LOW`, level=1）**，提供選取器與高對比色彩徽章（`PrioritySelectorRow` / `PriorityBadge`），列表預設依未完成、高優先級與到期日排序。
   - 進行中（`activeToDos`）與已完成（`completedToDos`）清單明確隔離，已完成任務不會繼續顯示於未完成列表。
-  - `ToDo.dueDate`（截止日期）與 `Reminder.triggerAt`（通知排程）分離管理，可獨立設定並透過 `linkedToDoId` 建立關聯；於 `TaskDetailScreen` 內亦可直接新增、編輯或經二次確認刪除關聯提醒。
+  - `ToDo.dueDate`（截止日期）與 `Reminder.triggerAt`（通知排程）分離管理，新增與編輯待辦共用 `ToDoDueDateSection`（`ToDoDueDateLogic`）與獨立 `ToDoDatePickerDialog`：提供含中文星期與相對倒數／逾期狀態之可點擊日期摘要卡（附一鍵清除）、自動去重之快捷日期標籤列（今天／明天／後天／本週六／下週一／7 天後／自訂日期，正確高亮並支援再點取消），以及瀏覽月份與已選日期分離之寬敞月曆彈窗（支援左右滑動換月、點擊年月展開 3×4 月份／年份跳轉、點選日期立即套用）；另可透過 `linkedToDoId` 綁定提醒，於 `TaskDetailScreen` 內直接新增、編輯或經二次確認刪除關聯提醒。
   - 次日到期且未完成之任務同步於清單與月曆觸發橘紅呼吸虛線外框與跳動「`⚠️ 明日到期！`」徽章。
 - **任務拆解能力（Subtasks）**：
   - 支援於新增／編輯待辦對話框（`SubtasksEditorSection`）與任務詳情頁（`TaskDetailScreen`）新增、勾選、上下調整順序與移除子任務步驟，並透過 R8 安全的 `SubtaskCodec` 持久化及跨裝置雲端同步。
@@ -161,7 +161,7 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **25 個測試類別、139 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **26 個測試類別、143 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -187,7 +187,8 @@
 22. `ToDoWidgetLogicTest`（5 項）：驗證待辦小工具未完成任務過濾、高中低優先級與截止日排序、徽章與標籤格式、逾期／今日／明日／未來截止日判別與深度連結解析。
 23. `TodayScheduleWidgetLogicTest`（5 項）：驗證今日行程小工具今天到期待辦過濾、今日完成進度統計（含時間規劃與到期任務）、即將到來提醒篩選與時間格式及深度連結解析。
 24. `CalendarWidgetLogicTest`（9 項）：驗證月曆小工具跨年月份進退位、4／5／6 週動態週數列與週日紅字標記、四段日期字體大小解析與傳遞、非當月快速新增預設日、記事與待辦同日歸類排序、超過 2 筆截斷與「`＋3 項`」顯示規則、台灣節慶與農曆顯示切換及深度連結解析。
-25. `TimetableWidgetLogicTest`（3 項）：驗證雙模式課表小工具整週 15 列網格與 WCAG 對比字色、今日課表篩選／週末預覽／空狀態、週一至週五循環切換及 `OpenTimetableTab` 深度連結解析。
+25. `TimetableWidgetLogicTest`（3 項）：驗證雙模式課表小工具整週 15 列網格與邊框色／WCAG 對比字色、今日課表篩選／週末預覽／空狀態、週一至週五循環切換及 `OpenTimetableTab` 深度連結解析。
+26. `ToDoDueDateLogicTest`（4 項）：驗證待辦截止日快捷選項平日／週末自動去重、不同時分正規化比對、含星期與相對倒數／明日警示／逾期狀態格式化及跨年年月邊界位移。
 
 ---
 

@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-139%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-143%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -55,7 +55,7 @@
   - 「進行中」與「已完成」清單嚴格分離，已完成任務絕不混入未完成視圖。
   - **任務拆解子步驟（Subtasks）**：支援於新增／編輯／詳情頁新增、勾選、上下排序與移除子步驟；待辦卡片顯示完成進度條並可展開直接勾選（全步驟完成仍保留手動結案避免誤觸），桌面小工具同步顯示 `☑ X/Y` 進度。
   - **自動化重複任務（Recurring Tasks）**：支援每天、每週（一～日）與每月（1～31 日含月底自動截斷不偏移）例行規則設定；於主應用或桌面小工具勾選完成當期任務時，自動產生下一期待辦（自動沿用子任務步驟並全數重置為未完成）並防止重複衍生。
-  - 任務截止日期（`dueDate`）與提醒通知時間（`Reminder.triggerAt`）分離管理，可獨立排定或透過 `linkedToDoId` 綁定。
+  - **直覺截止日期選擇**：新增與編輯待辦共用日期摘要卡（顯示星期、倒數／明日警示／逾期狀態與一鍵清除）、自動去重之快捷日期標籤（今天／明天／後天／本週六／下週一／7 天後／自訂日期）與獨立月曆選擇彈窗（左右滑動換月、點擊年月快速跳轉、翻月不誤改已選日期、點選日期一鍵套用），並與提醒通知時間（`Reminder.triggerAt`）分離管理。
   - **明日到期動態警示**：次日到期且未完成的任務，於任務列表與萬年曆同步觸發橘紅呼吸虛線外框（`breathingDashedBorder`）與彈跳「`⚠️ 明日到期！`」徽章（`BouncingBadge`）。
 - **提醒通知（Reminders）**：
   - **跨年月自由多選**：內建 `MonthNavigatorHeader` 與 `MonthCalendarGrid`，可跨任意年份與月份勾選多天提醒並設定時／分。
@@ -150,7 +150,7 @@
 | **偏好設定** | AndroidX DataStore Preferences `1.2.1` | 持久化儲存個人化主題、通知總開關、記事草稿與雲端同步設定 |
 | **雲端同步** | Play Services Auth `21.3.0` + OkHttp `5.3.2` + Moshi `1.15.2` | Google Drive REST v3（`appDataFolder`）本地優先雙向同步、離線墓碑追蹤與網路恢復自動上傳 |
 | **系統提醒排程** | `AlarmManager` + `BroadcastReceiver` | 精確喚醒鬧鐘排程、開機／更新後 `BootCompletedReceiver` 自動復原、通知頻道管理與待辦完成連動取消 |
-| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、Android Lint 靜態分析與 139 項單元測試 |
+| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、Android Lint 靜態分析與 143 項單元測試 |
 
 ---
 
@@ -252,13 +252,14 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **25 個單元測試套件、共 139 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、待辦子任務拆解、自動化重複任務計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化與合併、WCAG 色彩對比計算與五大桌面小工具邏輯：
+本專案包含 **26 個單元測試套件、共 143 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化與合併、WCAG 色彩對比計算與五大桌面小工具邏輯：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
 | `LunarCalendarFacadeTest` | 7 | 農曆全年換算、2024–2028 全部 120 個 VSOP87D 天文二十四節氣、閏月初一標籤、2060 位元表修正、台灣節慶與明日到期判定 |
 | `PriorityAndConvertersTest` | 5 | 優先級權重排序與 Room `DatabaseConverters`（含 `RecurrenceType`）雙向轉換 |
 | `RecurringTaskLogicTest` | 5 | 每天／每週／每月（含月底 31 日保留不偏移）下期計算、標籤格式與防重生成保護 |
+| `ToDoDueDateLogicTest` | 4 | 待辦快捷截止日平日／週末自動去重、時分正規化比對、含星期與相對狀態格式化及跨年年月位移 |
 | `SubtaskAndTrashLogicTest` | 4 | 30 天回收桶期限與剩餘天數、子任務增刪改排序與重複下期重置、`SubtaskCodec` JSON／雲端轉換、小工具排除回收桶與進度摘要 |
 | `NoteAttachmentLogicTest` | 5 | 圖片等比縮放（不放大）、路徑正規化上限、孤兒圖檔比對、`DatabaseConverters` JSON 轉換與繁中／英文語音文字游標插入 |
 | `NoteRepositoryTest` | 13 | 記事空白標題/內文保存、`updatedAt` 更新、釘選排序、回收桶軟刪除／還原／30 天自動清除／清空、附件圖檔清理鉤子、分類防重與全文搜尋 |
@@ -299,7 +300,7 @@ com.example.notepad/
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
 - **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v8 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_44`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_45`）之實作細節與驗收標準。
 
 ---
 
@@ -312,7 +313,7 @@ com.example.notepad/
 
 ### 常用 Gradle 指令
 ```bash
-# 1. 執行全部 139 項單元測試
+# 1. 執行全部 143 項單元測試
 ./gradlew testDebugUnitTest
 
 # 2. 建置 Debug APK

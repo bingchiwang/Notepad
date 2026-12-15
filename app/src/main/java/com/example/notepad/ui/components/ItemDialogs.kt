@@ -1,8 +1,10 @@
 package com.example.notepad.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -13,8 +15,15 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowDropUp
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
@@ -23,13 +32,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.notepad.data.local.entity.DueDateRelativeSeverity
 import com.example.notepad.data.local.entity.Priority
 import com.example.notepad.data.local.entity.RecurrenceType
 import com.example.notepad.data.local.entity.RecurringTaskLogic
@@ -38,12 +52,14 @@ import com.example.notepad.data.local.entity.Subtask
 import com.example.notepad.data.local.entity.SubtaskLogic
 import com.example.notepad.data.local.entity.TimeBlock
 import com.example.notepad.data.local.entity.ToDo
+import com.example.notepad.data.local.entity.ToDoDueDateLogic
 import com.example.notepad.ui.theme.CalendarThemeResolver
 import com.example.notepad.ui.theme.LocalPersonalizationSettings
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * 自訂月曆選擇器之年／月快速切換導覽標題列（支援上/下一年、上/下一月與一鍵返回本月）
@@ -108,7 +124,8 @@ fun MonthCalendarGrid(
     viewMonth: Int, // 1..12
     selectedDatesMillis: Set<Long>,
     onDateToggled: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cellHeight: Dp = 34.dp
 ) {
     val weekdays = listOf("日", "一", "二", "三", "四", "五", "六")
 
@@ -207,7 +224,7 @@ fun MonthCalendarGrid(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(34.dp)
+                                .height(cellHeight)
                                 .padding(2.dp)
                                 .clip(calendarPalette.cellShape)
                                 .background(
@@ -404,6 +421,531 @@ private fun SingleDatePickerSection(
             if (showCalendarPicker) "收起月曆" else "展開月曆選擇",
             style = MaterialTheme.typography.labelSmall
         )
+    }
+}
+
+/**
+ * 共用的待辦事項截止日期選擇區段（供新增與編輯待辦對話框共用，遵循 DRY 與最少點擊原則）
+ *
+ * - 頂部為可點擊日期摘要卡：顯示含星期之完整日期、相對倒數／明日警示／逾期狀態與一鍵清除鈕
+ * - 下方為自動去重之快捷日期標籤列（今天／明天／後天／本週六／下週一／7 天後／自訂日期），正確高亮已選狀態且再點可取消
+ * - 點擊日期卡或「自訂日期」開啟獨立寬敞月曆選擇彈窗，免於在狹窄對話框內反覆點按年／月／日加減鈕
+ */
+@Composable
+private fun ToDoDueDateSection(
+    dueDateMillis: Long?,
+    onDueDateChanged: (Long?) -> Unit
+) {
+    val todayMillis = remember { ToDoDueDateLogic.normalizeToMidnight(System.currentTimeMillis()) }
+    val normalizedSelected = remember(dueDateMillis) {
+        dueDateMillis?.let { ToDoDueDateLogic.normalizeToMidnight(it) }
+    }
+    val availablePresets = remember(todayMillis) {
+        ToDoDueDateLogic.buildAvailablePresets(todayMillis)
+    }
+    val matchingPreset = remember(normalizedSelected, availablePresets) {
+        ToDoDueDateLogic.findMatchingPreset(normalizedSelected, availablePresets)
+    }
+    val relativeStatus = remember(normalizedSelected, todayMillis) {
+        normalizedSelected?.let { ToDoDueDateLogic.formatRelativeStatus(it, todayMillis) }
+    }
+    var showDatePickerDialog by remember { mutableStateOf(false) }
+
+    val accentColor = when (relativeStatus?.severity) {
+        DueDateRelativeSeverity.OVERDUE -> MaterialTheme.colorScheme.error
+        DueDateRelativeSeverity.TOMORROW -> MaterialTheme.colorScheme.tertiary
+        DueDateRelativeSeverity.TODAY,
+        DueDateRelativeSeverity.UPCOMING -> MaterialTheme.colorScheme.primary
+        null -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val cardContainerColor = if (normalizedSelected != null) {
+        accentColor.copy(alpha = 0.08f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+    }
+    val cardBorderColor = if (normalizedSelected != null) {
+        accentColor.copy(alpha = 0.48f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "📅 截止日期",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "與提醒時間獨立",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // 可點擊日期摘要卡
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { showDatePickerDialog = true },
+            shape = RoundedCornerShape(12.dp),
+            color = cardContainerColor,
+            border = BorderStroke(1.dp, cardBorderColor)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CalendarMonth,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(22.dp)
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    if (normalizedSelected != null) {
+                        Text(
+                            text = ToDoDueDateLogic.formatDueDateWithWeekday(normalizedSelected),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        relativeStatus?.let { status ->
+                            Text(
+                                text = status.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentColor
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "不設到期日",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "點此開啟月曆或使用下方快捷選項",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                }
+                if (normalizedSelected != null) {
+                    IconButton(
+                        onClick = { onDueDateChanged(null) },
+                        modifier = Modifier.size(30.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "清除到期日",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "選擇日期",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        // 自動去重之快捷日期標籤列（含「自訂日期」入口）
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(availablePresets, key = { it.preset.name }) { option ->
+                val isSelected = normalizedSelected == option.dateMillis
+                FilterChip(
+                    selected = isSelected,
+                    onClick = {
+                        if (isSelected) {
+                            onDueDateChanged(null)
+                        } else {
+                            onDueDateChanged(option.dateMillis)
+                        }
+                    },
+                    leadingIcon = if (isSelected) {
+                        {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    } else null,
+                    label = {
+                        Text(
+                            text = option.chipText,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                )
+            }
+            item(key = "custom_date_picker") {
+                val isCustomSelected = normalizedSelected != null && matchingPreset == null
+                FilterChip(
+                    selected = isCustomSelected,
+                    onClick = { showDatePickerDialog = true },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.DateRange,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = if (isCustomSelected) {
+                                "自訂 ${ToDoDueDateLogic.formatShortMonthDay(normalizedSelected!!)}"
+                            } else {
+                                "自訂日期"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isCustomSelected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                )
+            }
+        }
+    }
+
+    if (showDatePickerDialog) {
+        ToDoDatePickerDialog(
+            selectedDateMillis = normalizedSelected,
+            onDateSelected = { pickedMillis ->
+                onDueDateChanged(pickedMillis?.let { ToDoDueDateLogic.normalizeToMidnight(it) })
+                showDatePickerDialog = false
+            },
+            onDismiss = { showDatePickerDialog = false }
+        )
+    }
+}
+
+/**
+ * 獨立寬敞的待辦截止日期月曆選擇彈窗
+ *
+ * - 瀏覽月份與已選日期狀態分離（切換上下月不會誤改原已選日期）
+ * - 支援左右滑動換月、點擊「YYYY年 M月」展開 3×4 月份與年份快速跳轉
+ * - 沿用使用者個人化 `CalendarStyle` 與高對比配色，點選日期格立即套用並關閉
+ */
+@Composable
+private fun ToDoDatePickerDialog(
+    selectedDateMillis: Long?,
+    onDateSelected: (Long?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val todayCal = remember { Calendar.getInstance() }
+    val todayYear = todayCal.get(Calendar.YEAR)
+    val todayMonth = todayCal.get(Calendar.MONTH) + 1
+    val todayMillis = remember { ToDoDueDateLogic.normalizeToMidnight(todayCal.timeInMillis) }
+
+    val initialViewCal = remember(selectedDateMillis) {
+        Calendar.getInstance().apply {
+            timeInMillis = selectedDateMillis ?: todayMillis
+        }
+    }
+    var viewYear by remember(selectedDateMillis) { mutableIntStateOf(initialViewCal.get(Calendar.YEAR)) }
+    var viewMonth by remember(selectedDateMillis) { mutableIntStateOf(initialViewCal.get(Calendar.MONTH) + 1) }
+    var isPickingYearMonth by remember { mutableStateOf(false) }
+
+    val shiftMonth by rememberUpdatedState<(Int) -> Unit> { delta ->
+        val (nextYear, nextMonth) = ToDoDueDateLogic.shiftYearMonth(viewYear, viewMonth, delta)
+        viewYear = nextYear
+        viewMonth = nextMonth
+    }
+    val swipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
+    var accumulatedDragX by remember { mutableFloatStateOf(0f) }
+    var hasSwipedInGesture by remember { mutableStateOf(false) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // 頂部標題與目前選取日期摘要
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "選擇截止日期",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = selectedDateMillis?.let {
+                                ToDoDueDateLogic.formatDueDateWithWeekday(it)
+                            } ?: "尚未設定到期日",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    if (viewYear != todayYear || viewMonth != todayMonth || isPickingYearMonth) {
+                        TextButton(
+                            onClick = {
+                                viewYear = todayYear
+                                viewMonth = todayMonth
+                                isPickingYearMonth = false
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text("回本月", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+
+                // 年／月導覽列（點擊年月可切換快速跳轉面板）
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = { shiftMonth(if (isPickingYearMonth) -12 else -1) },
+                        enabled = !(viewYear == ToDoDueDateLogic.MIN_SELECTABLE_YEAR && (isPickingYearMonth || viewMonth == 1)),
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = if (isPickingYearMonth) "上一年" else "上一個月"
+                        )
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { isPickingYearMonth = !isPickingYearMonth },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isPickingYearMonth) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "${viewYear}年 ${viewMonth}月",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isPickingYearMonth) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                            )
+                            Icon(
+                                imageVector = if (isPickingYearMonth) {
+                                    Icons.Default.ArrowDropUp
+                                } else {
+                                    Icons.Default.ArrowDropDown
+                                },
+                                contentDescription = "切換年份與月份",
+                                tint = if (isPickingYearMonth) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = { shiftMonth(if (isPickingYearMonth) 12 else 1) },
+                        enabled = !(viewYear == ToDoDueDateLogic.MAX_SELECTABLE_YEAR && (isPickingYearMonth || viewMonth == 12)),
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = if (isPickingYearMonth) "下一年" else "下一個月"
+                        )
+                    }
+                }
+
+                if (isPickingYearMonth) {
+                    // 快速年份列 + 3×4 月份網格
+                    val quickYears = remember(viewYear) {
+                        val start = (viewYear - 1).coerceIn(
+                            ToDoDueDateLogic.MIN_SELECTABLE_YEAR,
+                            ToDoDueDateLogic.MAX_SELECTABLE_YEAR - 3
+                        )
+                        (start..(start + 3)).toList()
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        quickYears.forEach { candidateYear ->
+                            val isCurrentYear = candidateYear == viewYear
+                            FilterChip(
+                                selected = isCurrentYear,
+                                onClick = { viewYear = candidateYear },
+                                label = {
+                                    Text(
+                                        text = "$candidateYear",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (isCurrentYear) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (row in 0 until 4) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                for (col in 1..3) {
+                                    val candidateMonth = row * 3 + col
+                                    val isCurrentMonth = candidateMonth == viewMonth
+                                    val isTodayThisMonth = viewYear == todayYear && candidateMonth == todayMonth
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                viewMonth = candidateMonth
+                                                isPickingYearMonth = false
+                                            },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isCurrentMonth) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                        },
+                                        border = if (isTodayThisMonth && !isCurrentMonth) {
+                                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                                        } else null
+                                    ) {
+                                        Text(
+                                            text = "${candidateMonth}月",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (isCurrentMonth || isTodayThisMonth) {
+                                                FontWeight.Bold
+                                            } else {
+                                                FontWeight.Medium
+                                            },
+                                            color = if (isCurrentMonth) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.padding(vertical = 10.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // 寬敞 7 欄月曆網格（支援左右滑動換月，點選日期立即套用）
+                    MonthCalendarGrid(
+                        viewYear = viewYear,
+                        viewMonth = viewMonth,
+                        selectedDatesMillis = selectedDateMillis?.let { setOf(it) } ?: emptySet(),
+                        onDateToggled = { clickedMillis -> onDateSelected(clickedMillis) },
+                        cellHeight = 40.dp,
+                        modifier = Modifier.pointerInput(Unit) {
+                            detectHorizontalDragGestures(
+                                onDragStart = {
+                                    accumulatedDragX = 0f
+                                    hasSwipedInGesture = false
+                                },
+                                onHorizontalDrag = { _, dragAmount ->
+                                    accumulatedDragX += dragAmount
+                                    if (!hasSwipedInGesture && abs(accumulatedDragX) >= swipeThresholdPx) {
+                                        hasSwipedInGesture = true
+                                        if (accumulatedDragX < 0f) shiftMonth(1) else shiftMonth(-1)
+                                    }
+                                },
+                                onDragEnd = {
+                                    accumulatedDragX = 0f
+                                    hasSwipedInGesture = false
+                                },
+                                onDragCancel = {
+                                    accumulatedDragX = 0f
+                                    hasSwipedInGesture = false
+                                }
+                            )
+                        }
+                    )
+                    Text(
+                        text = "點選日期立即套用 · 左右滑動可切換月份",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                // 底部快捷動作列
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (selectedDateMillis != null) {
+                        TextButton(
+                            onClick = { onDateSelected(null) },
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Text("清除日期")
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.width(1.dp))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { onDateSelected(todayMillis) }) {
+                            Text("選今天")
+                        }
+                        TextButton(onClick = onDismiss) {
+                            Text("取消")
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -722,18 +1264,12 @@ fun AddToDoDialog(
             } else {
                 add(Calendar.DAY_OF_YEAR, 1)
             }
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
         }
     }
 
-    var hasDueDate by remember { mutableStateOf(initialDueDateMillis != null) }
-    var year by remember { mutableIntStateOf(defaultCal.get(Calendar.YEAR)) }
-    var month by remember { mutableIntStateOf(defaultCal.get(Calendar.MONTH) + 1) }
-    var day by remember { mutableIntStateOf(defaultCal.get(Calendar.DAY_OF_MONTH)) }
-    var showCalendarPicker by remember { mutableStateOf(false) }
+    var dueDateMillis by remember(initialDueDateMillis) {
+        mutableStateOf(initialDueDateMillis?.let { ToDoDueDateLogic.normalizeToMidnight(it) })
+    }
 
     var recurrenceType by remember { mutableStateOf(RecurrenceType.NONE) }
     var recurrenceDayOfWeek by remember { mutableIntStateOf(defaultCal.get(Calendar.DAY_OF_WEEK)) }
@@ -750,11 +1286,7 @@ fun AddToDoDialog(
             dayOfWeek = weekDay,
             dayOfMonth = monthDay
         ) ?: return
-        val cal = Calendar.getInstance().apply { timeInMillis = suggestedMillis }
-        year = cal.get(Calendar.YEAR)
-        month = cal.get(Calendar.MONTH) + 1
-        day = cal.get(Calendar.DAY_OF_MONTH)
-        hasDueDate = true
+        dueDateMillis = ToDoDueDateLogic.normalizeToMidnight(suggestedMillis)
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -813,71 +1345,18 @@ fun AddToDoDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // 截止日期快速選擇與自訂
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "📅 截止日期（與提醒時間獨立管理）：",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        item {
-                            FilterChip(
-                                selected = !hasDueDate,
-                                onClick = { hasDueDate = false },
-                                label = { Text("不設到期日", style = MaterialTheme.typography.labelSmall) }
-                            )
-                        }
-                        item {
-                            FilterChip(
-                                selected = false,
-                                onClick = {
-                                    val today = Calendar.getInstance()
-                                    year = today.get(Calendar.YEAR)
-                                    month = today.get(Calendar.MONTH) + 1
-                                    day = today.get(Calendar.DAY_OF_MONTH)
-                                    hasDueDate = true
-                                },
-                                label = { Text("今天", style = MaterialTheme.typography.labelSmall) }
-                            )
-                        }
-                        item {
-                            FilterChip(
-                                selected = false,
-                                onClick = {
-                                    val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
-                                    year = tomorrow.get(Calendar.YEAR)
-                                    month = tomorrow.get(Calendar.MONTH) + 1
-                                    day = tomorrow.get(Calendar.DAY_OF_MONTH)
-                                    hasDueDate = true
-                                },
-                                label = { Text("明天（觸發呼吸警示）", style = MaterialTheme.typography.labelSmall) }
-                            )
+                // 截止日期快速選擇與月曆彈窗
+                ToDoDueDateSection(
+                    dueDateMillis = dueDateMillis,
+                    onDueDateChanged = { newMillis ->
+                        dueDateMillis = newMillis
+                        if (newMillis != null && recurrenceType == RecurrenceType.NONE) {
+                            val pickedCal = Calendar.getInstance().apply { timeInMillis = newMillis }
+                            recurrenceDayOfWeek = pickedCal.get(Calendar.DAY_OF_WEEK)
+                            recurrenceDayOfMonth = pickedCal.get(Calendar.DAY_OF_MONTH)
                         }
                     }
-
-                    if (hasDueDate) {
-                        Text(
-                            text = "已選到期日：${year}年${month}月${day}日",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        SingleDatePickerSection(
-                            year = year,
-                            month = month,
-                            day = day,
-                            showCalendarPicker = showCalendarPicker,
-                            onToggleCalendarPicker = { showCalendarPicker = !showCalendarPicker },
-                            onDateChanged = { newY, newM, newD ->
-                                year = newY
-                                month = newM
-                                day = newD
-                            }
-                        )
-                    }
-                }
+                )
 
                 RecurrenceSelectorSection(
                     recurrenceType = recurrenceType,
@@ -885,19 +1364,19 @@ fun AddToDoDialog(
                     dayOfMonth = recurrenceDayOfMonth,
                     onRecurrenceTypeChange = { newType ->
                         recurrenceType = newType
-                        if (!hasDueDate && newType != RecurrenceType.NONE) {
+                        if (dueDateMillis == null && newType != RecurrenceType.NONE) {
                             applySuggestedDate(newType, recurrenceDayOfWeek, recurrenceDayOfMonth)
                         }
                     },
                     onDayOfWeekChange = { newWeekDay ->
                         recurrenceDayOfWeek = newWeekDay
-                        if (!hasDueDate && recurrenceType == RecurrenceType.WEEKLY) {
+                        if (dueDateMillis == null && recurrenceType == RecurrenceType.WEEKLY) {
                             applySuggestedDate(recurrenceType, newWeekDay, recurrenceDayOfMonth)
                         }
                     },
                     onDayOfMonthChange = { newMonthDay ->
                         recurrenceDayOfMonth = newMonthDay
-                        if (!hasDueDate && recurrenceType == RecurrenceType.MONTHLY) {
+                        if (dueDateMillis == null && recurrenceType == RecurrenceType.MONTHLY) {
                             applySuggestedDate(recurrenceType, recurrenceDayOfWeek, newMonthDay)
                         }
                     }
@@ -937,18 +1416,11 @@ fun AddToDoDialog(
                             if (title.isBlank()) {
                                 showTitleError = true
                             } else {
-                                val dueMillis = if (hasDueDate) {
-                                    Calendar.getInstance().apply {
-                                        set(year, month - 1, day, 0, 0, 0)
-                                        set(Calendar.MILLISECOND, 0)
-                                    }.timeInMillis
-                                } else null
-
                                 onSave(
                                     ToDo(
                                         title = title.trim(),
                                         description = description.trim(),
-                                        dueDate = dueMillis,
+                                        dueDate = dueDateMillis,
                                         tag = tag.trim().ifEmpty { "日常" },
                                         color = selectedColor,
                                         priority = selectedPriority,
@@ -1661,11 +2133,9 @@ fun EditToDoDialog(
         }
     }
 
-    var hasDueDate by remember { mutableStateOf(toDo.dueDate != null) }
-    var year by remember { mutableIntStateOf(initialCal.get(Calendar.YEAR)) }
-    var month by remember { mutableIntStateOf(initialCal.get(Calendar.MONTH) + 1) }
-    var day by remember { mutableIntStateOf(initialCal.get(Calendar.DAY_OF_MONTH)) }
-    var showCalendarPicker by remember { mutableStateOf(false) }
+    var dueDateMillis by remember(toDo.id, toDo.dueDate) {
+        mutableStateOf(toDo.dueDate?.let { ToDoDueDateLogic.normalizeToMidnight(it) })
+    }
 
     var recurrenceType by remember { mutableStateOf(toDo.recurrenceType) }
     var recurrenceDayOfWeek by remember {
@@ -1722,41 +2192,18 @@ fun EditToDoDialog(
                     onPrioritySelected = { selectedPriority = it }
                 )
 
-                // Due Date section
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Checkbox(
-                            checked = hasDueDate,
-                            onCheckedChange = { hasDueDate = it }
-                        )
-                        Text("設定到期日", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                // 截止日期快速選擇與月曆彈窗（與新增待辦共用一致體驗）
+                ToDoDueDateSection(
+                    dueDateMillis = dueDateMillis,
+                    onDueDateChanged = { newMillis ->
+                        dueDateMillis = newMillis
+                        if (newMillis != null && recurrenceType == RecurrenceType.NONE) {
+                            val pickedCal = Calendar.getInstance().apply { timeInMillis = newMillis }
+                            recurrenceDayOfWeek = pickedCal.get(Calendar.DAY_OF_WEEK)
+                            recurrenceDayOfMonth = pickedCal.get(Calendar.DAY_OF_MONTH)
+                        }
                     }
-
-                    if (hasDueDate) {
-                        Text(
-                            text = "📅 ${year}年${month}月${day}日",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-
-                        SingleDatePickerSection(
-                            year = year,
-                            month = month,
-                            day = day,
-                            showCalendarPicker = showCalendarPicker,
-                            onToggleCalendarPicker = { showCalendarPicker = !showCalendarPicker },
-                            onDateChanged = { newY, newM, newD ->
-                                year = newY
-                                month = newM
-                                day = newD
-                            }
-                        )
-                    }
-                }
+                )
 
                 RecurrenceSelectorSection(
                     recurrenceType = recurrenceType,
@@ -1809,18 +2256,11 @@ fun EditToDoDialog(
                             if (title.isBlank()) {
                                 showTitleError = true
                             } else {
-                                val dueMillis = if (hasDueDate) {
-                                    Calendar.getInstance().apply {
-                                        set(year, month - 1, day, 0, 0, 0)
-                                        set(Calendar.MILLISECOND, 0)
-                                    }.timeInMillis
-                                } else null
-
                                 onSave(
                                     toDo.copy(
                                         title = title.trim(),
                                         description = description.trim(),
-                                        dueDate = dueMillis,
+                                        dueDate = dueDateMillis,
                                         tag = tag.trim().ifEmpty { "日常" },
                                         color = selectedColor,
                                         priority = selectedPriority,

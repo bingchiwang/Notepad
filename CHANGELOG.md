@@ -4,6 +4,18 @@
 
 ---
 
+## [1.27.0] - 2026-12-15
+### 新增與優化 (Added / Improved)
+- **優化待辦事項截止日期選擇體驗（`ToDoDueDateLogic` / `ToDoDueDateSection` / `ToDoDatePickerDialog`）**：
+  - 新增 [ToDoDueDateLogic.kt](app/src/main/java/com/example/notepad/data/local/entity/ToDoDueDateLogic.kt)：提供午夜時間戳正規化、自動去重之常用快捷日期計算（今天／明天／後天／本週六〔週六當天顯示下週六〕／下週一／7 天後，例如週五自動省略重複的本週六、週日省略重複的下週一）、DST 安全天數差計算、含中文星期格式化、相對倒數／明日警示／逾期狀態分級與安全年月位移（`1900–2100`）。
+  - 升級 [ItemDialogs.kt](app/src/main/java/com/example/notepad/ui/components/ItemDialogs.kt) 並由 `AddToDoDialog` 與 `EditToDoDialog` 全面共用（同步涵蓋待辦頁、詳情頁、月曆頁與記事轉待辦全部 6 處入口，維持 Room v8 與既有資料相容）：
+    - **移除狹窄的年／月／日 `+-` 步進列與編輯頁陽春勾選框**，改為可點擊的**日期摘要卡**（清楚顯示含星期之完整日期如 `2026年12月18日（週五）`、彩色相對倒數／明日警示／逾期狀態與一鍵 `✕` 清除鈕）。
+    - **快捷日期標籤列**：修復既有「今天／明天」標籤未高亮選取狀態的問題，補齊「後天／本週六／下週一／7 天後／自訂日期」並顯示對應精簡日期（如 `本週六 12/19`），支援再次點擊已選標籤一鍵取消。
+    - **獨立寬敞月曆選擇彈窗（`ToDoDatePickerDialog`）**：將「瀏覽月份」與「已選日期」狀態分離（翻看上下月不會誤改原已選日期），沿用使用者自訂 `CalendarStyle` 與高對比配色，支援**左右滑動換月**、**點擊「`YYYY年 M月 ▾`」展開年份快捷列＋3×4 月份網格快速跳轉**、「回本月／選今天／清除日期」與**點選日期立即套用關閉**。
+- **測試覆蓋擴充**：新增 [ToDoDueDateLogicTest.kt](app/src/test/java/com/example/notepad/data/local/entity/ToDoDueDateLogicTest.kt)（4 項，驗證平日／週末快捷去重、時分正規化比對、星期與相對狀態格式化及跨年邊界位移），全專案單元測試達 **26 個測試套件、143 項測試**（0 失敗、0 Lint `NewApi`/`UnusedResources`）。
+
+---
+
 ## [1.26.1] - 2026-12-15
 ### 介面優化 (UI/UX Polish)
 - **課表課程格改為彩色邊框上色（`TimetableScreen` / `TimetableWidgetProvider` / `TimetableWidgetLogic`）**：

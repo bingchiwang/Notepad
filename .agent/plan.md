@@ -35,7 +35,7 @@
   * **Room Database v8 (`2.8.4`)**：包含 `Note`（含回收桶 `deletedAt` 與圖片附件 `imagePaths`）、`Category`、`ToDo`（含子任務 `subtasks`）、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6`、`MIGRATION_6_7` 與 `MIGRATION_7_8`）。
   * **DataStore Preferences (`1.2.1`)**：包含 `ThemePreferences`、`NotificationPreferences`、`NoteDraftPreferences`、`TimetablePreferences`、`SyncPreferences`。
 * **雲端服務 (Cloud Backend)**：Google Play Services Auth (`21.3.0`) + OkHttp (`5.3.2`) + Moshi (`1.15.2`) + Google Drive REST v3 (`appDataFolder`)
-* **品質驗證與 CI/CD**：25 個單元測試套件（139 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
+* **品質驗證與 CI/CD**：26 個單元測試套件（143 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
 
 ---
 
@@ -490,6 +490,16 @@
 - **驗收標準 (Acceptance Criteria):**
   - App 課表與桌面課表小工具之課程格皆以彩色邊框標示且於淺／深色模式清晰易讀
   - `./gradlew test build`（25 套件、139 項測試）、Lint 檢查、APK 簽章驗證通過並同步更新文件推送至 GitHub
+
+### Task_45_ToDoDueDatePickerUX: 優化待辦事項截止日期選擇體驗（統一摘要卡、自動去重快捷標籤與獨立寬敞月曆選擇彈窗）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 新增 `ToDoDueDateLogic.kt`（午夜正規化、平日／週末自動去重快捷日期、DST 安全天數差、中文星期與相對倒數／明日警示／逾期狀態格式化、`1900–2100` 年月位移）與 `ToDoDueDateLogicTest.kt`（4 項）。
+  - 於 `ItemDialogs.kt` 實作共用 `ToDoDueDateSection`（可點擊日期摘要卡＋一鍵清除＋正確高亮選取狀態之快捷標籤列＋再點取消）與獨立 `ToDoDatePickerDialog`（瀏覽月份與已選日期分離、左右滑動換月、點擊年月展開 3×4 月份與年份跳轉、點選日期一鍵套用並沿用 `CalendarStyle`），全面取代 `AddToDoDialog` 與 `EditToDoDialog` 舊版狹窄年／月／日步進列。
+  - 全專案達 **26 套件、143 項單元測試** 0 失敗、0 Lint Error。
+- **驗收標準 (Acceptance Criteria):**
+  - 新增與編輯待辦皆擁有一致且流暢的日期選擇體驗，翻閱月份不誤改原日期，快捷標籤正確高亮且無重複日期
+  - `./gradlew test build`（143 項測試）、Lint 檢查、APK 簽章驗證通過並同步更新文件推送至 GitHub
 
 ---
 
