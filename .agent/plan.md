@@ -35,7 +35,7 @@
   * **Room Database v8 (`2.8.4`)**：包含 `Note`（含回收桶 `deletedAt` 與圖片附件 `imagePaths`）、`Category`、`ToDo`（含子任務 `subtasks`）、`Reminder`、`TimeBlock`、`PomodoroRecord`、`SyncTombstone` 共 7 個實體與對應 DAO（含 `MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6`、`MIGRATION_6_7` 與 `MIGRATION_7_8`）。
   * **DataStore Preferences (`1.2.1`)**：包含 `ThemePreferences`、`NotificationPreferences`、`NoteDraftPreferences`、`TimetablePreferences`、`SyncPreferences`。
 * **雲端服務 (Cloud Backend)**：Google Play Services Auth (`21.3.0`) + OkHttp (`5.3.2`) + Moshi (`1.15.2`) + Google Drive REST v3 (`appDataFolder`)
-* **品質驗證與 CI/CD**：26 個單元測試套件（143 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
+* **品質驗證與 CI/CD**：27 個單元測試套件（146 項測試）、Android Lint 靜態檢查（`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）、GitHub Actions (`.github/workflows/android.yml`)
 
 ---
 
@@ -500,6 +500,17 @@
 - **驗收標準 (Acceptance Criteria):**
   - 新增與編輯待辦皆擁有一致且流暢的日期選擇體驗，翻閱月份不誤改原日期，快捷標籤正確高亮且無重複日期
   - `./gradlew test build`（143 項測試）、Lint 檢查、APK 簽章驗證通過並同步更新文件推送至 GitHub
+
+### Task_46_WidgetTransparencyControl: 升級五大桌面小工具支援 `0%`～`100%` 背景透明度調整（全域設定＋個別小工具覆寫）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 新增 `WidgetAppearance.kt`（`WidgetOpacityLogic`、`WidgetAppearancePreferences`、`WidgetAppearanceHelper`）、`WidgetOpacityControl.kt`（模擬漸層桌布即時預覽、5% 刻度滑桿與 `0%/25%/50%/75%/100%` 快捷鍵）與 `WidgetOpacityLogicTest.kt`（3 項）。
+  - 五款小工具根版面新增獨立 `widget_bg_image` 以 `setImageAlpha` 控制外層底板透明度，內層卡片（`widget_card_bg`）以 API 31 `setColorStateList(notNight, night)`（`0.85x` 分層倍率）同步半透明化，確保文字與按鈕維持 100% 不透明且即時支援淺／深色模式；五組 `AppWidgetProvider` 皆於 `onDeleted` 自動清理實例設定。
+  - 串接 `AppSettingsDialog`（`月曆與桌面小工具` 全域調整與重設）、`CalendarWidgetConfigureActivity`、`QuickNoteWidgetConfigureActivity`，並新增 `WidgetAppearanceConfigureActivity` 供待辦／今日行程／課表小工具透過 `reconfigurable|configuration_optional` 長按個別或同步調整。
+  - 全專案達 **27 套件、146 項單元測試** 0 失敗、0 Lint Error。
+- **驗收標準 (Acceptance Criteria):**
+  - 全部五款小工具皆可自設定中心全域調整或於桌面個別調整背景透明度，文字與按鈕保持清晰且刪除小工具不殘留設定
+  - `./gradlew test build`（146 項測試）、Lint 檢查、APK 簽章驗證通過並同步更新文件推送至 GitHub
 
 ---
 

@@ -34,6 +34,7 @@ import androidx.lifecycle.lifecycleScope
 import com.example.notepad.data.local.AppDatabase
 import com.example.notepad.data.preferences.PersonalizationSettings
 import com.example.notepad.data.preferences.ThemePreferences
+import com.example.notepad.ui.components.AppButtonThemeDefaults
 import com.example.notepad.ui.components.showFeedback
 import com.example.notepad.ui.theme.NotepadTheme
 import kotlinx.coroutines.launch
@@ -65,7 +66,9 @@ class QuickNoteWidgetConfigureActivity : ComponentActivity() {
         val database = AppDatabase.getDatabase(this)
         val themePreferences = ThemePreferences(this)
         val widgetPrefs = QuickNoteWidgetPreferences(this)
+        val appearancePrefs = WidgetAppearancePreferences(this)
         val initialFilter = widgetPrefs.getFilter(appWidgetId)
+        val initialOpacity = appearancePrefs.getOpacityPercent(appWidgetId)
 
         setContent {
             val personalization by themePreferences.personalizationFlow.collectAsState(
@@ -74,6 +77,8 @@ class QuickNoteWidgetConfigureActivity : ComponentActivity() {
             val useDarkTheme = personalization.themeMode.shouldUseDarkTheme(isSystemInDarkTheme())
             val categories by database.categoryDao().getAllCategories().collectAsState(initial = emptyList())
             val notes by database.noteDao().getAllNotes().collectAsState(initial = emptyList())
+            var selectedFilter by remember { mutableStateOf(initialFilter) }
+            var selectedOpacity by remember { mutableIntStateOf(initialOpacity) }
 
             LaunchedEffect(useDarkTheme) {
                 enableEdgeToEdge(
@@ -122,21 +127,26 @@ class QuickNoteWidgetConfigureActivity : ComponentActivity() {
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "設定快速記事小工具分類",
+                                text = "設定快速記事小工具",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )
                         }
 
                         Text(
-                            text = "請選擇此桌面小工具要顯示的記事分類。設定後點擊小工具上的「新增」也會自動帶入所選分類。",
+                            text = "可調整此桌面小工具的背景透明度與顯示分類；設定後點擊小工具上的「新增」也會自動帶入所選分類。",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        fun applySelection(filter: WidgetCategoryFilter, label: String) {
+                        fun applySelection(
+                            filter: WidgetCategoryFilter,
+                            label: String,
+                            opacityPercent: Int
+                        ) {
                             lifecycleScope.launch {
                                 widgetPrefs.setFilter(appWidgetId, filter)
+                                appearancePrefs.setInstanceOpacityPercent(appWidgetId, opacityPercent)
                                 val appWidgetManager = AppWidgetManager.getInstance(this@QuickNoteWidgetConfigureActivity)
                                 if (appWidgetManager != null) {
                                     QuickNoteWidgetProvider.updateWidgetsInternal(
@@ -151,27 +161,41 @@ class QuickNoteWidgetConfigureActivity : ComponentActivity() {
                                 setResult(RESULT_OK, resultValue)
                                 showFeedback(
                                     this@QuickNoteWidgetConfigureActivity,
-                                    "小工具已設定顯示「$label」"
+                                    "小工具已套用「$label」（不透明度 ${WidgetOpacityLogic.normalizePercent(opacityPercent)}%）"
                                 )
                                 finish()
                             }
                         }
 
                         val uncategorizedCount = remember(notes) { notes.count { it.categoryId == null } }
+                        val selectedLabel = when (val current = selectedFilter) {
+                            is WidgetCategoryFilter.All -> "全部記事"
+                            is WidgetCategoryFilter.Uncategorized -> "未分類"
+                            is WidgetCategoryFilter.CategoryFilter ->
+                                categories.firstOrNull { it.id == current.categoryId }?.name ?: "全部記事"
+                        }
 
                         LazyColumn(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             item {
+                                WidgetOpacityControlCard(
+                                    opacityPercent = selectedOpacity,
+                                    onOpacityPreviewChanged = { selectedOpacity = it },
+                                    onOpacityCommitted = { selectedOpacity = it },
+                                    previewTitle = "快速記事小工具",
+                                    previewLine = "目前顯示分類：$selectedLabel"
+                                )
+                            }
+
+                            item {
                                 CategoryOptionCard(
                                     title = "全部記事",
                                     subtitle = "顯示所有分類與未分類的最近記事（共 ${notes.size} 筆）",
                                     dotColor = MaterialTheme.colorScheme.primary,
-                                    isSelected = initialFilter is WidgetCategoryFilter.All,
-                                    onClick = {
-                                        applySelection(WidgetCategoryFilter.All, "全部記事")
-                                    }
+                                    isSelected = selectedFilter is WidgetCategoryFilter.All,
+                                    onClick = { selectedFilter = WidgetCategoryFilter.All }
                                 )
                             }
 
@@ -180,10 +204,8 @@ class QuickNoteWidgetConfigureActivity : ComponentActivity() {
                                     title = "未分類",
                                     subtitle = "僅顯示尚未歸類的記事（共 $uncategorizedCount 筆）",
                                     dotColor = MaterialTheme.colorScheme.outline,
-                                    isSelected = initialFilter is WidgetCategoryFilter.Uncategorized,
-                                    onClick = {
-                                        applySelection(WidgetCategoryFilter.Uncategorized, "未分類")
-                                    }
+                                    isSelected = selectedFilter is WidgetCategoryFilter.Uncategorized,
+                                    onClick = { selectedFilter = WidgetCategoryFilter.Uncategorized }
                                 )
                             }
 
@@ -217,22 +239,33 @@ class QuickNoteWidgetConfigureActivity : ComponentActivity() {
                             } else {
                                 items(categories, key = { it.id }) { category ->
                                     val count = notes.count { it.categoryId == category.id }
-                                    val isSelected = initialFilter is WidgetCategoryFilter.CategoryFilter &&
-                                        initialFilter.categoryId == category.id
+                                    val isSelected = selectedFilter is WidgetCategoryFilter.CategoryFilter &&
+                                        (selectedFilter as WidgetCategoryFilter.CategoryFilter).categoryId == category.id
                                     CategoryOptionCard(
                                         title = category.name,
                                         subtitle = "顯示「${category.name}」分類中的最近記事（共 $count 筆）",
                                         dotColor = Color(category.color),
                                         isSelected = isSelected,
                                         onClick = {
-                                            applySelection(
-                                                WidgetCategoryFilter.CategoryFilter(category.id),
-                                                category.name
-                                            )
+                                            selectedFilter = WidgetCategoryFilter.CategoryFilter(category.id)
                                         }
                                     )
                                 }
                             }
+                        }
+
+                        Button(
+                            onClick = { applySelection(selectedFilter, selectedLabel, selectedOpacity) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = AppButtonThemeDefaults.filledColors(),
+                            border = AppButtonThemeDefaults.filledBorder(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = "套用並完成設定",
+                                modifier = Modifier.padding(vertical = 4.dp),
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }

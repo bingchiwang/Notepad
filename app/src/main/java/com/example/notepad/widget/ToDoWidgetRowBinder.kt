@@ -12,7 +12,11 @@ import com.example.notepad.data.local.entity.Priority
  */
 object ToDoWidgetRowBinder {
 
-    fun bindRow(context: Context, item: WidgetToDoItem): RemoteViews {
+    fun bindRow(
+        context: Context,
+        item: WidgetToDoItem,
+        opacityPercent: Int = WidgetOpacityLogic.DEFAULT_OPACITY_PERCENT
+    ): RemoteViews {
         val (barColorRes, badgeBgRes, badgeTextColorRes) = when (item.priority) {
             Priority.HIGH -> Triple(
                 R.color.widget_priority_high_bar,
@@ -38,6 +42,12 @@ object ToDoWidgetRowBinder {
         }
 
         return RemoteViews(context.packageName, R.layout.widget_todo_item).apply {
+            WidgetAppearanceHelper.applyCardBackgroundOpacity(
+                context = context,
+                views = this,
+                viewId = R.id.widget_todo_item_root,
+                opacityPercent = opacityPercent
+            )
             setInt(
                 R.id.widget_todo_priority_bar,
                 "setBackgroundColor",

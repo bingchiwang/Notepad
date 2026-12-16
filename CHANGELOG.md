@@ -4,6 +4,19 @@
 
 ---
 
+## [1.28.0] - 2026-12-16
+### 新增與優化 (Added / Improved)
+- **五大桌面小工具背景透明度調整（全域一鍵套用＋單一小工具個別微調，`WidgetAppearance` / `WidgetOpacityControl` / `WidgetAppearanceConfigureActivity`）**：
+  - 新增 [WidgetAppearance.kt](app/src/main/java/com/example/notepad/widget/WidgetAppearance.kt)（含 `WidgetOpacityLogic`、`WidgetAppearancePreferences`、`WidgetAppearanceHelper`）：支援 `0%`（完全透明）至 `100%`（完全不透明，預設值）每 `5%` 一階調整；外層底板透過獨立 `ImageView`（`widget_bg_image`）搭配 `setImageAlpha` 渲染，內層卡片（`widget_card_bg`）以 Android 12+ `setColorStateList(notNight, night)` 分層著色（`0.85x` 柔和倍率），確保**文字、圖示、核取方塊與按鈕維持 100% 清晰不透明**，並保留圓角邊框與系統淺／深色模式即時切換。
+  - 新增共用調整卡片 [WidgetOpacityControl.kt](app/src/main/java/com/example/notepad/widget/WidgetOpacityControl.kt)：內建模擬漸層桌布即時半透明預覽、`5%` 刻度滑桿（拖曳即時預覽、放手才寫入刷新）與 `0% / 25% / 50% / 75% / 100%` 快捷按鈕。
+  - 升級全部五款桌面小工具版面（`widget_quick_note.xml`、`widget_todo.xml`、`widget_today_schedule.xml`、`widget_calendar.xml`、`widget_timetable.xml` 及 `widget_timetable_day_item.xml`）、五組 `AppWidgetProvider`（含 `onDeleted` 孤兒設定清理）、`QuickNoteWidgetService`、`ToDoWidgetRowBinder` 與 `TodayScheduleWidgetRowBinder`。
+  - **雙入口調整**：
+    - **全域調整**：於 [AppSettingsDialog.kt](app/src/main/java/com/example/notepad/ui/components/AppSettingsDialog.kt)「`月曆與桌面小工具`」分類（由 [AppNavigation.kt](app/src/main/java/com/example/notepad/ui/app/AppNavigation.kt) 串接）一次調整並即時刷新全部五款桌面小工具（隨「重設」恢復 `100%`）。
+    - **個別調整**：整合至 [CalendarWidgetConfigureActivity.kt](app/src/main/java/com/example/notepad/widget/CalendarWidgetConfigureActivity.kt) 與 [QuickNoteWidgetConfigureActivity.kt](app/src/main/java/com/example/notepad/widget/QuickNoteWidgetConfigureActivity.kt)，並新增 [WidgetAppearanceConfigureActivity.kt](app/src/main/java/com/example/notepad/widget/WidgetAppearanceConfigureActivity.kt)（於 [AndroidManifest.xml](app/src/main/AndroidManifest.xml) 註冊，搭配 `todo_widget_info.xml`、`today_schedule_widget_info.xml`、`timetable_widget_info.xml` 之 `reconfigurable|configuration_optional`），首次拖放不中斷，長按小工具即可針對單一實例或全部小工具調整透明度。
+- **測試覆蓋擴充**：新增 [WidgetOpacityLogicTest.kt](app/src/test/java/com/example/notepad/widget/WidgetOpacityLogicTest.kt)（3 項，驗證範圍限制與 5% 刻度對齊、外層與內層 Alpha 分層換算、ARGB 替換與繁中說明格式化），全專案單元測試達 **27 個測試套件、146 項測試**（0 失敗、0 Lint `NewApi`/`ObsoleteSdkInt`/`UnusedResources`）。
+
+---
+
 ## [1.27.0] - 2026-12-15
 ### 新增與優化 (Added / Improved)
 - **優化待辦事項截止日期選擇體驗（`ToDoDueDateLogic` / `ToDoDueDateSection` / `ToDoDatePickerDialog`）**：

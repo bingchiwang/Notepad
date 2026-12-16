@@ -30,6 +30,7 @@ private class QuickNoteRemoteViewsFactory(
 ) : RemoteViewsService.RemoteViewsFactory {
 
     private var items: List<WidgetNoteItem> = emptyList()
+    private var opacityPercent: Int = WidgetOpacityLogic.DEFAULT_OPACITY_PERCENT
 
     override fun onCreate() {
         // 首次建立時交由系統後續觸發 onDataSetChanged 載入最新資料
@@ -41,6 +42,7 @@ private class QuickNoteRemoteViewsFactory(
             val database = AppDatabase.getDatabase(context)
             val widgetPrefs = QuickNoteWidgetPreferences(context)
             val filter = widgetPrefs.getFilter(appWidgetId)
+            opacityPercent = WidgetAppearancePreferences(context).getOpacityPercent(appWidgetId)
 
             val resolved = runBlocking {
                 val notes = database.noteDao().getAllNotesOnce()
@@ -68,6 +70,12 @@ private class QuickNoteRemoteViewsFactory(
         val item = items[position]
 
         return RemoteViews(context.packageName, R.layout.widget_quick_note_item).apply {
+            WidgetAppearanceHelper.applyCardBackgroundOpacity(
+                context = context,
+                views = this,
+                viewId = R.id.widget_item_root,
+                opacityPercent = opacityPercent
+            )
             setInt(R.id.widget_item_color_bar, "setBackgroundColor", item.accentColor.toInt())
             setViewVisibility(R.id.widget_item_pin, if (item.isPinned) View.VISIBLE else View.GONE)
             setTextViewText(R.id.widget_item_title, item.title)

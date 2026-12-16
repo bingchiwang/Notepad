@@ -64,8 +64,10 @@ class CalendarWidgetConfigureActivity : ComponentActivity() {
 
         val themePreferences = ThemePreferences(this)
         val widgetPrefs = CalendarWidgetPreferences(this)
+        val appearancePrefs = WidgetAppearancePreferences(this)
         val initialShowLunar = widgetPrefs.getShowLunarDate(appWidgetId)
         val initialDateFontSize = widgetPrefs.getDateFontSize(appWidgetId)
+        val initialOpacity = appearancePrefs.getOpacityPercent(appWidgetId)
 
         setContent {
             val personalization by themePreferences.personalizationFlow.collectAsState(
@@ -74,6 +76,7 @@ class CalendarWidgetConfigureActivity : ComponentActivity() {
             val useDarkTheme = personalization.themeMode.shouldUseDarkTheme(isSystemInDarkTheme())
             var selectedShowLunar by remember { mutableStateOf(initialShowLunar) }
             var selectedDateFontSize by remember { mutableStateOf(initialDateFontSize) }
+            var selectedOpacity by remember { mutableIntStateOf(initialOpacity) }
 
             LaunchedEffect(useDarkTheme) {
                 enableEdgeToEdge(
@@ -90,11 +93,13 @@ class CalendarWidgetConfigureActivity : ComponentActivity() {
 
             fun saveAndApply(
                 showLunar: Boolean,
-                dateFontSize: CalendarWidgetDateFontSize
+                dateFontSize: CalendarWidgetDateFontSize,
+                opacityPercent: Int
             ) {
                 lifecycleScope.launch {
                     widgetPrefs.setShowLunarDate(appWidgetId, showLunar)
                     widgetPrefs.setDateFontSize(appWidgetId, dateFontSize)
+                    appearancePrefs.setInstanceOpacityPercent(appWidgetId, opacityPercent)
                     val appWidgetManager = AppWidgetManager.getInstance(this@CalendarWidgetConfigureActivity)
                     if (appWidgetManager != null) {
                         CalendarWidgetProvider.updateWidgetsInternal(
@@ -110,7 +115,7 @@ class CalendarWidgetConfigureActivity : ComponentActivity() {
                     val lunarSummary = if (showLunar) "顯示農曆" else "僅國曆"
                     showFeedback(
                         this@CalendarWidgetConfigureActivity,
-                        "已套用月曆小工具設定（日期字體：${dateFontSize.label}・$lunarSummary）"
+                        "已套用月曆小工具設定（不透明度：${WidgetOpacityLogic.normalizePercent(opacityPercent)}%・字體：${dateFontSize.label}・$lunarSummary）"
                     )
                     finish()
                 }
@@ -224,6 +229,15 @@ class CalendarWidgetConfigureActivity : ComponentActivity() {
                                 }
                             }
 
+                            // 背景不透明度設定區塊（僅套用至此月曆小工具實例）
+                            WidgetOpacityControlCard(
+                                opacityPercent = selectedOpacity,
+                                onOpacityPreviewChanged = { selectedOpacity = it },
+                                onOpacityCommitted = { selectedOpacity = it },
+                                previewTitle = "月曆桌面小工具",
+                                previewLine = "15 初六 · 週日家庭聚餐"
+                            )
+
                             // 日期字體大小設定區塊
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
@@ -300,7 +314,7 @@ class CalendarWidgetConfigureActivity : ComponentActivity() {
                         }
 
                         Button(
-                            onClick = { saveAndApply(selectedShowLunar, selectedDateFontSize) },
+                            onClick = { saveAndApply(selectedShowLunar, selectedDateFontSize, selectedOpacity) },
                             modifier = Modifier.fillMaxWidth(),
                             colors = AppButtonThemeDefaults.filledColors(),
                             border = AppButtonThemeDefaults.filledBorder(),

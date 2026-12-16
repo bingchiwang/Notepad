@@ -24,7 +24,11 @@ object TodayScheduleWidgetRowBinder {
         is TodayScheduleRow.EmptyNoticeRow -> VIEW_TYPE_EMPTY_NOTICE
     }
 
-    fun bindRow(context: Context, row: TodayScheduleRow): RemoteViews {
+    fun bindRow(
+        context: Context,
+        row: TodayScheduleRow,
+        opacityPercent: Int = WidgetOpacityLogic.DEFAULT_OPACITY_PERCENT
+    ): RemoteViews {
         return when (row) {
             is TodayScheduleRow.SectionHeader -> {
                 val sectionIconRes = if (row.title.contains("提醒")) {
@@ -40,11 +44,17 @@ object TodayScheduleWidgetRowBinder {
             }
             is TodayScheduleRow.DueTodayToDoRow -> {
                 // 直接重用 ToDoWidgetRowBinder 保持優先級與截止日呈現 100% 一致
-                ToDoWidgetRowBinder.bindRow(context, row.item)
+                ToDoWidgetRowBinder.bindRow(context, row.item, opacityPercent)
             }
             is TodayScheduleRow.UpcomingReminderRow -> {
                 val reminder = row.reminder
                 RemoteViews(context.packageName, R.layout.widget_today_reminder_item).apply {
+                    WidgetAppearanceHelper.applyCardBackgroundOpacity(
+                        context = context,
+                        views = this,
+                        viewId = R.id.widget_reminder_item_root,
+                        opacityPercent = opacityPercent
+                    )
                     setInt(R.id.widget_reminder_color_bar, "setBackgroundColor", reminder.accentColor.toInt())
                     setTextViewText(R.id.widget_reminder_title, reminder.title)
                     setTextViewText(R.id.widget_reminder_time, reminder.timeText)
@@ -73,6 +83,12 @@ object TodayScheduleWidgetRowBinder {
             }
             is TodayScheduleRow.EmptyNoticeRow -> {
                 RemoteViews(context.packageName, R.layout.widget_today_empty_row).apply {
+                    WidgetAppearanceHelper.applyCardBackgroundOpacity(
+                        context = context,
+                        views = this,
+                        viewId = R.id.widget_today_empty_row_root,
+                        opacityPercent = opacityPercent
+                    )
                     setTextViewText(R.id.widget_today_empty_row_text, row.message)
                 }
             }

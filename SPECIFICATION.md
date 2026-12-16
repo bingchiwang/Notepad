@@ -155,13 +155,14 @@
 
 ### 3.12 雙模式每週課表桌面小工具（`TimetableWidgetProvider` / `TimetableWidgetLogic` / `TimetableWidgetPreferences`）
 - **頂部一鍵雙模式切換與多學期標示**：透過 `TimetableWidgetPreferences` 依 `appWidgetId` 保存模式，預設呈現 **整週 N×7 課表網格**（固定 7 欄表頭、今日星期標註、最多 15 列垂直捲動、課程方塊採透明底搭配 `1.5dp` 圓角彩色邊框與淺／深色自適應字色；存在多個學期時標題自動顯示目前學期名稱）；點擊右上模式鈕可即時切換為 **今日課表清單**（含星期一～週五切換箭頭與週末自動預覽週一，顯示節數、時間、課名、教室與備註）。
+- **五大桌面小工具背景透明度調整（`WidgetAppearance` / `WidgetOpacityControl` / `WidgetAppearanceConfigureActivity`）**：全部五款桌面小工具均支援調整背景不透明度（`0%` 全透明～`100%` 完全不透明，每 `5%` 一階並提供 `0% / 25% / 50% / 75% / 100%` 快捷鍵與模擬桌布即時預覽）；外層底板採獨立 `widget_bg_image` 搭配 `setImageAlpha`，內層卡片採 API 31 `setColorStateList(notNight, night)`（`0.85x` 分層倍率），確保文字、圖示與按鈕保持 100% 清晰不透明且即時相容系統淺／深色模式。支援於 App 設定中心「月曆與桌面小工具」全域套用至全部小工具，或於桌面長按／設定個別小工具實例覆寫（本機 `SharedPreferences` 儲存，刪除小工具時於 `onDeleted` 自動清理）。
 - **深層連結與自動刷新**：點擊標題區、統計膠囊或任一課程列皆透過 `WidgetDeepLink.OpenTimetableTab` 直達主程式「課表」分頁；App 內課表異動、Google 雲端硬碟同步與裝置重開機皆即時呼叫 `TimetableWidgetUpdater.notifyDataChanged` 刷新所有課表小工具。
 
 ---
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **26 個測試類別、143 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **27 個測試類別、146 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -189,6 +190,7 @@
 24. `CalendarWidgetLogicTest`（9 項）：驗證月曆小工具跨年月份進退位、4／5／6 週動態週數列與週日紅字標記、四段日期字體大小解析與傳遞、非當月快速新增預設日、記事與待辦同日歸類排序、超過 2 筆截斷與「`＋3 項`」顯示規則、台灣節慶與農曆顯示切換及深度連結解析。
 25. `TimetableWidgetLogicTest`（3 項）：驗證雙模式課表小工具整週 15 列網格與邊框色／WCAG 對比字色、今日課表篩選／週末預覽／空狀態、週一至週五循環切換及 `OpenTimetableTab` 深度連結解析。
 26. `ToDoDueDateLogicTest`（4 項）：驗證待辦截止日快捷選項平日／週末自動去重、不同時分正規化比對、含星期與相對倒數／明日警示／逾期狀態格式化及跨年年月邊界位移。
+27. `WidgetOpacityLogicTest`（3 項）：驗證桌面小工具不透明度 `0..100` 正規化與 `5%` 刻度對齊、外層與內層卡片 Alpha 分層換算、ARGB 替換與繁體中文等級摘要格式化。
 
 ---
 

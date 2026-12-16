@@ -69,7 +69,10 @@ import com.example.notepad.widget.CalendarWidgetDateFontSize
 import com.example.notepad.widget.CalendarWidgetPreferences
 import com.example.notepad.widget.CalendarWidgetUpdater
 import com.example.notepad.widget.TimetableWidgetUpdater
+import com.example.notepad.widget.WidgetAppearanceHelper
+import com.example.notepad.widget.WidgetAppearancePreferences
 import com.example.notepad.widget.WidgetDeepLink
+import com.example.notepad.widget.WidgetOpacityLogic
 import kotlinx.coroutines.launch
 
 /**
@@ -566,6 +569,9 @@ fun AppNavigation(
         var widgetDateFontSize by remember {
             mutableStateOf(CalendarWidgetPreferences(context).getGlobalDateFontSize())
         }
+        var widgetOpacityPercent by remember {
+            mutableIntStateOf(WidgetAppearancePreferences(context).getGlobalOpacityPercent())
+        }
 
         AppSettingsDialog(
             personalization = personalization,
@@ -576,6 +582,18 @@ fun AppNavigation(
                 widgetDateFontSize = fontSize
                 CalendarWidgetUpdater.updateAllWidgetsDateFontSize(context, fontSize)
                 showFeedback(context, "已調整小工具月曆日期字體為「${fontSize.label}」")
+            },
+            widgetOpacityPercent = widgetOpacityPercent,
+            onWidgetOpacityPreviewChanged = { previewPercent ->
+                widgetOpacityPercent = previewPercent
+            },
+            onWidgetOpacityCommitted = { committedPercent ->
+                widgetOpacityPercent = committedPercent
+                WidgetAppearanceHelper.updateAllWidgetsOpacity(context, committedPercent)
+                showFeedback(
+                    context,
+                    "已將全部桌面小工具背景不透明度設為 ${WidgetOpacityLogic.formatSummary(committedPercent)}"
+                )
             },
             onThemeModeSelected = { mode ->
                 updatePersonalization("已切換為${mode.label}") {
@@ -630,7 +648,12 @@ fun AppNavigation(
                     context = context,
                     fontSize = CalendarWidgetDateFontSize.MEDIUM
                 )
-                updatePersonalization("已重設外觀、導覽列、月曆樣式與字體大小為預設值") {
+                widgetOpacityPercent = WidgetOpacityLogic.DEFAULT_OPACITY_PERCENT
+                WidgetAppearanceHelper.updateAllWidgetsOpacity(
+                    context = context,
+                    opacityPercent = WidgetOpacityLogic.DEFAULT_OPACITY_PERCENT
+                )
+                updatePersonalization("已重設外觀、導覽列、小工具與字體大小為預設值") {
                     themePreferences.resetPersonalizationDefaults()
                 }
             },

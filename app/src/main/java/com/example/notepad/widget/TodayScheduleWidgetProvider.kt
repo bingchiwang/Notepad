@@ -59,6 +59,12 @@ class TodayScheduleWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        val appearancePrefs = WidgetAppearancePreferences(context)
+        appWidgetIds.forEach { appearancePrefs.removeWidget(it) }
+        super.onDeleted(context, appWidgetIds)
+    }
+
     companion object {
         const val ACTION_COMPLETE_TODAY_TODO = "com.example.notepad.ACTION_WIDGET_TODAY_COMPLETE_TODO"
 
@@ -99,6 +105,14 @@ class TodayScheduleWidgetProvider : AppWidgetProvider() {
             resolved: ResolvedTodayScheduleState
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_today_schedule)
+            val opacityPercent = WidgetAppearancePreferences(context).getOpacityPercent(appWidgetId)
+            WidgetAppearanceHelper.applySurfaceOpacity(views, opacityPercent)
+            WidgetAppearanceHelper.applyCardBackgroundOpacity(
+                context = context,
+                views = views,
+                viewId = R.id.widget_today_progress_card,
+                opacityPercent = opacityPercent
+            )
 
             views.setTextViewText(R.id.widget_today_date_chip, resolved.headerDateText)
             views.setTextViewText(R.id.widget_today_progress_text, resolved.progress.summaryText)
@@ -135,7 +149,7 @@ class TodayScheduleWidgetProvider : AppWidgetProvider() {
             // Android 12+（minSdk = 31）使用 RemoteCollectionItems 直接綁定待辦勾選、詳情與提醒導航
             val collectionBuilder = RemoteViews.RemoteCollectionItems.Builder()
             resolved.rows.forEach { row ->
-                val rowViews = TodayScheduleWidgetRowBinder.bindRow(context, row).apply {
+                val rowViews = TodayScheduleWidgetRowBinder.bindRow(context, row, opacityPercent).apply {
                     when (row) {
                         is TodayScheduleRow.DueTodayToDoRow -> {
                             val itemId = row.item.id

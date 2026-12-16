@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-143%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-146%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -35,7 +35,7 @@
 5. **⏰ 每日時間規劃表**：直觀管理每日時段區塊、即時計算完成進度百分比、提供「回到今天」快捷鍵，並可一鍵帶入番茄鐘。
 6. **🍅 番茄鐘專注計時器**：整合內嵌於「時間規畫表」分頁中，內建 25 / 5 / 15 分鐘三段式專注循環、待辦目標綁定與每日完成統計。
 7. **☁️ 本地優先 Google 雲端硬碟同步與個人化設定中心**：離線優先寫入 Room v8，連網自動與 Google 雲端硬碟 `appDataFolder` 雙向智慧合併（LWW）；內建摺疊式五大分類設定、WCAG 自動防重色對比引擎、自訂按鍵色、月曆樣式與 4 段全局字體大小調整。
-8. **📲 五大生產力桌面小工具（快速記事／待辦事項／今日行程／月曆／每週課表）**：於手機桌面直接瀏覽與操作最近記事、未完成待辦、今日行程概覽、完整月份月曆與雙模式課表（一鍵切換整週 N×7 網格與今日課表清單）。
+8. **📲 五大生產力桌面小工具（快速記事／待辦事項／今日行程／月曆／每週課表，支援透明度調整）**：於手機桌面直接瀏覽與操作最近記事、未完成待辦、今日行程概覽、完整月份月曆與雙模式課表（一鍵切換整週 N×7 網格與今日課表清單），全系列支援 `0%`～`100%` 背景透明度調整（全域一次調整或長按單一小工具個別微調，文字與按鈕維持清晰不透明）。
 
 ---
 
@@ -150,7 +150,7 @@
 | **偏好設定** | AndroidX DataStore Preferences `1.2.1` | 持久化儲存個人化主題、通知總開關、記事草稿與雲端同步設定 |
 | **雲端同步** | Play Services Auth `21.3.0` + OkHttp `5.3.2` + Moshi `1.15.2` | Google Drive REST v3（`appDataFolder`）本地優先雙向同步、離線墓碑追蹤與網路恢復自動上傳 |
 | **系統提醒排程** | `AlarmManager` + `BroadcastReceiver` | 精確喚醒鬧鐘排程、開機／更新後 `BootCompletedReceiver` 自動復原、通知頻道管理與待辦完成連動取消 |
-| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、Android Lint 靜態分析與 143 項單元測試 |
+| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、Android Lint 靜態分析與 146 項單元測試 |
 
 ---
 
@@ -252,7 +252,7 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **26 個單元測試套件、共 143 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化與合併、WCAG 色彩對比計算與五大桌面小工具邏輯：
+本專案包含 **27 個單元測試套件、共 146 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化與合併、WCAG 色彩對比計算與五大桌面小工具邏輯（含背景透明度換算）：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
@@ -281,6 +281,7 @@ com.example.notepad/
 | `TodayScheduleWidgetLogicTest` | 5 | 今日行程小工具今日到期待辦、綜合完成進度計算、即將到來提醒排序與格式及深度連結解析 |
 | `CalendarWidgetLogicTest` | 9 | 月曆小工具跨年月份切換、4／5／6 週動態週數與週日標記、四段日期字體大小解析與傳遞、記事與待辦歸類、超過 2 筆顯示 `＋3 項`、台灣節慶農曆切換與深度連結解析 |
 | `TimetableWidgetLogicTest` | 3 | 雙模式課表小工具整週 15 列網格與 WCAG 對比字色、今日清單／週末預覽／空狀態、週一至週五循環與深度連結解析 |
+| `WidgetOpacityLogicTest` | 3 | 桌面小工具背景不透明度範圍限制、5% 刻度對齊、外層／內層卡片 Alpha 分層換算與繁中狀態摘要 |
 | `ExampleUnitTest` | 1 | 基礎 JUnit 測試環境驗證 |
 
 ---
@@ -300,7 +301,7 @@ com.example.notepad/
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
 - **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v8 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_45`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_46`）之實作細節與驗收標準。
 
 ---
 
@@ -313,7 +314,7 @@ com.example.notepad/
 
 ### 常用 Gradle 指令
 ```bash
-# 1. 執行全部 143 項單元測試
+# 1. 執行全部 146 項單元測試
 ./gradlew testDebugUnitTest
 
 # 2. 建置 Debug APK

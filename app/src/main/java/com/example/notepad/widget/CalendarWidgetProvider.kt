@@ -81,8 +81,10 @@ class CalendarWidgetProvider : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         val preferences = CalendarWidgetPreferences(context)
+        val appearancePrefs = WidgetAppearancePreferences(context)
         appWidgetIds.forEach { appWidgetId ->
             preferences.removeWidget(appWidgetId)
+            appearancePrefs.removeWidget(appWidgetId)
         }
         super.onDeleted(context, appWidgetIds)
     }
@@ -158,6 +160,8 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             resolved: ResolvedCalendarWidgetState
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_calendar)
+            val opacityPercent = WidgetAppearancePreferences(context).getOpacityPercent(appWidgetId)
+            WidgetAppearanceHelper.applySurfaceOpacity(views, opacityPercent)
 
             views.setTextViewText(R.id.widget_cal_month_title, resolved.headerTitle)
 

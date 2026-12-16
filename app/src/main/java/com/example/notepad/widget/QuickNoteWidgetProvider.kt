@@ -43,8 +43,10 @@ class QuickNoteWidgetProvider : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         val prefs = QuickNoteWidgetPreferences(context)
+        val appearancePrefs = WidgetAppearancePreferences(context)
         appWidgetIds.forEach { appWidgetId ->
             prefs.removeWidget(appWidgetId)
+            appearancePrefs.removeWidget(appWidgetId)
         }
     }
 
@@ -94,6 +96,14 @@ class QuickNoteWidgetProvider : AppWidgetProvider() {
             prefillCategoryId: Int?
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_quick_note)
+            val opacityPercent = WidgetAppearancePreferences(context).getOpacityPercent(appWidgetId)
+            WidgetAppearanceHelper.applySurfaceOpacity(views, opacityPercent)
+            WidgetAppearanceHelper.applyCardBackgroundOpacity(
+                context = context,
+                views = views,
+                viewId = R.id.widget_empty_view,
+                opacityPercent = opacityPercent
+            )
 
             views.setTextViewText(R.id.widget_category_chip, "$filterLabel ▾")
             views.setTextViewText(

@@ -85,6 +85,8 @@ import com.example.notepad.ui.theme.CalendarThemeResolver
 import com.example.notepad.ui.theme.ColorContrastUtils
 import com.example.notepad.ui.theme.LocalCustomButtonColors
 import com.example.notepad.widget.CalendarWidgetDateFontSize
+import com.example.notepad.widget.WidgetOpacityControlCard
+import com.example.notepad.widget.WidgetOpacityLogic
 
 /**
  * 設定管理中心的六大摺疊分類列舉（預設全數收合，點擊分類項目後才展開對應設定）
@@ -135,6 +137,9 @@ fun AppSettingsDialog(
     onDismiss: () -> Unit,
     widgetDateFontSize: CalendarWidgetDateFontSize = CalendarWidgetDateFontSize.MEDIUM,
     onWidgetDateFontSizeSelected: (CalendarWidgetDateFontSize) -> Unit = {},
+    widgetOpacityPercent: Int = WidgetOpacityLogic.DEFAULT_OPACITY_PERCENT,
+    onWidgetOpacityPreviewChanged: (Int) -> Unit = {},
+    onWidgetOpacityCommitted: (Int) -> Unit = {},
     onShowTimetableTabChanged: (Boolean) -> Unit = {},
     onNavTabOrderChanged: (List<MainNavTab>) -> Unit = {},
     onResetNavBarDefaults: () -> Unit = {}
@@ -242,6 +247,7 @@ fun AppSettingsDialog(
         personalization.calendarAccentColorLong != null ||
         personalization.fontScale != AppFontScale.MEDIUM ||
         widgetDateFontSize != CalendarWidgetDateFontSize.MEDIUM ||
+        widgetOpacityPercent != WidgetOpacityLogic.DEFAULT_OPACITY_PERCENT ||
         hasCustomNavBar
 
     // 各分類收合時的目前設定摘要文字
@@ -259,7 +265,7 @@ fun AppSettingsDialog(
         showTimetableTab = personalization.showTimetableTab
     )
     val calendarAndWidgetSummary =
-        "小工具字體：${widgetDateFontSize.label}・月曆：${personalization.calendarStyle.label}"
+        "不透明度：${WidgetOpacityLogic.normalizePercent(widgetOpacityPercent)}%・字體：${widgetDateFontSize.label}・月曆：${personalization.calendarStyle.label}"
     val fontScaleSummary = "目前比例：${personalization.fontScale.label}"
     val notificationSummary = NotificationExperienceLogic.buildSettingsSummary(
         settings = notificationSettings,
@@ -881,7 +887,16 @@ fun AppSettingsDialog(
                     onToggle = { toggleCategory(SettingsCategory.CALENDAR_AND_WIDGET) }
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        // 2A. 桌面小工具月曆日期字體大小設定
+                        // 2A. 全部五大桌面小工具背景不透明度（全域調整，亦可長按單一小工具個別微調）
+                        WidgetOpacityControlCard(
+                            opacityPercent = widgetOpacityPercent,
+                            onOpacityPreviewChanged = onWidgetOpacityPreviewChanged,
+                            onOpacityCommitted = onWidgetOpacityCommitted,
+                            title = "桌面小工具背景不透明度",
+                            description = "一次套用至全部五款桌面小工具（文字與按鈕保持不透明）；亦可長按單一小工具個別微調。"
+                        )
+
+                        // 2B. 桌面小工具月曆日期字體大小設定
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),

@@ -94,7 +94,11 @@ class TimetableWidgetProvider : AppWidgetProvider() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
         val widgetPrefs = TimetableWidgetPreferences(context)
-        appWidgetIds.forEach { widgetPrefs.clearWidget(it) }
+        val appearancePrefs = WidgetAppearancePreferences(context)
+        appWidgetIds.forEach {
+            widgetPrefs.clearWidget(it)
+            appearancePrefs.removeWidget(it)
+        }
     }
 
     companion object {
@@ -156,6 +160,20 @@ class TimetableWidgetProvider : AppWidgetProvider() {
             resolved: ResolvedTimetableWidgetState
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_timetable)
+            val opacityPercent = WidgetAppearancePreferences(context).getOpacityPercent(appWidgetId)
+            WidgetAppearanceHelper.applySurfaceOpacity(views, opacityPercent)
+            WidgetAppearanceHelper.applyCardBackgroundOpacity(
+                context = context,
+                views = views,
+                viewId = R.id.widget_tt_week_header,
+                opacityPercent = opacityPercent
+            )
+            WidgetAppearanceHelper.applyCardBackgroundOpacity(
+                context = context,
+                views = views,
+                viewId = R.id.widget_tt_day_nav_bar,
+                opacityPercent = opacityPercent
+            )
 
             views.setTextViewText(R.id.widget_tt_title, resolved.headerTitle)
             views.setTextViewText(R.id.widget_tt_badge, resolved.headerBadgeText)
@@ -265,6 +283,12 @@ class TimetableWidgetProvider : AppWidgetProvider() {
                 } else {
                     resolved.dayItems.forEach { item ->
                         val itemViews = RemoteViews(context.packageName, R.layout.widget_timetable_day_item).apply {
+                            WidgetAppearanceHelper.applyCardBackgroundOpacity(
+                                context = context,
+                                views = this,
+                                viewId = R.id.widget_tt_day_card,
+                                opacityPercent = opacityPercent
+                            )
                             setInt(R.id.widget_tt_day_color_bar, "setBackgroundColor", item.accentColorInt)
                             setTextViewText(R.id.widget_tt_day_period_chip, item.periodLabel)
                             setTextViewText(R.id.widget_tt_day_time, item.timeLabel)

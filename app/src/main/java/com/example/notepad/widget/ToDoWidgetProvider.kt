@@ -57,6 +57,12 @@ class ToDoWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        val appearancePrefs = WidgetAppearancePreferences(context)
+        appWidgetIds.forEach { appearancePrefs.removeWidget(it) }
+        super.onDeleted(context, appWidgetIds)
+    }
+
     companion object {
         const val ACTION_COMPLETE_TODO = "com.example.notepad.ACTION_WIDGET_COMPLETE_TODO"
         const val EXTRA_TODO_ID = "com.example.notepad.EXTRA_WIDGET_TODO_TARGET_ID"
@@ -91,6 +97,14 @@ class ToDoWidgetProvider : AppWidgetProvider() {
             resolved: ResolvedToDoWidgetState
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_todo)
+            val opacityPercent = WidgetAppearancePreferences(context).getOpacityPercent(appWidgetId)
+            WidgetAppearanceHelper.applySurfaceOpacity(views, opacityPercent)
+            WidgetAppearanceHelper.applyCardBackgroundOpacity(
+                context = context,
+                views = views,
+                viewId = R.id.widget_todo_empty_view,
+                opacityPercent = opacityPercent
+            )
             views.setTextViewText(R.id.widget_todo_count_chip, "${resolved.activeCount} 項待辦")
 
             // 點擊「+ 新增」開啟待辦分頁並自動彈出新增任務對話框
@@ -134,7 +148,7 @@ class ToDoWidgetProvider : AppWidgetProvider() {
 
                 val collectionBuilder = RemoteViews.RemoteCollectionItems.Builder()
                 resolved.items.forEach { item ->
-                    val rowViews = ToDoWidgetRowBinder.bindRow(context, item).apply {
+                    val rowViews = ToDoWidgetRowBinder.bindRow(context, item, opacityPercent).apply {
                         val completeIntent = Intent(context, ToDoWidgetProvider::class.java).apply {
                             action = ACTION_COMPLETE_TODO
                             data = Uri.parse("notepad://widget/todo/complete/${item.id}")
