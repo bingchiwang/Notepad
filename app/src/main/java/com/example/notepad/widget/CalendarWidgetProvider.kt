@@ -6,7 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -169,7 +169,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             val configIntent = Intent(context, CalendarWidgetConfigureActivity::class.java).apply {
                 action = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                data = Uri.parse("notepad://widget/calendar/config/$appWidgetId")
+                data = "notepad://widget/calendar/config/$appWidgetId".toUri()
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
             val configPendingIntent = PendingIntent.getActivity(
@@ -249,7 +249,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                 dateMillis = resolved.quickAddDefaultDateMillis,
                 openQuickAdd = true
             ).apply {
-                data = Uri.parse("notepad://widget/calendar/add/$appWidgetId")
+                data = "notepad://widget/calendar/add/$appWidgetId".toUri()
             }
             val quickAddPendingIntent = PendingIntent.getActivity(
                 context,
@@ -355,7 +355,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                 dateMillis = cell.dayStartMillis,
                 openQuickAdd = false
             ).apply {
-                data = Uri.parse("notepad://widget/calendar/day/$appWidgetId/${cell.dayStartMillis}")
+                data = "notepad://widget/calendar/day/$appWidgetId/${cell.dayStartMillis}".toUri()
             }
             val openDayPendingIntent = PendingIntent.getActivity(
                 context,
@@ -447,13 +447,13 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                     context = context,
                     noteId = event.id
                 ).apply {
-                    data = Uri.parse("notepad://widget/calendar/note/$appWidgetId/$dayStartMillis/${event.id}/$slotIndex")
+                    data = "notepad://widget/calendar/note/$appWidgetId/$dayStartMillis/${event.id}/$slotIndex".toUri()
                 }
                 CalendarEventType.TODO -> QuickNoteWidgetContract.buildOpenToDoDetailIntent(
                     context = context,
                     taskId = event.id
                 ).apply {
-                    data = Uri.parse("notepad://widget/calendar/todo/$appWidgetId/$dayStartMillis/${event.id}/$slotIndex")
+                    data = "notepad://widget/calendar/todo/$appWidgetId/$dayStartMillis/${event.id}/$slotIndex".toUri()
                 }
             }
             val clickPendingIntent = PendingIntent.getActivity(
@@ -474,7 +474,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
         ): PendingIntent {
             val intent = Intent(context, CalendarWidgetProvider::class.java).apply {
                 this.action = action
-                data = Uri.parse("notepad://widget/calendar/$uriSuffix/$appWidgetId")
+                data = "notepad://widget/calendar/$uriSuffix/$appWidgetId".toUri()
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             }
             return PendingIntent.getBroadcast(

@@ -6,7 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.view.View
 import android.widget.RemoteViews
 import com.example.notepad.R
@@ -112,7 +112,7 @@ class ToDoWidgetProvider : AppWidgetProvider() {
                 context = context,
                 openAddDialog = true
             ).apply {
-                data = Uri.parse("notepad://widget/todo/add/$appWidgetId")
+                data = "notepad://widget/todo/add/$appWidgetId".toUri()
             }
             val addPendingIntent = PendingIntent.getActivity(
                 context,
@@ -128,7 +128,7 @@ class ToDoWidgetProvider : AppWidgetProvider() {
                 context = context,
                 openAddDialog = false
             ).apply {
-                data = Uri.parse("notepad://widget/todo/list/$appWidgetId")
+                data = "notepad://widget/todo/list/$appWidgetId".toUri()
             }
             val openListPendingIntent = PendingIntent.getActivity(
                 context,
@@ -151,7 +151,7 @@ class ToDoWidgetProvider : AppWidgetProvider() {
                     val rowViews = ToDoWidgetRowBinder.bindRow(context, item, opacityPercent).apply {
                         val completeIntent = Intent(context, ToDoWidgetProvider::class.java).apply {
                             action = ACTION_COMPLETE_TODO
-                            data = Uri.parse("notepad://widget/todo/complete/${item.id}")
+                            data = "notepad://widget/todo/complete/${item.id}".toUri()
                             putExtra(EXTRA_TODO_ID, item.id)
                         }
                         val completePendingIntent = PendingIntent.getBroadcast(
@@ -166,7 +166,7 @@ class ToDoWidgetProvider : AppWidgetProvider() {
                             context = context,
                             taskId = item.id
                         ).apply {
-                            data = Uri.parse("notepad://widget/todo/detail/${item.id}")
+                            data = "notepad://widget/todo/detail/${item.id}".toUri()
                         }
                         val detailPendingIntent = PendingIntent.getActivity(
                             context,

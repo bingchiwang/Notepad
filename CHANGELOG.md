@@ -4,6 +4,28 @@
 
 ---
 
+## [1.32.0] - 2026-12-17
+### 新增與優化 (Added / Improved)
+- **應用程式級輕量手動 DI 容器（`DayFlowApplication` / `AppContainer`）**：
+  - 新增 [DayFlowApplication.kt](app/src/main/java/com/example/notepad/DayFlowApplication.kt)（182 行），將 `applicationScope`、`AppDatabase`、`TaskRepository`、`NoteRepository`、各 DataStore Preferences、`AndroidNetworkMonitor`、`GoogleDriveAuthHelper`、`CloudSyncManager`、`LocalBackupManager`、`LunarCalendarFacade` 與 `runStartupMaintenance()` 集中至行程級 `AppContainer` 並於 [AndroidManifest.xml](app/src/main/AndroidManifest.xml) 註冊 `android:name=".DayFlowApplication"`，避免螢幕旋轉或設定變更重建 Activity 時重複建構實例與註冊 `NetworkCallback`（維持 Room v8、零新增第三方依賴）。
+  - 瘦身 [MainActivity.kt](app/src/main/java/com/example/notepad/MainActivity.kt)（`288 → 146` 行），僅保留 Edge-to-Edge、`handleIncomingIntent`（`ACTION_SEND` 與 `WidgetDeepLink`）及 `AppNavigation` 掛載。
+- **三大超大單檔同套件模組化拆分與零編譯警告**：
+  - 全數保留既有 `public` 函式名稱與簽章（呼叫端零破壞）：
+    - [ItemDialogs.kt](app/src/main/java/com/example/notepad/ui/components/ItemDialogs.kt)（`2,586 → 664` 行），拆出 [ItemDatePickerComponents.kt](app/src/main/java/com/example/notepad/ui/components/ItemDatePickerComponents.kt)（977 行）與 [ReminderAndScheduleDialogs.kt](app/src/main/java/com/example/notepad/ui/components/ReminderAndScheduleDialogs.kt)（983 行）。
+    - [TimetableScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableScreen.kt)（`2,240 → 1,079` 行，含新增 `.ics` 匯出串接），拆出 [TimetableGridComponents.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableGridComponents.kt)（274 行）與 [TimetableDialogs.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableDialogs.kt)（1,001 行）；並將棄用之 `Icons.Default.Notes` 改為 `Icons.AutoMirrored.Filled.Notes`，達成 Debug／Release／Test **0 筆 Kotlin 編譯警告**。
+    - [AppSettingsDialog.kt](app/src/main/java/com/example/notepad/ui/components/AppSettingsDialog.kt)（`2,026 → 1,225` 行），拆出 [AppSettingsComponents.kt](app/src/main/java/com/example/notepad/ui/components/AppSettingsComponents.kt)（899 行，含 `SettingsNotificationSection`、`SettingsCloudSyncSection`、`SettingsCategorySection`、`PresetSwatchRow`），並消除重複的 `TIRAMISU` 版本判斷。
+- **Android 14+ 預測性返回與系統現代化 Lint 清理（`395 → 325` 筆警告，`-70`）**：
+  - 於 [AndroidManifest.xml](app/src/main/AndroidManifest.xml) 啟用 `android:enableOnBackInvokedCallback="true"`（搭配 `tools:targetApi="33"` 維持 `minSdk = 31` 與 `UnusedAttribute = 0`）並移除 `MainActivity` 重複 `android:label`（`RedundantLabel: 1 → 0`）。
+  - 全面遷移 10 個 Kotlin 檔案共 55 筆 `UseKtx`（`55 → 0`）：`CalendarWidgetPreferences`、`QuickNoteWidgetPreferences`、`TimetableWidgetPreferences`、`WidgetAppearance` 改用 `androidx.core.content.edit`；`AppSettingsComponents` 與五大 `*WidgetProvider` 改用 `androidx.core.net.toUri`（保留 `QuickNoteWidgetProvider` `Intent.toUri` 解析）。
+  - 優化小工具 XML 版面：`widget_preview_layout_calendar.xml` 與 `widget_preview_layout_timetable.xml` 改以 `TableLayout`／`TableRow` 搭配 `stretchColumns`/`shrinkColumns` 與 `android:baselineAligned="false"` 消除 `DisableBaselineAlignment`（`5 → 0`）與 `NestedWeights`（`8 → 0`）；`widget_timetable_day_item.xml` 保留外層 `paddingVertical` 以維持霧面卡片獨立著色與 `ListView` 間距並加註 `tools:ignore="UselessParent"`（`1 → 0`）。
+  - 註：`HardcodedText`（197）與 `SmallSp`（97）因單一繁中介面與高密度農曆小工具格字級考量刻意維持不變。
+- **RFC 5545 `.ics` 課表匯出（`IcsCalendarExporter`）**：
+  - 新增純 JVM [IcsCalendarExporter.kt](app/src/main/java/com/example/notepad/data/sync/IcsCalendarExporter.kt)（303 行），重用 `TimetableReminderLogic.parseStartHourMinute`（無結束時間時預設 `+50` 分鐘）、自動合併同日連續相鄰同門課程為單一 `VEVENT`、對齊基準日後首個對應星期、輸出 `TZID` 與 `RRULE:FREQ=WEEKLY;BYDAY=...;COUNT=18`（夾限 `1..52`），並遵循 RFC 5545 CRLF（`\r\n`）、跳脫字元與 75-octet UTF-8 安全折行。
+  - 於 [TimetableScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableScreen.kt) 學期下拉選單新增「匯出課表 (.ics)」，透過 SAF `ActivityResultContracts.CreateDocument("text/calendar")` 於 `Dispatchers.IO` 寫出 UTF-8 檔案（零額外權限，無課或無可解析時間時即時提示攔截）。
+- **測試覆蓋擴充**：新增 [IcsCalendarExporterTest.kt](app/src/test/java/com/example/notepad/data/sync/IcsCalendarExporterTest.kt)（3 項），全專案 JVM 單元測試達 **34 個測試套件、170 項測試**（0 失敗、0 錯誤、0 跳過、0 編譯警告、0 Lint 錯誤、`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedResources = 0`）。
+
+---
+
 ## [1.31.0] - 2026-12-17
 ### 新增與優化 (Added / Improved)
 - **記事編輯器升級（`NoteEditorLogic` / `NoteMarkdownPreviewCard` / `NoteEditorScreen`）**：

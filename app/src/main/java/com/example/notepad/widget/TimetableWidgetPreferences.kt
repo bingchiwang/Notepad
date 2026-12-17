@@ -1,6 +1,7 @@
 package com.example.notepad.widget
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * 依 appWidgetId 獨立儲存課表桌面小工具的顯示模式（整週／今日）與今日模式檢視星期
@@ -18,9 +19,9 @@ class TimetableWidgetPreferences(context: Context) {
     }
 
     fun setMode(appWidgetId: Int, mode: TimetableWidgetMode) {
-        prefs.edit()
-            .putString(keyMode(appWidgetId), mode.name)
-            .apply()
+        prefs.edit {
+            putString(keyMode(appWidgetId), mode.name)
+        }
     }
 
     fun getSelectedDayOverride(appWidgetId: Int): Int? {
@@ -29,20 +30,20 @@ class TimetableWidgetPreferences(context: Context) {
     }
 
     fun setSelectedDayOverride(appWidgetId: Int, dayOfWeek: Int?) {
-        prefs.edit().apply {
+        prefs.edit {
             if (dayOfWeek == null) {
                 remove(keyDayOverride(appWidgetId))
             } else {
                 putInt(keyDayOverride(appWidgetId), dayOfWeek.coerceIn(1, 5))
             }
-        }.apply()
+        }
     }
 
     fun clearWidget(appWidgetId: Int) {
-        prefs.edit()
-            .remove(keyMode(appWidgetId))
-            .remove(keyDayOverride(appWidgetId))
-            .apply()
+        prefs.edit {
+            remove(keyMode(appWidgetId))
+            remove(keyDayOverride(appWidgetId))
+        }
     }
 
     companion object {

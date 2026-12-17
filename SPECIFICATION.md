@@ -5,7 +5,7 @@
 - **套件識別碼 (`applicationId`)**：`com.example.notepad`
 - **開發語言與框架**：Kotlin 2.2.10、Jetpack Compose（Material Design 3）、Jetpack Navigation 3、Compose Material Adaptive
 - **SDK 支援範圍**：`minSdk = 31`（Android 12）、`compileSdk = 37`、`targetSdk = 37`
-- **架構設計模式**：Facade Pattern（`LunarCalendarFacade`）+ Repository Pattern（`TaskRepository`、`NoteRepository`）+ DataStore Preferences + Offline-First Google Drive Cloud Sync（`CloudSyncManager` / `GoogleDriveRemoteDataSource`）
+- **架構設計模式**：輕量手動 DI 容器（`DayFlowApplication` / `AppContainer`）+ Facade Pattern（`LunarCalendarFacade`）+ Repository Pattern（`TaskRepository`、`NoteRepository`）+ DataStore Preferences + Offline-First Google Drive Cloud Sync（`CloudSyncManager` / `GoogleDriveRemoteDataSource`）
 - **目前應用版本**：`versionName = "1.0"`（`versionCode = 1`）／Room 資料庫版本：`version = 8`
 
 ---
@@ -90,7 +90,7 @@
 - 完整處理 Android 12+（`minSdk = 31`）三大通知頻道與權限：Android 13+ 動態申請 `POST_NOTIFICATIONS`，於 `AppSettingsDialog` 結合 `ON_RESUME` 即時檢查系統通知與 Android 12+ 精準鬧鐘（`canScheduleExactAlarms`）狀態，並提供系統音效頻道直達與一鍵發送測試通知。
 
 ### 3.4 多學期每週課表（1～15 列動態增減與編輯模式鎖定）、離線農曆萬年曆、每日排程與番茄鐘
-- **多學期可動態增減列數每週課表（`TimetableScreen` / `TimetablePreferences` / `TimetableLogic` / `TimetableCodec`）**：位於底部導覽「待辦」與「月曆」之間，支援**多學期課表管理**（不刪除當學期即可新增下學期或多個學期課表，自動建議下學期名稱並可選沿用目前節數／時間，支援即時切換、重新命名與二次確認刪除且至少保留 1 學期）；介面預設為**唯讀檢視模式**（直接點擊節數、時間或空白格不會誤改，點擊既有課程僅顯示唯讀詳情視窗），須按下頂部「`編輯`」鍵解鎖後（切換為「`✓ 完成`」）方開放編輯節數／時間、課程與 1～15 列動態增減；採固定表頭一屏完整顯示 7 欄（第 1 欄「節數」、第 2 欄「時間」、第 3–7 欄「星期一～星期五」，自動淡色標註今日星期）搭配 **1～15 列（預設 12 列）** 垂直捲動；課程編輯支援**一門課一次選擇多節課（同日與跨星期自由多選）**、編輯自動帶出同門課全部節次（透過 `groupId` 綁定並向下相容舊資料）同步修改／增減、覆蓋衝突即時警示、單格或整門課二次確認清除與課程彩色邊框上色（中性底色搭配 `2.dp` 課程主題色邊框與淺／深色主題自動高對比文字），並透過 `SyncEntityType.TIMETABLE` 將全部學期與切換狀態納入 Google 雲端硬碟雙向同步及即時刷新桌面課表小工具。
+- **多學期可動態增減列數每週課表（`TimetableScreen` / `TimetablePreferences` / `TimetableLogic` / `TimetableCodec`）**：位於底部導覽「待辦」與「月曆」之間，支援**多學期課表管理**（不刪除當學期即可新增下學期或多個學期課表，自動建議下學期名稱並可選沿用目前節數／時間，支援即時切換、重新命名與二次確認刪除且至少保留 1 學期）；介面預設為**唯讀檢視模式**（直接點擊節數、時間或空白格不會誤改，點擊既有課程僅顯示唯讀詳情視窗），須按下頂部「`編輯`」鍵解鎖後（切換為「`✓ 完成`」）方開放編輯節數／時間、課程與 1～15 列動態增減；採固定表頭一屏完整顯示 7 欄（第 1 欄「節數」、第 2 欄「時間」、第 3–7 欄「星期一～星期五」，自動淡色標註今日星期）搭配 **1～15 列（預設 12 列）** 垂直捲動；課程編輯支援**一門課一次選擇多節課（同日與跨星期自由多選）**、編輯自動帶出同門課全部節次（透過 `groupId` 綁定並向下相容舊資料）同步修改／增減、覆蓋衝突即時警示、單格或整門課二次確認清除與課程彩色邊框上色（中性底色搭配 `2.dp` 課程主題色邊框與淺／深色主題自動高對比文字），並透過 `SyncEntityType.TIMETABLE` 將全部學期與切換狀態納入 Google 雲端硬碟雙向同步及即時刷新桌面課表小工具；學期下拉選單另提供「匯出課表 (.ics)」，透過 `IcsCalendarExporter`（純 JVM RFC 5545，自動合併同日連堂、支援 `TZID`／`RRULE` 預設 18 週、CRLF 與 75-octet UTF-8 折行）與 SAF `CreateDocument("text/calendar")` 零權限匯出。
 - **離線農曆萬年曆（`LunarCalendarFacade` / `LunarCalendarEngine` / `SolarTermAstronomy` / `CalendarScreen`）**：支援 1900–2100 年全表校驗之農曆日、閏月（「閏X月」標示）、干支生肖、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）與台灣節慶演算，並連動當日記事、待辦與提醒項目。
 - **每日時間規畫與內嵌番茄鐘（`ScheduleScreen` / `PomodoroScreen` / `PomodoroController` / `PomodoroTimerService` / `WeeklyStatsLogic`）**：於「時間規畫表」內整合「`⏰ 時間規畫`」與「`🍅 番茄鐘`」雙分頁，以日期切換檢視時間區塊、計算當日完成率進度條，並可一鍵將排程或待辦任務帶入番茄鐘。番茄鐘以 `SharedPreferences` 持久化 `endAtWallMillis` 與 `sessionId`（切頁、旋轉、背景與 Doze 不漂移不重置，且透過 `lastCompletedSessionId` 冪等防重），搭配 `foregroundServiceType="specialUse"` 前景服務（系統原生倒數 Chronometer 通知與暫停／繼續／停止動作）、`AlarmManager.RTC_WAKEUP` 喚醒、開機／啟動補結算與 `OpenPomodoroTab` 通知深層連結；支援自訂專注（`1..120` 分）／短休（`1..60` 分）／長休（`1..60` 分）時長與獨立音效／震動開關（4 組專用通知頻道＋`VibratorManager`），完成後自動寫入 `PomodoroRecord` 並依實際 `durationMinutes` 加總今日專注時長，另提供「近 7 日專注與完成」迷你長條圖與近 7 日完成／待完成待辦統計卡。
 - **課表課前自動提醒（`TimetableReminderLogic` / `TimetableReminderScheduler` / `TimetableReminderReceiver`）**：於課表頁頂部提供鈴鐺設定按鈕（預設關閉，可選 `5 / 10 / 15 / 30` 分鐘前並即時預覽下一堂排程），採單一滾動 `AlarmManager.RTC_WAKEUP`（觸發後自動排定下一堂）並合併同日連續多節同課（僅於首節前提醒一次）；沿用全域通知總開關（關閉即取消）與勿擾時段（勿擾期間以靜音頻道送達），並隨課表異動、雲端同步、備份還原與裝置重開機自動重排，點擊通知直達課表分頁。
@@ -99,7 +99,7 @@
 ### 3.5 全局導航、現代化設計系統、系統欄安全防護與操作規範
 - **導航架構（`AppNavigation` / `MainNavTabLogic`）**：採用 Jetpack Navigation 3 與 `NavigationSuiteScaffold`，預設提供 5 項底部導覽（`記事`、`待辦`、`課表`、`月曆`、`時間規畫表`；番茄鐘內嵌於「時間規畫表」內部切換分頁），並支援於設定中心「主介面導覽列」自由決定是否顯示或移除「`課表`」分頁（其餘四項核心分頁不可移除；隱藏期間保留原課表資料與桌面小工具，且若正停留於課表頁會自動安全切換至首個可見分頁）以及將全部分頁（含課表）以「點選兩項互換」或 `↑`／`↓` 調整順序；頂部工具列統一呈現「圓角向量圖示徽章＋粗體頁面標題」及三項職責明確的快捷按鈕（雲端同步狀態與待同步徽章、一鍵循環切換淺／深／系統外觀模式、設定中心含通知關閉紅點提示）。
 - **現代化設計系統與共用元件（`Color.kt` / `Theme.kt` / `Type.kt` / `NotepadComponents.kt`）**：採用專屬「靛藍主色 × 柔和冷灰畫布 × 立體微邊框卡片」淺／深色系統與繁體中文優化字級行高；提供共用膠囊分段切換列（`AppSegmentedTabBar`）、空狀態卡片（`AppEmptyStateCard`）、膠囊搜尋列與時間規畫表「回到今天」快捷鍵，全面提升視覺層次與操作效率。
-- **系統欄與挖孔防護**：外層容器套用 `statusBarsPadding()`、`navigationBarsPadding()`、`displayCutoutPadding()`，編輯器套用 `imePadding()`，防止手機系統導覽列、狀態欄、鏡頭挖孔或鍵盤遮擋介面。
+- **系統欄、挖孔防護與預測性返回**：外層容器套用 `statusBarsPadding()`、`navigationBarsPadding()`、`displayCutoutPadding()`，編輯器套用 `imePadding()`，防止手機系統導覽列、狀態欄、鏡頭挖孔或鍵盤遮擋介面；`AndroidManifest.xml` 啟用 `android:enableOnBackInvokedCallback="true"`（搭配 `tools:targetApi="33"`）支援 Android 14+ 系統預測性返回手勢。
 - **操作反饋與二次確認**：所有新增、更新、刪除、狀態勾選、設定變更與雲端同步結果皆透過 `showFeedback` 提供清楚即時反饋；所有刪除操作皆經由 `ConfirmDeleteDialog` 二次確認防護。
 
 ### 3.6 Google 雲端硬碟雙向同步與衝突解決（`CloudSyncManager` / `GoogleDriveRemoteDataSource` / `SyncConflictResolver`）
@@ -167,7 +167,7 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **33 個測試類別、167 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **34 個測試類別、170 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -202,6 +202,7 @@
 31. `NoteEditorLogicTest`（3 項）：驗證記事 Undo／Redo 連續輸入合併與強制快照／分支清除、即時字數／行數／核取進度統計、Markdown 包裹與行首切換、預覽核取切換及純文字／Markdown 分享輸出。
 32. `GlobalSearchLogicTest`（2 項）：驗證跨五大模組全域搜尋（排除回收桶、命中待辦子任務、依 `groupId` 去重多節課程、多關鍵字與範圍篩選）及語音快記捷徑深層連結解析。
 33. `TimetableReminderAndStatsLogicTest`（2 項）：驗證課表起始時間解析（含全形冒號）、連堂同課去重與跨週末排程，以及近 7 日專注時長與待辦完成統計彙總。
+34. `IcsCalendarExporterTest`（3 項）：驗證課表同日連堂合併（`groupId` 與忽略大小寫課名）、首個對應星期對齊、`RRULE` 週數夾限（`1..52`）、RFC 5545 跳脫／CRLF／75-octet UTF-8 安全折行、無結束時間預設 `+50` 分鐘回退、空學期處理與預設檔名淨化。
 
 ---
 

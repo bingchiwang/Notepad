@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import android.widget.RemoteViews
 import com.example.notepad.MainActivity
 import com.example.notepad.R
@@ -122,7 +123,7 @@ class QuickNoteWidgetProvider : AppWidgetProvider() {
 
             // 點擊「新增」按鈕或空狀態視圖 -> 進入新增記事畫面（若顯示指定分類則預選該分類）
             val createIntent = QuickNoteWidgetContract.buildCreateNoteIntent(context, prefillCategoryId).apply {
-                data = Uri.parse("notepad://widget/create/$appWidgetId")
+                data = "notepad://widget/create/$appWidgetId".toUri()
             }
             val createPendingIntent = PendingIntent.getActivity(
                 context,
@@ -136,7 +137,7 @@ class QuickNoteWidgetProvider : AppWidgetProvider() {
             // 點擊分類標籤 -> 開啟桌面小工具分類切換設定頁
             val configIntent = Intent(context, QuickNoteWidgetConfigureActivity::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                data = Uri.parse("notepad://widget/configure/$appWidgetId")
+                data = "notepad://widget/configure/$appWidgetId".toUri()
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
             val configPendingIntent = PendingIntent.getActivity(
@@ -149,7 +150,7 @@ class QuickNoteWidgetProvider : AppWidgetProvider() {
 
             // 設定 ListView 點擊項目模板（明確指定 MainActivity，符合 Android 12+/14+ PendingIntent 規範）
             val editTemplateIntent = Intent(context, MainActivity::class.java).apply {
-                data = Uri.parse("notepad://widget/edit/$appWidgetId")
+                data = "notepad://widget/edit/$appWidgetId".toUri()
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
             val editTemplatePendingIntent = PendingIntent.getActivity(

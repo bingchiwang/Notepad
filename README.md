@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-167%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-170%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -30,7 +30,7 @@
 
 1. **📝 記事管理、核取清單、圖片附件、語音快記與 30 天回收桶**：支援草稿自動保存、釘選置頂、Markdown 核取方塊（`- [ ]`）一鍵轉待辦／排程、Photo Picker 本機壓縮圖片附件（縮圖＋全螢幕預覽）、繁中語音轉文字快記、30 天自動清除回收桶與防重複分類搜尋。
 2. **📋 雙軌待辦事項、子任務拆解、重複任務與多日提醒**：將「待做任務（含高／中／低優先級、子任務步驟拆解與卡片展開勾選、每天／每週／每月自動重複與截止日）」與「自由跨年月多日提醒（精確系統鬧鐘推播、開機自動復原）」分軌管理並支援完成連動取消。
-3. **📊 多學期每週課表（1～15 列自由增減與編輯模式鎖定，置於待辦與月曆之間）**：支援不刪除當學期直接新增下學期課表與多學期切換管理；預設唯讀檢視模式防誤觸，按下頂部「`編輯`」鍵解鎖後方可增減 1～15 列（預設 12 列）、修改節數／時間與一次多選同日／跨日多節課，完整納入 Google 雲端硬碟雙向同步與雙模式桌面小工具。
+3. **📊 多學期每週課表（1～15 列自由增減與編輯模式鎖定，置於待辦與月曆之間）**：支援不刪除當學期直接新增下學期課表與多學期切換管理；預設唯讀檢視模式防誤觸，按下頂部「`編輯`」鍵解鎖後方可增減 1～15 列（預設 12 列）、修改節數／時間與一次多選同日／跨日多節課，完整納入 Google 雲端硬碟雙向同步、雙模式桌面小工具，並支援匯出標準 RFC 5545 `.ics` 行事曆檔。
 4. **📅 1900–2100 離線農曆月曆**：結合離線農曆位元演算法與 VSOP87D 高精度天文太陽黃經計算二十四節氣（對齊台灣中央氣象署 UTC+8）、天干地支生肖、週日紅字與台灣節慶，支援 6 款自訂月曆視覺風格。
 5. **⏰ 每日時間規劃表**：直觀管理每日時段區塊、即時計算完成進度百分比、提供「回到今天」快捷鍵，並可一鍵帶入番茄鐘。
 6. **🍅 番茄鐘專注計時器（背景持久計時＋自訂時長與通知）**：整合內嵌於「時間規畫表」分頁中，支援自訂專注（`1..120` 分）／短休（`1..60` 分）／長休（`1..60` 分）時長與獨立音效／震動開關；以牆上時間持久化、`specialUse` 前景服務（鎖屏原生倒數 Chronometer 與暫停／停止按鈕）及 `AlarmManager` 喚醒確保切頁、背景與 Doze 不漂移，完成時自動冪等記錄並依實際分鐘數統計今日總時長。
@@ -150,7 +150,7 @@
 | **偏好設定** | AndroidX DataStore Preferences `1.2.1` | 持久化儲存個人化主題、通知總開關、記事草稿與雲端同步設定 |
 | **雲端同步與備份** | Play Services Auth `21.3.0` + OkHttp `5.3.2` + Moshi `1.15.2` + `java.util.zip` | Google Drive REST v3（`appDataFolder`）本地優先雙向同步（含圖片附件增量同步與離線墓碑）與 SAF 本機 ZIP 離線備份還原 |
 | **系統提醒排程** | `AlarmManager` + `BroadcastReceiver` | 精確喚醒鬧鐘排程、開機／更新後 `BootCompletedReceiver` 自動復原、通知頻道管理與待辦完成連動取消 |
-| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、Android Lint 靜態分析與 167 項單元測試 |
+| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、Android Lint 靜態分析與 170 項單元測試 |
 
 ---
 
@@ -158,7 +158,8 @@
 
 ```text
 com.example.notepad/
-├── MainActivity.kt                         # 應用程式入口、Edge-to-Edge、資料庫/Repository/雲端同步初始化
+├── DayFlowApplication.kt                   # 應用程式進入點與行程級輕量手動 DI 容器（AppContainer）
+├── MainActivity.kt                         # 應用程式主 Activity（Edge-to-Edge、ACTION_SEND／深層連結分派與掛載 AppNavigation）
 ├── calendar/                               # 離線農曆月曆與天文節氣模組 (Facade Pattern)
 │   ├── LunarCalendarEngine.kt              # 1900–2100 年農曆大小月位元遮罩與干支生肖核心演算法
 │   ├── SolarTermAstronomy.kt               # VSOP87D 高精度天文太陽黃經與二十四節氣（UTC+8）演算法
@@ -188,6 +189,7 @@ com.example.notepad/
 │       ├── GoogleDriveSyncPayloadSerializer.kt # Moshi 顯式串流 JSON 序列化（R8 安全）
 │       ├── CloudSyncManager.kt             # 雙向同步協調器、離線恢復自動上傳與設定同步
 │       ├── CloudSyncModels.kt              # 同步文件模型與 SyncConflictResolver (updatedAt LWW)
+│       ├── IcsCalendarExporter.kt          # RFC 5545 標準 .ics 課表匯出工具（連堂合併、CRLF 與 75-octet 折行）
 │       └── NetworkMonitor.kt               # ConnectivityManager 網路狀態監聽器
 ├── reminder/                               # 提醒推播、每日摘要、勿擾策略與通知列快捷操作模組
 │   ├── NotificationExperienceLogic.kt      # 勿擾時段判斷與順延、每日摘要彙整與關聯待辦豐富內文純邏輯
@@ -226,9 +228,9 @@ com.example.notepad/
     │   ├── NavigationState.kt
     │   └── Navigator.kt
     ├── components/                         # 共用 UI 元件與對話框
-    │   ├── AppSettingsDialog.kt            # 摺疊式五大分類個人化設定中心（主題/月曆小工具/字體/通知/雲端同步）
+    │   ├── AppSettingsDialog.kt            # 摺疊式六大分類個人化設定中心（搭配 AppSettingsComponents.kt）
     │   ├── CloudSyncDialog.kt              # Google 雲端硬碟帳號連結與雙向同步對話框
-    │   ├── ItemDialogs.kt                  # 待辦（含重複規則與子任務）、多日提醒、時間區塊對話框與共用月曆選日器
+    │   ├── ItemDialogs.kt                  # 待辦對話框（搭配 ItemDatePickerComponents.kt 與 ReminderAndScheduleDialogs.kt）
     │   ├── NoteAttachmentImage.kt          # 本機記事圖片非同步縮圖與全螢幕預覽對話框
     │   ├── VoiceInputHelper.kt             # 系統原生繁中語音辨識（RecognizerIntent）封裝
     │   └── NotepadComponents.kt            # 膠囊分段分頁、空狀態卡片、色彩標籤、優先級徽章、呼吸邊框與二次確認對話框
@@ -236,7 +238,7 @@ com.example.notepad/
     │   ├── NotesScreen.kt                  # 記事列表、膠囊全文搜尋列、分類篩選與管理、草稿恢復橫幅
     │   ├── NoteEditorScreen.kt             # 記事新增/編輯器（空白容許、草稿保存、核取清單與一鍵轉待辦／排程）
     │   ├── TaskScreen.kt                   # 雙軌待辦/提醒主畫面與 TaskDetailScreen 待辦詳情頁
-    │   ├── TimetableScreen.kt              # 12×7 每週課表畫面（固定表頭、可自訂節數與時間、週一至週五課程管理）
+    │   ├── TimetableScreen.kt              # 多學期每週課表畫面與 .ics 匯出（搭配 TimetableGridComponents.kt、TimetableDialogs.kt）
     │   ├── CalendarScreen.kt               # 月曆畫面（週日紅字、6 款自訂樣式與當日記事/待辦/提醒管理）
     │   ├── ScheduleScreen.kt               # 時間規畫表畫面（膠囊雙分頁切換每日時間規畫、「回到今天」與內嵌番茄鐘）
     │   └── PomodoroScreen.kt               # 番茄鐘專注計時子分頁畫面（內嵌於時間規畫表）
@@ -252,7 +254,7 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **33 個單元測試套件、共 167 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與 Markdown 分享、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v8` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算與五大桌面小工具邏輯（含背景透明度換算）：
+本專案包含 **34 個單元測試套件、共 170 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與 Markdown 分享、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒與 RFC 5545 `.ics` 匯出、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v8` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算與五大桌面小工具邏輯（含背景透明度換算）：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
@@ -288,6 +290,7 @@ com.example.notepad/
 | `NoteEditorLogicTest` | 3 | 記事 Undo／Redo 合併快照與分支清除、字數與核取統計、Markdown 格式切換與純文字／Markdown 分享輸出 |
 | `GlobalSearchLogicTest` | 2 | 跨五大模組全域搜尋（排除回收桶、子任務命中、連堂課去重、多關鍵字）與語音快記捷徑深層連結 |
 | `TimetableReminderAndStatsLogicTest` | 2 | 課表課前提醒（時間解析、連堂去重、跨週末）與近 7 日專注時長／待辦完成統計 |
+| `IcsCalendarExporterTest` | 3 | RFC 5545 `.ics` 課表匯出（連堂合併、首日對齊、跳脫／CRLF／75-octet 折行、預設時長與檔名淨化） |
 | `ExampleUnitTest` | 1 | 基礎 JUnit 測試環境驗證 |
 
 ---
@@ -307,7 +310,7 @@ com.example.notepad/
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
 - **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v8 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_50`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_51`）之實作細節與驗收標準。
 
 ---
 
@@ -320,7 +323,7 @@ com.example.notepad/
 
 ### 常用 Gradle 指令
 ```bash
-# 1. 執行全部 167 項單元測試
+# 1. 執行全部 170 項單元測試
 ./gradlew testDebugUnitTest
 
 # 2. 建置 Debug APK

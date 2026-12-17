@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.IdRes
+import androidx.core.content.edit
 import com.example.notepad.R
 import kotlin.math.roundToInt
 
@@ -162,9 +163,9 @@ class WidgetAppearancePreferences(context: Context) {
      */
     fun setInstanceOpacityPercent(appWidgetId: Int, opacityPercent: Int) {
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
-        prefs.edit()
-            .putInt(instanceKey(appWidgetId), WidgetOpacityLogic.normalizePercent(opacityPercent))
-            .apply()
+        prefs.edit {
+            putInt(instanceKey(appWidgetId), WidgetOpacityLogic.normalizePercent(opacityPercent))
+        }
     }
 
     /**
@@ -172,12 +173,11 @@ class WidgetAppearancePreferences(context: Context) {
      */
     fun setGlobalOpacityPercent(opacityPercent: Int) {
         val normalized = WidgetOpacityLogic.normalizePercent(opacityPercent)
-        val editor = prefs.edit()
-        prefs.all.keys
-            .filter { it.startsWith(KEY_INSTANCE_PREFIX) }
-            .forEach { editor.remove(it) }
-        editor.putInt(KEY_GLOBAL_OPACITY_PERCENT, normalized)
-        editor.apply()
+        val instanceKeys = prefs.all.keys.filter { it.startsWith(KEY_INSTANCE_PREFIX) }
+        prefs.edit {
+            instanceKeys.forEach { remove(it) }
+            putInt(KEY_GLOBAL_OPACITY_PERCENT, normalized)
+        }
     }
 
     /**
@@ -185,9 +185,9 @@ class WidgetAppearancePreferences(context: Context) {
      */
     fun removeWidget(appWidgetId: Int) {
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
-        prefs.edit()
-            .remove(instanceKey(appWidgetId))
-            .apply()
+        prefs.edit {
+            remove(instanceKey(appWidgetId))
+        }
     }
 
     private fun instanceKey(appWidgetId: Int): String = "$KEY_INSTANCE_PREFIX$appWidgetId"

@@ -18,44 +18,22 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
-import androidx.room.withTransaction
-import com.example.notepad.calendar.LunarCalendarFacade
-import com.example.notepad.data.local.AppDatabase
-import com.example.notepad.data.local.NoteAttachmentFileStore
 import com.example.notepad.data.local.NoteImageStorage
-import com.example.notepad.data.preferences.NoteDraftPreferences
-import com.example.notepad.data.preferences.NotificationPreferences
 import com.example.notepad.data.preferences.PersonalizationSettings
-import com.example.notepad.data.preferences.SyncPreferences
-import com.example.notepad.data.preferences.ThemePreferences
-import com.example.notepad.data.preferences.TimetablePreferences
-import com.example.notepad.data.repository.NoteRepository
-import com.example.notepad.data.repository.TaskRepository
-import com.example.notepad.data.sync.AndroidNetworkMonitor
-import com.example.notepad.data.sync.CloudSyncManager
-import com.example.notepad.data.sync.GoogleDriveAuthHelper
-import com.example.notepad.data.sync.GoogleDriveRemoteDataSource
-import com.example.notepad.data.sync.LocalBackupManager
-import com.example.notepad.pomodoro.PomodoroController
-import com.example.notepad.reminder.ReminderScheduler
-import com.example.notepad.reminder.TimetableReminderScheduler
 import com.example.notepad.ui.app.AppNavigation
 import com.example.notepad.ui.theme.NotepadTheme
-import com.example.notepad.widget.CalendarWidgetUpdater
 import com.example.notepad.widget.QuickNoteWidgetContract
-import com.example.notepad.widget.QuickNoteWidgetUpdater
-import com.example.notepad.widget.TimetableWidgetUpdater
-import com.example.notepad.widget.ToDoWidgetUpdater
-import com.example.notepad.widget.TodayScheduleWidgetUpdater
-import com.example.notepad.widget.WidgetAppearancePreferences
 import com.example.notepad.widget.WidgetDeepLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
+/**
+ * 應用程式主 Activity：僅負責系統列 Edge-to-Edge、深層連結／外部 `ACTION_SEND` 分派與掛載 [AppNavigation]，
+ * 所有長生命週期相依實例皆委派 [DayFlowApplication.container] 管理。
+ */
 class MainActivity : ComponentActivity() {
 
-    private var networkMonitor: AndroidNetworkMonitor? = null
     private val widgetDeepLinkFlow = MutableStateFlow<WidgetDeepLink?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,125 +41,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         handleIncomingIntent(intent)
 
-        val database = AppDatabase.getDatabase(this)
-        val tombstoneDao = database.syncTombstoneDao()
-        val taskRepository = TaskRepository(
-            toDoDao = database.toDoDao(),
-            reminderDao = database.reminderDao(),
-            timeBlockDao = database.timeBlockDao(),
-            pomodoroDao = database.pomodoroDao(),
-            syncTombstoneDao = tombstoneDao
-        )
-        val noteRepository = NoteRepository(
-            noteDao = database.noteDao(),
-            categoryDao = database.categoryDao(),
-            syncTombstoneDao = tombstoneDao
-        )
-        val themePreferences = ThemePreferences(this)
-        val notificationPreferences = NotificationPreferences(this)
-        val noteDraftPreferences = NoteDraftPreferences(this)
-        val timetablePreferences = TimetablePreferences(this)
-        val syncPreferences = SyncPreferences(this)
-        val monitor = AndroidNetworkMonitor(this).also { networkMonitor = it }
-        val googleDriveAuthHelper = GoogleDriveAuthHelper(this)
-        val remoteDataSource = GoogleDriveRemoteDataSource(googleDriveAuthHelper)
-        val widgetAppearancePreferences = WidgetAppearancePreferences(this)
-        val attachmentStore = NoteAttachmentFileStore(NoteImageStorage.resolveImageDir(this))
-        val cloudSyncManager = CloudSyncManager(
-            noteDao = database.noteDao(),
-            categoryDao = database.categoryDao(),
-            toDoDao = database.toDoDao(),
-            reminderDao = database.reminderDao(),
-            timeBlockDao = database.timeBlockDao(),
-            pomodoroDao = database.pomodoroDao(),
-            tombstoneDao = tombstoneDao,
-            syncPreferences = syncPreferences,
-            themePreferences = themePreferences,
-            notificationPreferences = notificationPreferences,
-            networkObserver = monitor,
-            remoteDataSource = remoteDataSource,
-            onReminderSyncedFromCloud = { reminder, isDeleted ->
-                if (isDeleted || reminder.isFired) {
-                    ReminderScheduler.cancelReminder(this@MainActivity, reminder.id)
-                } else {
-                    val enabled = notificationPreferences.isNotificationsEnabled()
-                    ReminderScheduler.scheduleReminder(this@MainActivity, reminder, enabled)
-                }
-            },
-            onRemoteDataSynced = {
-                val syncedNotifSettings = notificationPreferences.getSettingsOnce()
-                ReminderScheduler.syncDailyDigestSchedule(this@MainActivity, syncedNotifSettings)
-                TimetableReminderScheduler.syncSchedule(this@MainActivity)
-                QuickNoteWidgetUpdater.notifyDataChanged(this@MainActivity)
-                ToDoWidgetUpdater.notifyDataChanged(this@MainActivity)
-                TodayScheduleWidgetUpdater.notifyDataChanged(this@MainActivity)
-                CalendarWidgetUpdater.notifyDataChanged(this@MainActivity)
-                TimetableWidgetUpdater.notifyDataChanged(this@MainActivity)
-            },
-            timetablePreferences = timetablePreferences,
-            attachmentStore = attachmentStore,
-            getGlobalWidgetOpacityPercent = { widgetAppearancePreferences.getGlobalOpacityPercent() },
-            onApplyGlobalWidgetOpacityPercent = { opacity ->
-                widgetAppearancePreferences.setGlobalOpacityPercent(opacity)
-            }
-        )
-        val localBackupManager = LocalBackupManager(
-            noteDao = database.noteDao(),
-            categoryDao = database.categoryDao(),
-            toDoDao = database.toDoDao(),
-            reminderDao = database.reminderDao(),
-            timeBlockDao = database.timeBlockDao(),
-            pomodoroDao = database.pomodoroDao(),
-            tombstoneDao = tombstoneDao,
-            syncPreferences = syncPreferences,
-            themePreferences = themePreferences,
-            notificationPreferences = notificationPreferences,
-            timetablePreferences = timetablePreferences,
-            attachmentStore = attachmentStore,
-            getGlobalWidgetOpacityPercent = { widgetAppearancePreferences.getGlobalOpacityPercent() },
-            onApplyGlobalWidgetOpacityPercent = { opacity ->
-                widgetAppearancePreferences.setGlobalOpacityPercent(opacity)
-            },
-            withExclusiveLock = { block -> cloudSyncManager.withSyncLock(block) },
-            runInTransaction = { block -> database.withTransaction { block() } }
-        )
-
-        // 本地優先寫入後，即時重新整理桌面小工具並通知雲端同步協調器（有網同步，離線保留 PENDING_UPLOAD）
-        taskRepository.onLocalDataChanged = {
-            ToDoWidgetUpdater.notifyDataChanged(this)
-            TodayScheduleWidgetUpdater.notifyDataChanged(this)
-            CalendarWidgetUpdater.notifyDataChanged(this)
-            cloudSyncManager.requestSyncOnDataChanged()
-        }
-        noteRepository.onNoteFilesRemoved = { removedPaths ->
-            lifecycleScope.launch(Dispatchers.IO) {
-                NoteImageStorage.deleteFiles(this@MainActivity, removedPaths)
-            }
-        }
-        noteRepository.onLocalDataChanged = {
-            QuickNoteWidgetUpdater.notifyDataChanged(this)
-            CalendarWidgetUpdater.notifyDataChanged(this)
-            cloudSyncManager.requestSyncOnDataChanged()
-        }
-        cloudSyncManager.startObserving(lifecycleScope)
-
-        // 啟動時於背景自動清除過期回收桶記事，並同步系統通知頻道與每日摘要排程
-        lifecycleScope.launch(Dispatchers.IO) {
-            runCatching { noteRepository.purgeExpiredTrashedNotes() }
-            runCatching {
-                val notifSettings = notificationPreferences.getSettingsOnce()
-                ReminderScheduler.syncDailyDigestSchedule(this@MainActivity, notifSettings)
-            }
-            runCatching {
-                PomodoroController.reconcileAndCompleteIfExpired(this@MainActivity)
-                TimetableReminderScheduler.syncSchedule(this@MainActivity)
-            }
-        }
-
-        val calendarFacade = LunarCalendarFacade()
+        val container = (application as DayFlowApplication).container
+        container.runStartupMaintenance()
 
         setContent {
-            val personalization by themePreferences.personalizationFlow.collectAsState(
+            val personalization by container.themePreferences.personalizationFlow.collectAsState(
                 initial = PersonalizationSettings()
             )
             val useDarkTheme = personalization.themeMode.shouldUseDarkTheme(isSystemInDarkTheme())
@@ -210,17 +74,17 @@ class MainActivity : ComponentActivity() {
                 ) {
                     val pendingWidgetDeepLink by widgetDeepLinkFlow.collectAsState()
                     AppNavigation(
-                        taskRepository = taskRepository,
-                        noteRepository = noteRepository,
-                        calendarFacade = calendarFacade,
-                        themePreferences = themePreferences,
-                        notificationPreferences = notificationPreferences,
-                        noteDraftPreferences = noteDraftPreferences,
-                        timetablePreferences = timetablePreferences,
-                        syncPreferences = syncPreferences,
-                        cloudSyncManager = cloudSyncManager,
-                        googleDriveAuthHelper = googleDriveAuthHelper,
-                        localBackupManager = localBackupManager,
+                        taskRepository = container.taskRepository,
+                        noteRepository = container.noteRepository,
+                        calendarFacade = container.calendarFacade,
+                        themePreferences = container.themePreferences,
+                        notificationPreferences = container.notificationPreferences,
+                        noteDraftPreferences = container.noteDraftPreferences,
+                        timetablePreferences = container.timetablePreferences,
+                        syncPreferences = container.syncPreferences,
+                        cloudSyncManager = container.cloudSyncManager,
+                        googleDriveAuthHelper = container.googleDriveAuthHelper,
+                        localBackupManager = container.localBackupManager,
                         pendingWidgetDeepLink = pendingWidgetDeepLink,
                         onConsumeWidgetDeepLink = { widgetDeepLinkFlow.value = null }
                     )
@@ -278,11 +142,5 @@ class MainActivity : ComponentActivity() {
         QuickNoteWidgetContract.parseWidgetDeepLink(intent)?.let { deepLink ->
             widgetDeepLinkFlow.value = deepLink
         }
-    }
-
-    override fun onDestroy() {
-        networkMonitor?.unregister()
-        networkMonitor = null
-        super.onDestroy()
     }
 }

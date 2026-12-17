@@ -557,6 +557,17 @@
   - 記事編輯支援復原／重做、分享、字數與 Markdown 預覽；頂部全域搜尋、外部 `ACTION_SEND` 與長按 App Shortcuts 可直達對應畫面；課表課前提醒隨異動／總開關／重開機同步且番茄鐘頁顯示近 7 日統計
   - `./gradlew test build`（167 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_51_ArchitectureAndModernization: 完成兩項 P2 升級（架構維護與系統現代化，`v1.32.0`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - **架構維護**：新增 `DayFlowApplication.kt`（182 行，`AppContainer` 行程級輕量手動 DI）並註冊於 `AndroidManifest.xml`，將 `MainActivity.kt` 自 `288` 行瘦身至 `146` 行；同套件拆分三大超大單檔並保留既有 `public` 簽章：`ItemDialogs.kt`（`2,586 → 664`，拆出 `ItemDatePickerComponents.kt` 977 / `ReminderAndScheduleDialogs.kt` 983）、`TimetableScreen.kt`（`2,240 → 1,079`，拆出 `TimetableGridComponents.kt` 274 / `TimetableDialogs.kt` 1,001，並將 `Icons.Default.Notes` 改為 `Icons.AutoMirrored.Filled.Notes` 達成 0 編譯警告）、`AppSettingsDialog.kt`（`2,026 → 1,225`，拆出 `AppSettingsComponents.kt` 899）。
+  - **系統現代化與 Lint 清理**：啟用 `android:enableOnBackInvokedCallback="true"`（搭配 `tools:targetApi="33"`）並移除 `MainActivity` 重複 `label`（`RedundantLabel: 1 → 0`）；遷移 10 檔 55 筆 `UseKtx`（`55 → 0`）；將 `widget_preview_layout_calendar.xml` 與 `widget_preview_layout_timetable.xml` 改為 `TableLayout`／`TableRow` 消除 `DisableBaselineAlignment`（`5 → 0`）與 `NestedWeights`（`8 → 0`）；`widget_timetable_day_item.xml` 加註 `tools:ignore="UselessParent"`（`1 → 0`）保留外層間距與霧面卡片獨立著色；整體 Lint 警告自 `395` 降至 `325`（`-70`，0 錯誤、`NewApi = 0`、`ObsoleteSdkInt = 0`、`UnusedAttribute = 0`、`UnusedResources = 0`）。
+  - **RFC 5545 `.ics` 課表匯出**：新增純 JVM `IcsCalendarExporter.kt`（303 行，重用 `TimetableReminderLogic.parseStartHourMinute`、連堂合併、`TZID`／`RRULE` 18 週、CRLF 與 75-octet UTF-8 折行），並透過 SAF `CreateDocument("text/calendar")` 串接至 `TimetableScreen.kt` 學期下拉選單。
+  - **測試驗證**：新增 `IcsCalendarExporterTest.kt`（3 項）；全專案達 **34 套件、170 項單元測試** 0 失敗、0 編譯警告、0 Lint Error。
+- **驗收標準 (Acceptance Criteria):**
+  - 旋轉或設定變更不重建長生命週期相依實例；三大超大單檔拆分後零呼叫端破壞與零編譯警告；目標 Lint 項目全數歸零；課表支援 `.ics` 匯出
+  - `./gradlew test build`（170 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

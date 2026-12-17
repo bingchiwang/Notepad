@@ -6,7 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.widget.RemoteViews
 import com.example.notepad.R
 import com.example.notepad.data.local.AppDatabase
@@ -123,7 +123,7 @@ class TodayScheduleWidgetProvider : AppWidgetProvider() {
                 context = context,
                 openAddDialog = true
             ).apply {
-                data = Uri.parse("notepad://widget/today/add/$appWidgetId")
+                data = "notepad://widget/today/add/$appWidgetId".toUri()
             }
             val addPendingIntent = PendingIntent.getActivity(
                 context,
@@ -135,7 +135,7 @@ class TodayScheduleWidgetProvider : AppWidgetProvider() {
 
             // 點擊日期膠囊或今日完成進度卡 -> 開啟每日時間規劃表
             val scheduleIntent = QuickNoteWidgetContract.buildOpenScheduleTabIntent(context).apply {
-                data = Uri.parse("notepad://widget/today/schedule/$appWidgetId")
+                data = "notepad://widget/today/schedule/$appWidgetId".toUri()
             }
             val schedulePendingIntent = PendingIntent.getActivity(
                 context,
@@ -155,7 +155,7 @@ class TodayScheduleWidgetProvider : AppWidgetProvider() {
                             val itemId = row.item.id
                             val completeIntent = Intent(context, TodayScheduleWidgetProvider::class.java).apply {
                                 action = ACTION_COMPLETE_TODAY_TODO
-                                data = Uri.parse("notepad://widget/today/complete/$itemId")
+                                data = "notepad://widget/today/complete/$itemId".toUri()
                                 putExtra(ToDoWidgetProvider.EXTRA_TODO_ID, itemId)
                             }
                             val completePendingIntent = PendingIntent.getBroadcast(
@@ -170,7 +170,7 @@ class TodayScheduleWidgetProvider : AppWidgetProvider() {
                                 context = context,
                                 taskId = itemId
                             ).apply {
-                                data = Uri.parse("notepad://widget/today/detail/$itemId")
+                                data = "notepad://widget/today/detail/$itemId".toUri()
                             }
                             val detailPendingIntent = PendingIntent.getActivity(
                                 context,
@@ -183,7 +183,7 @@ class TodayScheduleWidgetProvider : AppWidgetProvider() {
                         is TodayScheduleRow.UpcomingReminderRow -> {
                             val reminderId = row.reminder.id
                             val reminderIntent = QuickNoteWidgetContract.buildOpenRemindersTrackIntent(context).apply {
-                                data = Uri.parse("notepad://widget/today/reminder/$reminderId")
+                                data = "notepad://widget/today/reminder/$reminderId".toUri()
                             }
                             val reminderPendingIntent = PendingIntent.getActivity(
                                 context,

@@ -1,6 +1,7 @@
 package com.example.notepad.widget
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * 月曆桌面小工具個別實例顯示月份狀態儲存（SharedPreferences）
@@ -31,10 +32,10 @@ class CalendarWidgetPreferences(context: Context) {
      * 儲存指定小工具顯示中的年與月
      */
     fun setDisplayedMonth(appWidgetId: Int, year: Int, month: Int) {
-        prefs.edit()
-            .putInt(yearKey(appWidgetId), year)
-            .putInt(monthKey(appWidgetId), month)
-            .apply()
+        prefs.edit {
+            putInt(yearKey(appWidgetId), year)
+            putInt(monthKey(appWidgetId), month)
+        }
     }
 
     /**
@@ -42,12 +43,12 @@ class CalendarWidgetPreferences(context: Context) {
      */
     fun syncAllWidgetsDisplayedMonth(appWidgetIds: IntArray, year: Int, month: Int) {
         if (appWidgetIds.isEmpty()) return
-        val editor = prefs.edit()
-        appWidgetIds.forEach { appWidgetId ->
-            editor.putInt(yearKey(appWidgetId), year)
-            editor.putInt(monthKey(appWidgetId), month)
+        prefs.edit {
+            appWidgetIds.forEach { appWidgetId ->
+                putInt(yearKey(appWidgetId), year)
+                putInt(monthKey(appWidgetId), month)
+            }
         }
-        editor.apply()
     }
 
     /**
@@ -87,9 +88,9 @@ class CalendarWidgetPreferences(context: Context) {
      * 儲存指定小工具是否顯示農曆日期之設定
      */
     fun setShowLunarDate(appWidgetId: Int, showLunar: Boolean) {
-        prefs.edit()
-            .putBoolean(lunarKey(appWidgetId), showLunar)
-            .apply()
+        prefs.edit {
+            putBoolean(lunarKey(appWidgetId), showLunar)
+        }
     }
 
     /**
@@ -125,34 +126,34 @@ class CalendarWidgetPreferences(context: Context) {
      * 儲存指定月曆小工具實例的日期字體大小，並同步更新全域預設字級
      */
     fun setDateFontSize(appWidgetId: Int, fontSize: CalendarWidgetDateFontSize) {
-        prefs.edit()
-            .putString(fontSizeKey(appWidgetId), fontSize.name)
-            .putString(KEY_DEFAULT_DATE_FONT_SIZE, fontSize.name)
-            .apply()
+        prefs.edit {
+            putString(fontSizeKey(appWidgetId), fontSize.name)
+            putString(KEY_DEFAULT_DATE_FONT_SIZE, fontSize.name)
+        }
     }
 
     /**
      * 儲存全域預設日期字體大小，並同步套用至目前桌面上所有月曆小工具實例
      */
     fun setGlobalDateFontSize(appWidgetIds: IntArray, fontSize: CalendarWidgetDateFontSize) {
-        val editor = prefs.edit()
-            .putString(KEY_DEFAULT_DATE_FONT_SIZE, fontSize.name)
-        appWidgetIds.forEach { appWidgetId ->
-            editor.putString(fontSizeKey(appWidgetId), fontSize.name)
+        prefs.edit {
+            putString(KEY_DEFAULT_DATE_FONT_SIZE, fontSize.name)
+            appWidgetIds.forEach { appWidgetId ->
+                putString(fontSizeKey(appWidgetId), fontSize.name)
+            }
         }
-        editor.apply()
     }
 
     /**
      * 移除已從桌面刪除之月曆小工具設定資料
      */
     fun removeWidget(appWidgetId: Int) {
-        prefs.edit()
-            .remove(yearKey(appWidgetId))
-            .remove(monthKey(appWidgetId))
-            .remove(lunarKey(appWidgetId))
-            .remove(fontSizeKey(appWidgetId))
-            .apply()
+        prefs.edit {
+            remove(yearKey(appWidgetId))
+            remove(monthKey(appWidgetId))
+            remove(lunarKey(appWidgetId))
+            remove(fontSizeKey(appWidgetId))
+        }
     }
 
     private fun yearKey(appWidgetId: Int): String = "cal_year_$appWidgetId"

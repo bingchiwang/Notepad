@@ -8,7 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.net.Uri
+import androidx.core.net.toUri
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
@@ -320,7 +320,7 @@ class TimetableWidgetProvider : AppWidgetProvider() {
             slot: Int
         ): PendingIntent {
             val intent = QuickNoteWidgetContract.buildOpenTimetableTabIntent(context).apply {
-                data = Uri.parse("notepad://widget/timetable/open/$appWidgetId/$slot")
+                data = "notepad://widget/timetable/open/$appWidgetId/$slot".toUri()
             }
             return PendingIntent.getActivity(
                 context,
@@ -338,7 +338,7 @@ class TimetableWidgetProvider : AppWidgetProvider() {
         ): PendingIntent {
             val intent = Intent(context, TimetableWidgetProvider::class.java).apply {
                 this.action = action
-                data = Uri.parse("notepad://widget/timetable/action/$appWidgetId/$action")
+                data = "notepad://widget/timetable/action/$appWidgetId/$action".toUri()
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             }
             return PendingIntent.getBroadcast(

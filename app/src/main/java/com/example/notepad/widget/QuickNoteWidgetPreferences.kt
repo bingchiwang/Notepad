@@ -1,6 +1,7 @@
 package com.example.notepad.widget
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * 桌面快速記事小工具之個別實例偏好儲存（SharedPreferences）
@@ -23,18 +24,18 @@ class QuickNoteWidgetPreferences(context: Context) {
      * 儲存指定小工具 ID 的顯示分類篩選設定
      */
     fun setFilter(appWidgetId: Int, filter: WidgetCategoryFilter) {
-        prefs.edit()
-            .putString(keyForWidget(appWidgetId), QuickNoteWidgetLogic.encodeFilter(filter))
-            .apply()
+        prefs.edit {
+            putString(keyForWidget(appWidgetId), QuickNoteWidgetLogic.encodeFilter(filter))
+        }
     }
 
     /**
      * 移除已從桌面刪除之小工具設定資料
      */
     fun removeWidget(appWidgetId: Int) {
-        prefs.edit()
-            .remove(keyForWidget(appWidgetId))
-            .apply()
+        prefs.edit {
+            remove(keyForWidget(appWidgetId))
+        }
     }
 
     private fun keyForWidget(appWidgetId: Int): String = "widget_filter_$appWidgetId"
