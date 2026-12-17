@@ -39,6 +39,22 @@ class WidgetOpacityLogicTest {
         assertEquals(128, midSurface)
         assertTrue(midCard in 1 until midSurface)
 
+        // 霧面磨砂紋理與高光邊框：0% 與 100% 完全隱藏，半透明區間平滑啟用並於中段達峰值
+        assertEquals(0, WidgetOpacityLogic.toFrostNoiseAlphaInt(0))
+        assertEquals(0, WidgetOpacityLogic.toFrostNoiseAlphaInt(100))
+        assertEquals(0, WidgetOpacityLogic.toFrostRimAlphaInt(0))
+        assertEquals(0, WidgetOpacityLogic.toFrostRimAlphaInt(100))
+        assertTrue(WidgetOpacityLogic.toFrostNoiseAlphaInt(5) in 1 until WidgetOpacityLogic.MAX_FROST_NOISE_ALPHA)
+        assertTrue(WidgetOpacityLogic.toFrostRimAlphaInt(5) in 1 until WidgetOpacityLogic.MAX_FROST_RIM_ALPHA)
+        assertEquals(WidgetOpacityLogic.MAX_FROST_NOISE_ALPHA, WidgetOpacityLogic.toFrostNoiseAlphaInt(25))
+        assertEquals(WidgetOpacityLogic.MAX_FROST_NOISE_ALPHA, WidgetOpacityLogic.toFrostNoiseAlphaInt(50))
+        assertEquals(WidgetOpacityLogic.MAX_FROST_NOISE_ALPHA, WidgetOpacityLogic.toFrostNoiseAlphaInt(75))
+        assertEquals(WidgetOpacityLogic.MAX_FROST_RIM_ALPHA, WidgetOpacityLogic.toFrostRimAlphaInt(25))
+        assertEquals(WidgetOpacityLogic.MAX_FROST_RIM_ALPHA, WidgetOpacityLogic.toFrostRimAlphaInt(50))
+        assertEquals(WidgetOpacityLogic.MAX_FROST_RIM_ALPHA, WidgetOpacityLogic.toFrostRimAlphaInt(75))
+        assertTrue(WidgetOpacityLogic.toFrostNoiseAlphaInt(95) in 1 until WidgetOpacityLogic.MAX_FROST_NOISE_ALPHA)
+        assertTrue(WidgetOpacityLogic.toFrostRimAlphaInt(95) in 1 until WidgetOpacityLogic.MAX_FROST_RIM_ALPHA)
+
         // withAlpha 僅替換高 8 位元 Alpha，完整保留原 RGB
         assertEquals(0x80F4F6FA.toInt(), WidgetOpacityLogic.withAlpha(0xFFF4F6FA.toInt(), 0x80))
         assertEquals(0x00262A33, WidgetOpacityLogic.withAlpha(0xFF262A33.toInt(), 0))
@@ -47,9 +63,9 @@ class WidgetOpacityLogicTest {
     @Test
     fun `describeOpacity and formatSummary produce clear Traditional Chinese labels`() {
         assertEquals("0%（完全透明）", WidgetOpacityLogic.formatSummary(0))
-        assertEquals("25%（高透明）", WidgetOpacityLogic.formatSummary(25))
-        assertEquals("50%（半透明）", WidgetOpacityLogic.formatSummary(50))
-        assertEquals("80%（微透明）", WidgetOpacityLogic.formatSummary(80))
+        assertEquals("25%（輕霧高透明）", WidgetOpacityLogic.formatSummary(25))
+        assertEquals("50%（柔霧半透明）", WidgetOpacityLogic.formatSummary(50))
+        assertEquals("80%（濃霧微透明）", WidgetOpacityLogic.formatSummary(80))
         assertEquals("100%（完全不透明）", WidgetOpacityLogic.formatSummary(100))
     }
 }

@@ -4,6 +4,19 @@
 
 ---
 
+## [1.28.1] - 2026-12-17
+### 介面優化 (UI/UX Polish)
+- **五大桌面小工具背景升級為三層霧面磨砂玻璃質感（`widget_frosted_background` / `WidgetAppearance` / `WidgetOpacityControl`）**：
+  - 建立共用的 [widget_frosted_background.xml](app/src/main/res/layout/widget_frosted_background.xml) 與 8 項淺／深色自適應繪圖資源，由五大桌面小工具根版面（`widget_quick_note.xml`、`widget_todo.xml`、`widget_today_schedule.xml`、`widget_calendar.xml`、`widget_timetable.xml`）以 `<include>` 統一引入，將 `1%..99%` 半透明背景由單一平面色塊升級為三層霧面磨砂結構（`0%` 維持完全透明、`100%` 維持實色 `widget_bg` 完全不透明）：
+    1. **柔霧漸層底板**：[widget_bg_frosted_base.xml](app/src/main/res/drawable/widget_bg_frosted_base.xml)（淺色）與 [drawable-night/widget_bg_frosted_base.xml](app/src/main/res/drawable-night/widget_bg_frosted_base.xml)（深色），結合對角漸層與左上微光暈，由 `setImageAlpha` 控制。
+    2. **1:1 無縫平鋪細緻霧紋**：[widget_frost_noise.png](app/src/main/res/drawable-nodpi/widget_frost_noise.png)（`128×128` 無縫霧面磨砂顆粒紋理）搭配 [widget_frost_noise_tile.xml](app/src/main/res/drawable/widget_frost_noise_tile.xml)（深色版本 `alpha="0.58"`）設於 `android:background` 確保不拉伸，並透過 [widget_bg_clip_mask.xml](app/src/main/res/drawable/widget_bg_clip_mask.xml) 與 `clipToOutline` 精準裁切於 `20dp` 圓角內。
+    3. **雙層霧面玻璃高光邊框**：[widget_bg_frosted_rim.xml](app/src/main/res/drawable/widget_bg_frosted_rim.xml)（淺色）與 [drawable-night/widget_bg_frosted_rim.xml](app/src/main/res/drawable-night/widget_bg_frosted_rim.xml)（深色），兼顧淺色與深色桌布輪廓清晰度。
+  - 更新 [WidgetAppearance.kt](app/src/main/java/com/example/notepad/widget/WidgetAppearance.kt)：於 `WidgetOpacityLogic` 新增 `toFrostNoiseAlphaInt`（峰值 `217`）與 `toFrostRimAlphaInt`（峰值 `235`）兩端平滑淡入淡出包絡計算，更新等級標籤為「`輕霧高透明`／`柔霧半透明`／`濃霧微透明`」；`applySurfaceOpacity` 同步切換三層可見度與透明度，`applyCardBackgroundOpacity` 於半透明區間改以乳白（`#FFFFFF`）與冷煙灰（`#363E4F`）柔霧著色（文字、圖示與按鈕維持 100% 不透明，保留既有呼叫介面相容性）。
+  - 更新 [WidgetOpacityControl.kt](app/src/main/java/com/example/notepad/widget/WidgetOpacityControl.kt) 與 [AppSettingsDialog.kt](app/src/main/java/com/example/notepad/ui/components/AppSettingsDialog.kt)：內建即時預覽改以相同漸層底板、`ShaderBrush` 重複平鋪 `widget_frost_noise` 與雙層細框誠實呈現三層霧面效果（不套用與實際桌面不符的假桌布高斯模糊），並明確註記受 Android 系統限制，第三方小工具無法對後方即時桌布執行高斯模糊。
+- **測試覆蓋擴充**：更新 [WidgetOpacityLogicTest.kt](app/src/test/java/com/example/notepad/widget/WidgetOpacityLogicTest.kt)，補齊霧紋與高光邊框於 `0%`／`5%`／`25%`／`50%`／`75%`／`95%`／`100%` 之邊界與峰值驗證及新繁中等級摘要斷言（全專案 **27 套件、146 項測試** 0 失敗、0 Lint 錯誤，新增資源與程式碼無額外 Lint 警告）。
+
+---
+
 ## [1.28.0] - 2026-12-16
 ### 新增與優化 (Added / Improved)
 - **五大桌面小工具背景透明度調整（全域一鍵套用＋單一小工具個別微調，`WidgetAppearance` / `WidgetOpacityControl` / `WidgetAppearanceConfigureActivity`）**：

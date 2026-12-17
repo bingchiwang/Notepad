@@ -3,11 +3,9 @@ package com.example.notepad.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.res.ColorStateList
-import android.content.res.Configuration
+import android.view.View
 import android.widget.RemoteViews
-import androidx.annotation.ColorRes
 import androidx.annotation.IdRes
-import androidx.core.content.ContextCompat
 import com.example.notepad.R
 import kotlin.math.roundToInt
 
@@ -29,6 +27,12 @@ object WidgetOpacityLogic {
 
     /** 內層卡片相對於外層底板的透明度倍率，避免多層疊加後顯得過厚 */
     private const val INNER_CARD_ALPHA_RATIO: Double = 0.85
+
+    /** 霧面磨砂紋理圖層於中段半透明區間的最大 Alpha（約 0.85 × 255） */
+    const val MAX_FROST_NOISE_ALPHA: Int = 217
+
+    /** 霧面玻璃高光邊框於中段半透明區間的最大 Alpha（約 0.92 × 255） */
+    const val MAX_FROST_RIM_ALPHA: Int = 235
 
     /**
      * 將輸入百分比限制於 `0..100` 合法區間
@@ -68,6 +72,30 @@ object WidgetOpacityLogic {
     }
 
     /**
+     * 計算霧面磨砂紋理層之 Alpha 數值（`0..255`）
+     *
+     * `0%` 與 `100%` 維持 `0`（完全隱藏），`1%..99%` 於兩端平滑淡入淡出、中段達峰值。
+     */
+    fun toFrostNoiseAlphaInt(opacityPercent: Int): Int {
+        val normalized = normalizePercent(opacityPercent)
+        if (normalized <= MIN_OPACITY_PERCENT || normalized >= MAX_OPACITY_PERCENT) return 0
+        val envelope = minOf(normalized / 20.0, (100 - normalized) / 15.0, 1.0)
+        return (envelope * MAX_FROST_NOISE_ALPHA).roundToInt().coerceIn(0, 255)
+    }
+
+    /**
+     * 計算霧面玻璃高光邊框層之 Alpha 數值（`0..255`）
+     *
+     * `0%` 與 `100%` 維持 `0`（完全隱藏），`1%..99%` 勾勒柔和亮邊提升輪廓辨識度。
+     */
+    fun toFrostRimAlphaInt(opacityPercent: Int): Int {
+        val normalized = normalizePercent(opacityPercent)
+        if (normalized <= MIN_OPACITY_PERCENT || normalized >= MAX_OPACITY_PERCENT) return 0
+        val envelope = minOf(normalized / 15.0, (100 - normalized) / 10.0, 1.0)
+        return (envelope * MAX_FROST_RIM_ALPHA).roundToInt().coerceIn(0, 255)
+    }
+
+    /**
      * 將指定 `0..255` Alpha 套用至 ARGB／RGB 色彩整數
      */
     fun withAlpha(colorInt: Int, alpha: Int): Int {
@@ -78,17 +106,17 @@ object WidgetOpacityLogic {
      * 產生淺顯易懂的繁體中文透明度等級說明（避免「透明度 vs 不透明度」語意混淆）
      */
     fun describeOpacity(opacityPercent: Int): String {
-        return when (val normalized = normalizePercent(opacityPercent)) {
+        return when (normalizePercent(opacityPercent)) {
             0 -> "完全透明"
-            in 1..35 -> "高透明"
-            in 36..65 -> "半透明"
-            in 66..99 -> "微透明"
-            else -> if (normalized >= 100) "完全不透明" else "微透明"
+            in 1..35 -> "輕霧高透明"
+            in 36..65 -> "柔霧半透明"
+            in 66..99 -> "濃霧微透明"
+            else -> "完全不透明"
         }
     }
 
     /**
-     * 產生摘要文字（例如 `100%（完全不透明）`、`50%（半透明）`）
+     * 產生摘要文字（例如 `100%（完全不透明）`、`50%（柔霧半透明）`）
      */
     fun formatSummary(opacityPercent: Int): String {
         val normalized = normalizePercent(opacityPercent)
@@ -176,26 +204,57 @@ class WidgetAppearancePreferences(context: Context) {
  */
 object WidgetAppearanceHelper {
 
+    /** 半透明霧面模式下之內層卡片著色（淺色：乳白柔霧；深色：冷煙磨砂） */
+    private const val FROSTED_CARD_LIGHT_COLOR: Int = 0xFFFFFFFF.toInt()
+    private const val FROSTED_CARD_DARK_COLOR: Int = 0xFF363E4F.toInt()
+
     /**
-     * 套用外層底板背景不透明度（透過獨立 `widget_bg_image` 調整 `setImageAlpha`，
-     * 確保文字與圖示維持 100% 不透明且完整保留圓角邊框與系統淺／深色即時切換）
+     * 套用外層三層霧面磨砂背景不透明度（底板漸層／平鋪霧紋／高光邊框）
+     *
+     * - `100%` 切換回實色 `widget_bg` 並隱藏霧紋與高光邊框，維持完全不透明。
+     * - `0%` 全數透明／隱藏，僅保留 100% 不透明之文字、圖示與按鈕。
+     * - `1%..99%` 疊合柔霧漸層底板、1:1 無縫平鋪霧紋與雙層高光邊框，呈現霧面磨砂質感。
      */
     fun applySurfaceOpacity(views: RemoteViews, opacityPercent: Int) {
-        views.setInt(
+        val normalized = WidgetOpacityLogic.normalizePercent(opacityPercent)
+        val surfaceAlpha = WidgetOpacityLogic.toSurfaceAlphaInt(normalized)
+        val noiseAlpha = WidgetOpacityLogic.toFrostNoiseAlphaInt(normalized)
+        val rimAlpha = WidgetOpacityLogic.toFrostRimAlphaInt(normalized)
+
+        // 先設定資源再調整 setImageAlpha，確保 100% 維持完全不透明實色、其餘區間套用柔霧漸層底板
+        views.setImageViewResource(
             R.id.widget_bg_image,
-            "setImageAlpha",
-            WidgetOpacityLogic.toSurfaceAlphaInt(opacityPercent)
+            if (normalized >= WidgetOpacityLogic.MAX_OPACITY_PERCENT) {
+                R.drawable.widget_bg
+            } else {
+                R.drawable.widget_bg_frosted_base
+            }
         )
+        views.setInt(R.id.widget_bg_image, "setImageAlpha", surfaceAlpha)
+
+        if (noiseAlpha > 0) {
+            views.setViewVisibility(R.id.widget_frost_noise_image, View.VISIBLE)
+            views.setFloat(R.id.widget_frost_noise_image, "setAlpha", noiseAlpha / 255f)
+        } else {
+            views.setViewVisibility(R.id.widget_frost_noise_image, View.GONE)
+        }
+
+        if (rimAlpha > 0) {
+            views.setViewVisibility(R.id.widget_frost_rim_image, View.VISIBLE)
+            views.setInt(R.id.widget_frost_rim_image, "setImageAlpha", rimAlpha)
+        } else {
+            views.setViewVisibility(R.id.widget_frost_rim_image, View.GONE)
+        }
     }
 
     /**
-     * 套用內層卡片（`widget_card_bg`）之淺／深色自適應半透明背景著色
+     * 套用內層卡片（`widget_card_bg`）之淺／深色自適應霧面半透明背景著色
      *
      * 當不透明度為 `100%` 時清除 `backgroundTintList`，保留原始細緻邊框；
      * 其餘數值透過 API 31 `setColorStateList(notNight, night)` 同步相容淺／深色模式切換。
      */
     fun applyCardBackgroundOpacity(
-        context: Context,
+        @Suppress("UNUSED_PARAMETER") context: Context,
         views: RemoteViews,
         @IdRes viewId: Int,
         opacityPercent: Int
@@ -206,13 +265,11 @@ object WidgetAppearanceHelper {
             return
         }
         val cardAlpha = WidgetOpacityLogic.toCardAlphaInt(normalized)
-        val lightColor = resolveModeColor(context, R.color.widget_card_bg, isNight = false)
-        val darkColor = resolveModeColor(context, R.color.widget_card_bg, isNight = true)
         views.setColorStateList(
             viewId,
             "setBackgroundTintList",
-            ColorStateList.valueOf(WidgetOpacityLogic.withAlpha(lightColor, cardAlpha)),
-            ColorStateList.valueOf(WidgetOpacityLogic.withAlpha(darkColor, cardAlpha))
+            ColorStateList.valueOf(WidgetOpacityLogic.withAlpha(FROSTED_CARD_LIGHT_COLOR, cardAlpha)),
+            ColorStateList.valueOf(WidgetOpacityLogic.withAlpha(FROSTED_CARD_DARK_COLOR, cardAlpha))
         )
     }
 
@@ -235,13 +292,5 @@ object WidgetAppearanceHelper {
         TodayScheduleWidgetUpdater.notifyDataChanged(appContext)
         CalendarWidgetUpdater.notifyDataChanged(appContext)
         TimetableWidgetUpdater.notifyDataChanged(appContext)
-    }
-
-    private fun resolveModeColor(context: Context, @ColorRes colorRes: Int, isNight: Boolean): Int {
-        val config = Configuration(context.resources.configuration).apply {
-            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-                if (isNight) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
-        }
-        return ContextCompat.getColor(context.createConfigurationContext(config), colorRes)
     }
 }

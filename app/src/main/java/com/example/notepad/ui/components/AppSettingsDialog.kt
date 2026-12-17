@@ -892,8 +892,7 @@ fun AppSettingsDialog(
                             opacityPercent = widgetOpacityPercent,
                             onOpacityPreviewChanged = onWidgetOpacityPreviewChanged,
                             onOpacityCommitted = onWidgetOpacityCommitted,
-                            title = "桌面小工具背景不透明度",
-                            description = "一次套用至全部五款桌面小工具（文字與按鈕保持不透明）；亦可長按單一小工具個別微調。"
+                            description = "一次將全部五款桌面小工具背景設為霧面磨砂半透明（文字與按鈕保持不透明），亦可長按單一小工具個別微調；受 Android 系統限制，第三方小工具無法即時模糊後方桌布。"
                         )
 
                         // 2B. 桌面小工具月曆日期字體大小設定

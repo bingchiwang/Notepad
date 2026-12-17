@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 無縫平鋪細緻霧面磨砂紋理（深色模式略降透明度維持深邃煙霧感） -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:alpha="0.58"
+    android:src="@drawable/widget_frost_noise"
+    android:tileMode="repeat" />

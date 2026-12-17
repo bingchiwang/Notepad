@@ -2,6 +2,7 @@ package com.example.notepad.widget
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,13 +18,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.notepad.R
 
 /**
  * 共用的桌面小工具背景不透明度調整元件（DRY）
@@ -37,8 +50,8 @@ fun WidgetOpacityControlCard(
     onOpacityPreviewChanged: (Int) -> Unit,
     onOpacityCommitted: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    title: String = "小工具背景不透明度",
-    description: String = "僅調整背景底板與卡片透明度，文字與按鈕維持清晰不透明。",
+    title: String = "小工具霧面背景不透明度",
+    description: String = "僅調整背景為霧面磨砂半透明，文字與按鈕維持清晰不透明（受 Android 系統限制，第三方小工具無法即時模糊後方桌布）。",
     previewTitle: String = "DayFlow 小工具",
     previewLine: String = "完成今日待辦與課表檢視",
     containerColor: Color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
@@ -50,6 +63,13 @@ fun WidgetOpacityControlCard(
     }
     val surfaceAlpha = WidgetOpacityLogic.toSurfaceAlphaInt(normalized) / 255f
     val cardAlpha = WidgetOpacityLogic.toCardAlphaInt(normalized) / 255f
+    val noiseAlpha = WidgetOpacityLogic.toFrostNoiseAlphaInt(normalized) / 255f
+    val rimAlpha = WidgetOpacityLogic.toFrostRimAlphaInt(normalized) / 255f
+    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val frostNoiseBitmap = ImageBitmap.imageResource(id = R.drawable.widget_frost_noise)
+    val frostNoiseBrush = remember(frostNoiseBitmap) {
+        ShaderBrush(ImageShader(frostNoiseBitmap, TileMode.Repeated, TileMode.Repeated))
+    }
 
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -62,7 +82,7 @@ fun WidgetOpacityControlCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
@@ -92,7 +112,76 @@ fun WidgetOpacityControlCard(
                 )
             }
 
-            // 模擬漸層桌布上的即時小工具半透明預覽
+            // 模擬漸層桌布上的即時小工具三層霧面磨砂預覽（與桌面 RemoteViews 採用相同底板、平鋪霧紋與雙層亮邊，不額外套用假桌布高斯模糊）
+            val previewShape = RoundedCornerShape(14.dp)
+            val isFrosted = normalized in 1..99
+            val previewCardModifier = if (isFrosted) {
+                val baseColors = if (isDarkSurface) {
+                    listOf(Color(0xF22E3545), Color(0xEC1E232E), Color(0xF4171B24))
+                } else {
+                    listOf(Color(0xFCFFFFFF), Color(0xF0F3F6FC), Color(0xF6EBF0F8))
+                }
+                val glowColor = if (isDarkSurface) Color(0x26CBD5E1) else Color(0x4DFFFFFF)
+                val outerRimColor = if (isDarkSurface) Color(0x660F172A) else Color(0x2E1E293B)
+                val innerRimColor = if (isDarkSurface) Color(0x59FFFFFF) else Color(0xD9FFFFFF)
+                val effectiveNoiseAlpha = (noiseAlpha * if (isDarkSurface) 0.58f else 1.0f).coerceIn(0f, 1f)
+                Modifier
+                    .fillMaxWidth()
+                    .clip(previewShape)
+                    .background(Brush.linearGradient(colors = baseColors), shape = previewShape, alpha = surfaceAlpha)
+                    .drawBehind {
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(glowColor, Color.Transparent),
+                                center = Offset(size.width * 0.18f, size.height * 0.14f),
+                                radius = (size.maxDimension * 0.85f).coerceAtLeast(1f)
+                            ),
+                            alpha = surfaceAlpha
+                        )
+                        if (effectiveNoiseAlpha > 0f) {
+                            drawRect(brush = frostNoiseBrush, alpha = effectiveNoiseAlpha)
+                        }
+                        if (rimAlpha > 0f) {
+                            val insetPx = 0.75.dp.toPx()
+                            val innerRadiusPx = 13.25.dp.toPx()
+                            drawRoundRect(
+                                color = innerRimColor,
+                                topLeft = Offset(insetPx, insetPx),
+                                size = Size(
+                                    (size.width - insetPx * 2f).coerceAtLeast(0f),
+                                    (size.height - insetPx * 2f).coerceAtLeast(0f)
+                                ),
+                                cornerRadius = CornerRadius(innerRadiusPx, innerRadiusPx),
+                                alpha = rimAlpha,
+                                style = Stroke(width = 1.1.dp.toPx())
+                            )
+                        }
+                    }
+                    .border(
+                        width = 0.75.dp,
+                        color = outerRimColor.copy(alpha = outerRimColor.alpha * rimAlpha),
+                        shape = previewShape
+                    )
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .clip(previewShape)
+                    .background(
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = surfaceAlpha),
+                        shape = previewShape
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = surfaceAlpha),
+                        shape = previewShape
+                    )
+            }
+            val innerCardColor = if (normalized >= WidgetOpacityLogic.MAX_OPACITY_PERCENT) {
+                MaterialTheme.colorScheme.surfaceVariant
+            } else {
+                val frostTint = if (isDarkSurface) Color(0xFF363E4F) else Color(0xFFFFFFFF)
+                frostTint.copy(alpha = cardAlpha)
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -108,15 +197,7 @@ fun WidgetOpacityControlCard(
                     )
                     .padding(10.dp)
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = surfaceAlpha),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = surfaceAlpha)
-                    )
-                ) {
+                Box(modifier = previewCardModifier) {
                     Column(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -148,7 +229,7 @@ fun WidgetOpacityControlCard(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = cardAlpha)
+                            color = innerCardColor
                         ) {
                             Text(
                                 text = previewLine,

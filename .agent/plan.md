@@ -512,6 +512,17 @@
   - 全部五款小工具皆可自設定中心全域調整或於桌面個別調整背景透明度，文字與按鈕保持清晰且刪除小工具不殘留設定
   - `./gradlew test build`（146 項測試）、Lint 檢查、APK 簽章驗證通過並同步更新文件推送至 GitHub
 
+### Task_47_FrostedGlassWidgetBackground: 升級五大桌面小工具半透明背景為三層霧面磨砂玻璃質感（`v1.28.1`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 新增共用版面 `widget_frosted_background.xml` 與 8 項淺／深色資源（`widget_frost_noise.png` `128×128` 無縫霧紋、`widget_frost_noise_tile.xml`〔深色 `alpha="0.58"`〕、`widget_bg_clip_mask.xml`、`widget_bg_frosted_base.xml`、`widget_bg_frosted_rim.xml`），由五大桌面小工具根版面透過 `<include>` 統一引入並以 `clipToOutline` 裁切至 `20dp` 圓角。
+  - 更新 `WidgetAppearance.kt`：新增 `toFrostNoiseAlphaInt`（峰值 `217`）與 `toFrostRimAlphaInt`（峰值 `235`）包絡換算，將等級標籤更新為 `輕霧高透明`／`柔霧半透明`／`濃霧微透明`；`applySurfaceOpacity` 於 `100%` 切回實色 `widget_bg`、`0%` 完全隱藏、`1%..99%` 疊合三層霧面效果；`applyCardBackgroundOpacity` 改以乳白（`#FFFFFF`）與冷煙灰（`#363E4F`）柔霧著色並維持既有方法簽章相容。
+  - 更新 `WidgetOpacityControl.kt` 與 `AppSettingsDialog.kt`：即時預覽改採相同三層漸層＋`ShaderBrush` 平鋪霧紋＋雙層亮邊（不套用假桌布高斯模糊），並明確註記受 Android 系統限制，第三方小工具無法即時模糊後方桌布。
+  - 擴充 `WidgetOpacityLogicTest.kt` 霧紋與高光邊框邊界／峰值斷言與新摘要標籤驗證；全專案 **27 套件、146 項單元測試** 0 失敗、0 Lint Error（新增檔案無額外 Lint 警告）。
+- **驗收標準 (Acceptance Criteria):**
+  - 五大桌面小工具於 `1%..99%` 皆呈現一致的淺／深色三層霧面磨砂質感，`0%` 全透明、`100%` 全不透明，文字與按鈕維持 100% 不透明，且誠實標示 Android 平台無即時桌布模糊限制
+  - `./gradlew test build`（146 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

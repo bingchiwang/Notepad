@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 五大桌面小工具共用的三層霧面磨砂玻璃背景容器（DRY：由各小工具根 FrameLayout 以 <include> 引入） -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_clip_mask"
+    android:clipToOutline="true"
+    android:outlineProvider="background">
+
+    <!-- 1. 柔霧漸層底板（含左上微光暈，隨不透明度縮放） -->
+    <ImageView
+        android:id="@+id/widget_bg_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_bg_frosted_base" />
+
+    <!-- 2. 無縫平鋪細緻霧面磨砂紋理（設於 background 確保 tileMode=repeat 以 1:1 實際平鋪不拉伸） -->
+    <ImageView
+        android:id="@+id/widget_frost_noise_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_frost_noise_tile"
+        android:contentDescription="@null"
+        android:visibility="gone" />
+
+    <!-- 3. 霧面玻璃高光邊框（半透明區間勾勒柔和亮邊，於 0% 與 100% 自動隱藏） -->
+    <ImageView
+        android:id="@+id/widget_frost_rim_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_bg_frosted_rim"
+        android:visibility="gone" />
+</FrameLayout>
