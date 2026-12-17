@@ -3,6 +3,7 @@ package com.example.notepad.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -25,12 +27,14 @@ import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +83,13 @@ fun TimetableScreen(
 
     val timetableState by timetablePreferences.timetableFlow.collectAsState(
         initial = TimetableLogic.defaultState()
+    )
+    val isTimeColumnCollapsed by timetablePreferences.isTimeColumnCollapsedFlow.collectAsState(
+        initial = false
+    )
+    val timeColumnWidth by animateDpAsState(
+        targetValue = if (isTimeColumnCollapsed) 0.dp else TIMETABLE_TIME_COLUMN_WIDTH,
+        label = "timetable_time_column_width"
     )
     val activeSemester = timetableState.activeSemester
     val todayWeekday = remember { TimetableLogic.currentWeekdayIndex() }
@@ -148,20 +159,42 @@ fun TimetableScreen(
         mutableStateOf(TimetableReminderScheduler.readSettings(context))
     }
 
-    fun handleAddRow() {
+    fun handleToggleTimeColumn() {
+        val nextCollapsed = !isTimeColumnCollapsed
+        coroutineScope.launch {
+            runCatching { timetablePreferences.setTimeColumnCollapsed(nextCollapsed) }
+                .onSuccess {
+                    showFeedback(context, if (nextCollapsed) "已折疊時間欄" else "已展開時間欄")
+                }
+                .onFailure { error ->
+                    showFeedback(context, "切換時間欄失敗: ${error.localizedMessage ?: "發生錯誤"}")
+                }
+        }
+    }
+
+    fun handleInsertRow(insertIndex: Int) {
         if (!isEditMode) return
         if (!canAddRow) {
             showFeedback(context, "課表列數已達上限 ${TimetableLogic.MAX_PERIOD_COUNT} 列")
             return
         }
+        val previousCount = periodCount
+        val safeIndex = insertIndex.coerceIn(0, previousCount)
         coroutineScope.launch {
             try {
-                val added = timetablePreferences.addPeriod()
-                if (added) {
-                    val newCount = (periodCount + 1).coerceAtMost(TimetableLogic.MAX_PERIOD_COUNT)
+                val inserted = timetablePreferences.insertPeriod(safeIndex)
+                if (inserted) {
+                    val newCount = (previousCount + 1).coerceAtMost(TimetableLogic.MAX_PERIOD_COUNT)
                     onTimetableChanged()
-                    showFeedback(context, "已新增第 $newCount 列（目前 $newCount/${TimetableLogic.MAX_PERIOD_COUNT} 列）")
-                    listState.animateScrollToItem(newCount)
+                    val message = when (safeIndex) {
+                        0 -> "已於最上方插入新列（目前 $newCount/${TimetableLogic.MAX_PERIOD_COUNT} 列）"
+                        previousCount -> "已新增第 $newCount 列（目前 $newCount/${TimetableLogic.MAX_PERIOD_COUNT} 列）"
+                        else -> "已於第 $safeIndex 與第 ${safeIndex + 1} 列之間插入新列（目前 $newCount/${TimetableLogic.MAX_PERIOD_COUNT} 列）"
+                    }
+                    showFeedback(context, message)
+                    if (safeIndex == previousCount) {
+                        listState.animateScrollToItem(newCount)
+                    }
                 } else {
                     showFeedback(context, "課表列數已達上限 ${TimetableLogic.MAX_PERIOD_COUNT} 列")
                 }
@@ -170,6 +203,8 @@ fun TimetableScreen(
             }
         }
     }
+
+    fun handleAddRow() = handleInsertRow(periodCount)
 
     if (showClassReminderDialog) {
         var enabledDraft by remember(showClassReminderDialog) { mutableStateOf(classReminderSettings.enabled) }
@@ -276,9 +311,11 @@ fun TimetableScreen(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 4.dp)
             ) {
-                Box {
+                Box(modifier = Modifier.weight(1f, fill = false)) {
                     Surface(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
@@ -305,7 +342,9 @@ fun TimetableScreen(
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 128.dp)
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .widthIn(max = 128.dp)
                             )
                             Icon(
                                 imageVector = Icons.Default.ArrowDropDown,
@@ -481,11 +520,36 @@ fun TimetableScreen(
                 }
             }
 
-            // 右側：課前提醒設定鈕 + 檢視／編輯切換按鈕（未按編輯鍵時課表為唯讀鎖定狀態）
+            // 右側：時間欄折疊鈕 + 課前提醒設定鈕 + 檢視／編輯切換按鈕（未按編輯鍵時課表為唯讀鎖定狀態）
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                IconButton(
+                    onClick = { handleToggleTimeColumn() },
+                    modifier = Modifier
+                        .size(34.dp)
+                        .background(
+                            color = if (isTimeColumnCollapsed) {
+                                Color.Transparent
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                            },
+                            shape = CircleShape
+                        )
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Schedule,
+                        contentDescription = if (isTimeColumnCollapsed) "展開時間欄" else "折疊時間欄",
+                        tint = if (isTimeColumnCollapsed) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
                 IconButton(
                     onClick = { showClassReminderDialog = true },
                     modifier = Modifier.size(34.dp)
@@ -571,7 +635,7 @@ fun TimetableScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "點擊節數／時間或課程格修改內容",
+                            text = "點擊節數／時間或課程格修改，點列間「＋插入」可插列",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -691,10 +755,13 @@ fun TimetableScreen(
             shadowElevation = 1.dp
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // 固定表頭列：節數 | 時間 | 週一 | 週二 | 週三 | 週四 | 週五
+                // 固定表頭列：節數 | 時間（可折疊）| 週一 | 週二 | 週三 | 週四 | 週五
                 TimetableHeaderRow(
                     todayWeekday = todayWeekday,
-                    borderColor = gridBorderColor
+                    isTimeColumnCollapsed = isTimeColumnCollapsed,
+                    timeColumnWidth = timeColumnWidth,
+                    borderColor = gridBorderColor,
+                    onToggleTimeColumn = { handleToggleTimeColumn() }
                 )
 
                 HorizontalDivider(thickness = 1.dp, color = gridBorderColor)
@@ -710,11 +777,18 @@ fun TimetableScreen(
                         items = timetableState.periods,
                         key = { period -> "${activeSemester.id}_${period.index}" }
                     ) { period ->
+                        if (isEditMode && canAddRow && period.index == 0) {
+                            TimetableInsertRowDivider(
+                                contentDescription = "在最上方插入一列",
+                                onClick = { handleInsertRow(0) }
+                            )
+                        }
                         TimetablePeriodRow(
                             period = period,
                             timetableState = timetableState,
                             todayWeekday = todayWeekday,
                             isEditMode = isEditMode,
+                            timeColumnWidth = timeColumnWidth,
                             borderColor = gridBorderColor,
                             onPeriodClick = {
                                 if (isEditMode) {
@@ -731,8 +805,16 @@ fun TimetableScreen(
                                 }
                             }
                         )
-                        if (isEditMode || period.index < timetableState.periods.lastIndex) {
-                            HorizontalDivider(thickness = 0.6.dp, color = gridBorderColor)
+                        when {
+                            isEditMode && canAddRow && period.index < timetableState.periods.lastIndex -> {
+                                TimetableInsertRowDivider(
+                                    contentDescription = "在第 ${period.index + 1} 與第 ${period.index + 2} 列之間插入一列",
+                                    onClick = { handleInsertRow(period.index + 1) }
+                                )
+                            }
+                            isEditMode || period.index < timetableState.periods.lastIndex -> {
+                                HorizontalDivider(thickness = 0.6.dp, color = gridBorderColor)
+                            }
                         }
                     }
 

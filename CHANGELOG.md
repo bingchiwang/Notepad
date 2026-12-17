@@ -4,6 +4,18 @@
 
 ---
 
+## [1.33.0] - 2026-12-17
+### 新增與優化 (Added / Improved)
+- **課表時間欄折疊與展開（`TimetablePreferences` / `TimetableGridComponents` / `TimetableScreen`）**：
+  - 於 [TimetablePreferences.kt](app/src/main/java/com/example/notepad/data/preferences/TimetablePreferences.kt) 新增獨立本機鍵 `timetable_time_column_collapsed`（`isTimeColumnCollapsedFlow`、`setTimeColumnCollapsed`，預設展開 `false`），跨分頁與重開 App 自動記住狀態且**不**觸發雲端 `syncPending` 同步。
+  - 於 [TimetableScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableScreen.kt) 與 [TimetableGridComponents.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableGridComponents.kt) 支援在檢視與編輯模式下皆可折疊／展開第 2 欄「時間」（透過頂部工具列時鐘按鈕，或直接點擊「時間 ‹」表頭折疊、點擊「節數 ›」表頭展開）；採單一共用 `animateDpAsState`（`50.dp ↔ 0.dp`）搭配 `requiredWidth`＋`clipToBounds`＋透明漸變確保表頭與各列像素對齊且不換行抖動，折疊後將完整 `50.dp` 寬度釋放給週一至週五課程格（編輯模式下仍可點擊「節數」欄修改時間），並同步為頂部學期選單加上 `weight(1f, fill = false)` 避免窄螢幕長學期名稱擠壓按鈕。
+- **課表列間與最上方插入新列（`TimetableLogic` / `TimetablePreferences` / `TimetableGridComponents` / `TimetableScreen`）**：
+  - 於 [TimetableModels.kt](app/src/main/java/com/example/notepad/data/local/entity/TimetableModels.kt) 新增 `TimetableLogic.insertPeriod`（`addPeriod` 改為委派之），與 `removePeriod` 對稱：支援在 `0..periods.size` 任意位置插入（維持 `1..15` 列上限與越界保護）、保留既有各列自訂節數名稱與時間、自動將插入點（含）以下之既有課程下移一格並保留多節 `groupId` 關聯（不影響其他學期）；尾端新增維持帶入預設序號與 `defaultTimeForIndex`，列間／最上方插入優先建議未重複序號（若重複則標為「新增」）且時間留空待填避免誤觸課前提醒。
+  - 於 [TimetablePreferences.kt](app/src/main/java/com/example/notepad/data/preferences/TimetablePreferences.kt) 新增 `insertPeriod`，並於 [TimetableGridComponents.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableGridComponents.kt) 新增 `TimetableInsertRowDivider`；在 [TimetableScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableScreen.kt) 編輯模式且未達 15 列上限時，於最上方與各列之間顯示「＋插入」分隔條（一鍵插入並即時 `showFeedback`、觸發 `onTimetableChanged()` 同步小工具／雲端／課前提醒；列間插入維持目前捲動位置不跳動，檢視模式維持原分隔線防誤觸）。
+- **測試覆蓋擴充**：於 [TimetableLogicAndCodecTest.kt](app/src/test/java/com/example/notepad/data/local/entity/TimetableLogicAndCodecTest.kt) 新增 2 項測試（該套件 `10 → 12` 項），驗證 `insertPeriod` 最上方／中間／尾端插入、空缺序號回補、課程與 `groupId` 下移、多學期隔離、`15` 列上限與越界保護，以及時間欄折疊偏好持久化不觸發 `syncPending`；全專案 JVM 單元測試達 **34 個測試套件、172 項測試**（0 失敗、0 錯誤、0 跳過、0 編譯警告、0 Lint 錯誤、維持 `325` 筆警告且本次異動檔案 0 筆警告）。
+
+---
+
 ## [1.32.0] - 2026-12-17
 ### 新增與優化 (Added / Improved)
 - **應用程式級輕量手動 DI 容器（`DayFlowApplication` / `AppContainer`）**：

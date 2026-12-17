@@ -568,6 +568,16 @@
   - 旋轉或設定變更不重建長生命週期相依實例；三大超大單檔拆分後零呼叫端破壞與零編譯警告；目標 Lint 項目全數歸零；課表支援 `.ics` 匯出
   - `./gradlew test build`（170 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_52_TimetableCollapseAndInsertRow: 課表時間欄折疊展開與列間／最上方插入新列（`v1.33.0`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - **時間欄折疊**：`TimetablePreferences.kt` 新增本機鍵 `timetable_time_column_collapsed`（`isTimeColumnCollapsedFlow`、`setTimeColumnCollapsed`，預設展開、不觸發 `syncPending`）；`TimetableScreen.kt` 與 `TimetableGridComponents.kt` 新增頂部時鐘切換鈕與表頭「時間 ‹／節數 ›」點擊折疊展開（共用單一 `animateDpAsState` `50.dp ↔ 0.dp` 搭配 `requiredWidth`＋`clipToBounds`＋漸變，釋放寬度予週一至週五課程格，並加上學期選單 `weight(1f, fill = false)` 防擠壓）。
+  - **列間插入新列**：`TimetableModels.kt` 新增 `TimetableLogic.insertPeriod`（`addPeriod` 委派之，支援 `0..periods.size`、維持 `1..15` 上限、保留既有標籤與時間、課程與 `groupId` 下移、列間插入優先取未重複序號否則標「新增」且時間留空）；`TimetablePreferences.kt` 新增 `insertPeriod`；`TimetableGridComponents.kt` 新增 `TimetableInsertRowDivider` 並於 `TimetableScreen.kt` 編輯模式且未達上限時顯示於最上方與各列之間。
+  - **測試驗證**：`TimetableLogicAndCodecTest.kt` 新增 2 項測試（`10 → 12`）；全專案達 **34 套件、172 項單元測試** 0 失敗、0 編譯警告、0 Lint Error（維持 325 筆警告、本次異動檔案 0 筆警告）。
+- **驗收標準 (Acceptance Criteria):**
+  - 檢視與編輯模式皆可一鍵折疊／展開時間欄並於本機記憶狀態（不影響雲端同步與小工具）；編輯模式可於列間與最上方一鍵插入新列並正確下移課程與 `groupId`
+  - `./gradlew test build`（172 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

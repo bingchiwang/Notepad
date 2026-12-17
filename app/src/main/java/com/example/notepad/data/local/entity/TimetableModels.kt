@@ -428,16 +428,64 @@ object TimetableLogic {
         state: TimetableState,
         nowMillis: Long = System.currentTimeMillis()
     ): TimetableState {
+        return insertPeriod(
+            state = state,
+            insertIndex = normalizePeriods(state.periods).size,
+            nowMillis = nowMillis
+        )
+    }
+
+    /**
+     * 在目前學期指定位置插入 1 列（`insertIndex` 範圍 `0..periods.size`，上限 [MAX_PERIOD_COUNT] = 15 列）：
+     * - 與 [removePeriod] 對稱：保留既有各列之自訂節數名稱與時間，僅重新編號索引
+     * - 插入點（含）以下之既有課程自動下移一格，並保留 `groupId` 多節群組關聯
+     * - 尾端新增預設帶入序號與 [defaultTimeForIndex]；列間或最上方插入預設優先採用未重複序號（若重複則標為「新增」）且時間留空待填，避免重複誤觸提醒
+     */
+    fun insertPeriod(
+        state: TimetableState,
+        insertIndex: Int,
+        periodLabel: String? = null,
+        timeLabel: String? = null,
+        nowMillis: Long = System.currentTimeMillis()
+    ): TimetableState {
         return updateActiveSemester(state, nowMillis) { active ->
             val currentPeriods = normalizePeriods(active.periods)
-            if (currentPeriods.size >= MAX_PERIOD_COUNT) return@updateActiveSemester active
-            val newIndex = currentPeriods.size
-            val newPeriod = TimetablePeriod(
-                index = newIndex,
-                periodLabel = "${newIndex + 1}",
-                timeLabel = defaultTimeForIndex(newIndex)
+            if (currentPeriods.size >= MAX_PERIOD_COUNT || insertIndex !in 0..currentPeriods.size) {
+                return@updateActiveSemester active
+            }
+            val isAppending = insertIndex == currentPeriods.size
+            val cleanLabel = periodLabel?.trim().orEmpty().ifEmpty {
+                val candidate = "${insertIndex + 1}"
+                if (isAppending || currentPeriods.none { it.periodLabel == candidate }) {
+                    candidate
+                } else {
+                    "新增"
+                }
+            }
+            val cleanTime = (timeLabel ?: if (isAppending) defaultTimeForIndex(insertIndex) else "").trim()
+            val inserted = TimetablePeriod(
+                index = insertIndex,
+                periodLabel = cleanLabel,
+                timeLabel = cleanTime
             )
-            active.copy(periods = currentPeriods + newPeriod)
+            val updatedPeriods = buildList(currentPeriods.size + 1) {
+                addAll(currentPeriods.subList(0, insertIndex))
+                add(inserted)
+                addAll(currentPeriods.subList(insertIndex, currentPeriods.size))
+            }.mapIndexed { newIdx, period -> period.copy(index = newIdx) }
+
+            val shiftedCourses = linkedMapOf<String, TimetableCourse>()
+            active.courses.values.forEach { course ->
+                val target = if (course.periodIndex >= insertIndex) {
+                    course.copy(periodIndex = course.periodIndex + 1)
+                } else {
+                    course
+                }
+                if (isValidCoordinate(target.periodIndex, target.dayOfWeek, updatedPeriods.size)) {
+                    shiftedCourses[target.key] = target
+                }
+            }
+            active.copy(periods = updatedPeriods, courses = shiftedCourses)
         }
     }
 

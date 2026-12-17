@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-170%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-172%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -30,7 +30,7 @@
 
 1. **📝 記事管理、核取清單、圖片附件、語音快記與 30 天回收桶**：支援草稿自動保存、釘選置頂、Markdown 核取方塊（`- [ ]`）一鍵轉待辦／排程、Photo Picker 本機壓縮圖片附件（縮圖＋全螢幕預覽）、繁中語音轉文字快記、30 天自動清除回收桶與防重複分類搜尋。
 2. **📋 雙軌待辦事項、子任務拆解、重複任務與多日提醒**：將「待做任務（含高／中／低優先級、子任務步驟拆解與卡片展開勾選、每天／每週／每月自動重複與截止日）」與「自由跨年月多日提醒（精確系統鬧鐘推播、開機自動復原）」分軌管理並支援完成連動取消。
-3. **📊 多學期每週課表（1～15 列自由增減與編輯模式鎖定，置於待辦與月曆之間）**：支援不刪除當學期直接新增下學期課表與多學期切換管理；預設唯讀檢視模式防誤觸，按下頂部「`編輯`」鍵解鎖後方可增減 1～15 列（預設 12 列）、修改節數／時間與一次多選同日／跨日多節課，完整納入 Google 雲端硬碟雙向同步、雙模式桌面小工具，並支援匯出標準 RFC 5545 `.ics` 行事曆檔。
+3. **📊 多學期每週課表（1～15 列自由增減與編輯模式鎖定，置於待辦與月曆之間）**：支援不刪除當學期直接新增下學期課表與多學期切換管理；預設唯讀檢視模式防誤觸，支援一鍵折疊／展開時間欄以加寬課程格（本機記憶狀態），按下頂部「`編輯`」鍵解鎖後方可增減或於列間／最上方插入 1～15 列（預設 12 列）、修改節數／時間與一次多選同日／跨日多節課，完整納入 Google 雲端硬碟雙向同步、雙模式桌面小工具，並支援匯出標準 RFC 5545 `.ics` 行事曆檔。
 4. **📅 1900–2100 離線農曆月曆**：結合離線農曆位元演算法與 VSOP87D 高精度天文太陽黃經計算二十四節氣（對齊台灣中央氣象署 UTC+8）、天干地支生肖、週日紅字與台灣節慶，支援 6 款自訂月曆視覺風格。
 5. **⏰ 每日時間規劃表**：直觀管理每日時段區塊、即時計算完成進度百分比、提供「回到今天」快捷鍵，並可一鍵帶入番茄鐘。
 6. **🍅 番茄鐘專注計時器（背景持久計時＋自訂時長與通知）**：整合內嵌於「時間規畫表」分頁中，支援自訂專注（`1..120` 分）／短休（`1..60` 分）／長休（`1..60` 分）時長與獨立音效／震動開關；以牆上時間持久化、`specialUse` 前景服務（鎖屏原生倒數 Chronometer 與暫停／停止按鈕）及 `AlarmManager` 喚醒確保切頁、背景與 Doze 不漂移，完成時自動冪等記錄並依實際分鐘數統計今日總時長。
@@ -150,7 +150,7 @@
 | **偏好設定** | AndroidX DataStore Preferences `1.2.1` | 持久化儲存個人化主題、通知總開關、記事草稿與雲端同步設定 |
 | **雲端同步與備份** | Play Services Auth `21.3.0` + OkHttp `5.3.2` + Moshi `1.15.2` + `java.util.zip` | Google Drive REST v3（`appDataFolder`）本地優先雙向同步（含圖片附件增量同步與離線墓碑）與 SAF 本機 ZIP 離線備份還原 |
 | **系統提醒排程** | `AlarmManager` + `BroadcastReceiver` | 精確喚醒鬧鐘排程、開機／更新後 `BootCompletedReceiver` 自動復原、通知頻道管理與待辦完成連動取消 |
-| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、Android Lint 靜態分析與 170 項單元測試 |
+| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、Android Lint 靜態分析與 172 項單元測試 |
 
 ---
 
@@ -254,7 +254,7 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **34 個單元測試套件、共 170 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與 Markdown 分享、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒與 RFC 5545 `.ics` 匯出、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v8` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算與五大桌面小工具邏輯（含背景透明度換算）：
+本專案包含 **34 個單元測試套件、共 172 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與 Markdown 分享、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒與 RFC 5545 `.ics` 匯出、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v8` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算與五大桌面小工具邏輯（含背景透明度換算）：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
@@ -274,7 +274,7 @@ com.example.notepad/
 | `NoteDraftPreferencesTest` | 1 | 未保存記事草稿寫入、跨頁面讀取還原與儲存後清除驗證 |
 | `SyncConflictResolverTest` | 8 | 本機與雲端雙向新增、LWW 時間戳比對、本機/雲端刪除墓碑衝突與離線編輯復活決策 |
 | `CloudSyncManagerTest` | 8 | 本地優先上傳、雲端拉取合併、離線墓碑排隊與恢復自動上傳、回收桶狀態／子任務與多學期課表同步、圖片附件增量同步與孤兒清理、小工具全域透明度與個人化設定同步 |
-| `TimetableLogicAndCodecTest` | 10 | 預設 12 節與 1～15 列動態增減／刪列遞補、一門課同日／跨日多選與群組編輯／衝突檢查、多學期新增保留原學期／切換／更名／刪除保護與舊版升級、自訂節數時間、JSON／雲端編解碼與持久化 |
+| `TimetableLogicAndCodecTest` | 12 | 預設 12 節與 1～15 列動態增減／列間插入（`insertPeriod` 課程與 `groupId` 下移）／刪列遞補、一門課同日／跨日多選與群組編輯／衝突檢查、多學期新增保留原學期／切換／更名／刪除保護與舊版升級、自訂節數時間、JSON／雲端編解碼與持久化（含時間欄折疊偏好） |
 | `GoogleDriveSyncPayloadSerializerTest` | 2 | Google 雲端硬碟 JSON 快照之 64 位元整數、空值與各實體／墓碑來回序列化與異常防護 |
 | `GoogleDriveRemoteDataSourceTest` | 3 | Google Drive `appDataFolder` 建立與增量更新保留既有文件、HTTP 401 授權提示、二進位圖片附件分頁列舉與無損讀寫／前綴隔離／安全刪除 |
 | `ColorContrastUtilsTest` | 5 | WCAG 相對明度與對比度、淺底深字/深底白字自動切換、同色邊框判定、Hex 色碼解析、6 款月曆樣式防重色與週日紅字保持 |
@@ -310,7 +310,7 @@ com.example.notepad/
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
 - **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v8 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_51`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_52`）之實作細節與驗收標準。
 
 ---
 
@@ -323,7 +323,7 @@ com.example.notepad/
 
 ### 常用 Gradle 指令
 ```bash
-# 1. 執行全部 170 項單元測試
+# 1. 執行全部 172 項單元測試
 ./gradlew testDebugUnitTest
 
 # 2. 建置 Debug APK

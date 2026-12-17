@@ -35,6 +35,7 @@ class TimetablePreferences(
         private val KEY_TIMETABLE_JSON = stringPreferencesKey("timetable_json")
         private val KEY_TIMETABLE_UPDATED_AT = longPreferencesKey("timetable_updated_at")
         private val KEY_TIMETABLE_SYNC_PENDING = booleanPreferencesKey("timetable_sync_pending")
+        private val KEY_TIME_COLUMN_COLLAPSED = booleanPreferencesKey("timetable_time_column_collapsed")
     }
 
     /**
@@ -53,6 +54,22 @@ class TimetablePreferences(
      */
     val pendingCountFlow: Flow<Int> = timetableFlow.map { state ->
         if (state.syncPending) 1 else 0
+    }
+
+    /**
+     * 觀察課表畫面「時間」欄是否處於折疊狀態（純本機檢視偏好，預設展開且不觸發雲端同步）
+     */
+    val isTimeColumnCollapsedFlow: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[KEY_TIME_COLUMN_COLLAPSED] ?: false
+    }
+
+    /**
+     * 儲存課表畫面「時間」欄折疊狀態（不影響雲端待同步旗標）
+     */
+    suspend fun setTimeColumnCollapsed(collapsed: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[KEY_TIME_COLUMN_COLLAPSED] = collapsed
+        }
     }
 
     /**
@@ -151,6 +168,30 @@ class TimetablePreferences(
             next
         }
         return added
+    }
+
+    /**
+     * 在目前學期指定索引插入 1 列（`0..periods.size`，上限 15 列；下方列與課程自動下移一格）
+     */
+    suspend fun insertPeriod(
+        insertIndex: Int,
+        periodLabel: String? = null,
+        timeLabel: String? = null,
+        updatedAt: Long = System.currentTimeMillis()
+    ): Boolean {
+        var inserted = false
+        mutateState(updatedAt) { current ->
+            val next = TimetableLogic.insertPeriod(
+                state = current,
+                insertIndex = insertIndex,
+                periodLabel = periodLabel,
+                timeLabel = timeLabel,
+                nowMillis = updatedAt
+            )
+            inserted = next.periods.size > current.periods.size
+            next
+        }
+        return inserted
     }
 
     /**

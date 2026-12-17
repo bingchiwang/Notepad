@@ -2,6 +2,7 @@ package com.example.notepad.data.local.entity
 
 import com.example.notepad.data.preferences.TestPreferenceDataStore
 import com.example.notepad.data.preferences.TimetablePreferences
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -420,5 +421,120 @@ class TimetableLogicAndCodecTest {
         assertEquals("上學期課", prefs.getTimetableOnce().getCourse(0, 1)?.courseName)
         assertTrue(prefs.deleteSemester(second.id, updatedAt = 4000L))
         assertEquals(1, prefs.getTimetableOnce().semesters.size)
+    }
+
+    @Test
+    fun `insertPeriod inserts at top middle and end, shifts courses with groupId, and enforces bounds`() = runTest {
+        var state = TimetableLogic.defaultState()
+        state = TimetableLogic.addSemester(state, "下學期", copyPeriodsFromActive = true, nowMillis = 10L)
+        state = TimetableLogic.upsertCourse(state, 5, 1, "他學期課程", nowMillis = 11L)
+        val secondSemesterId = state.activeSemester.id
+        state = TimetableLogic.selectSemester(state, TimetableLogic.DEFAULT_SEMESTER_ID, nowMillis = 12L)
+
+        // 在第 1 列（index 0）與第 2–3 列（index 1–2，同 groupId）排課
+        state = TimetableLogic.upsertCourse(state, 0, 1, "國文", nowMillis = 100L)
+        state = TimetableLogic.upsertCourseSlots(
+            state = state,
+            selectedSlots = setOf(TimetableSlot(1, 2), TimetableSlot(2, 2)),
+            courseName = "數學",
+            location = "A201",
+            groupId = "math-g1",
+            nowMillis = 101L
+        ).copy(syncPending = false)
+
+        // 在 index 1（第 1 與第 2 列之間）插入新列：保留原節數與時間，重複序號改標「新增」且時間留空
+        state = TimetableLogic.insertPeriod(state, insertIndex = 1, nowMillis = 200L)
+        assertEquals(13, state.periods.size)
+        assertEquals("1", state.periods[0].periodLabel)
+        assertEquals("新增", state.periods[1].periodLabel)
+        assertEquals("", state.periods[1].timeLabel)
+        assertEquals("2", state.periods[2].periodLabel)
+        assertEquals("09:10-10:00", state.periods[2].timeLabel)
+        assertEquals("國文", state.getCourse(0, 1)?.courseName)
+        assertNull(state.getCourse(1, 2))
+        assertEquals("數學", state.getCourse(2, 2)?.courseName)
+        assertEquals("math-g1", state.getCourse(2, 2)?.groupId)
+        assertEquals("數學", state.getCourse(3, 2)?.courseName)
+        assertEquals("math-g1", state.getCourse(3, 2)?.groupId)
+        assertTrue(state.syncPending)
+        assertEquals(200L, state.updatedAt)
+
+        // 其他學期維持不受影響
+        val otherSemester = TimetableLogic.selectSemester(state, secondSemesterId)
+        assertEquals(12, otherSemester.periods.size)
+        assertEquals("他學期課程", otherSemester.getCourse(5, 1)?.courseName)
+
+        // 在最上方（index 0）插入自訂節數與時間，所有課程下移一格
+        state = TimetableLogic.insertPeriod(
+            state = state,
+            insertIndex = 0,
+            periodLabel = "早自習",
+            timeLabel = "07:30-08:00",
+            nowMillis = 300L
+        )
+        assertEquals(14, state.periods.size)
+        assertEquals("早自習", state.periods[0].periodLabel)
+        assertEquals("07:30-08:00", state.periods[0].timeLabel)
+        assertEquals("國文", state.getCourse(1, 1)?.courseName)
+        assertEquals("數學", state.getCourse(3, 2)?.courseName)
+
+        // 若候選序號「4」已被後續列佔用仍標「新增」；若刪除「2」造成空缺則於 index 1 自動回補「2」
+        val withoutSecond = TimetableLogic.removePeriod(state, periodIndex = 3, nowMillis = 350L)
+        assertEquals(13, withoutSecond.periods.size)
+        val reinserted = TimetableLogic.insertPeriod(withoutSecond, insertIndex = 3, nowMillis = 360L)
+        assertEquals(14, reinserted.periods.size)
+        assertEquals("新增", reinserted.periods[3].periodLabel)
+
+        val trimmed = TimetableLogic.removePeriod(TimetableLogic.defaultState(), periodIndex = 1, nowMillis = 370L)
+        val restoredGap = TimetableLogic.insertPeriod(trimmed, insertIndex = 1, nowMillis = 380L)
+        assertEquals("2", restoredGap.periods[1].periodLabel)
+        assertEquals("", restoredGap.periods[1].timeLabel)
+
+        // 尾端插入（14 -> 15）帶入預設序號與時間；達上限 15 與越界索引皆不改動狀態
+        val atCap = TimetableLogic.insertPeriod(state, insertIndex = state.periods.size, nowMillis = 400L)
+            .copy(syncPending = false)
+        assertEquals(15, atCap.periods.size)
+        assertEquals("15", atCap.periods[14].periodLabel)
+        assertEquals("22:10-23:00", atCap.periods[14].timeLabel)
+        assertEquals(atCap, TimetableLogic.insertPeriod(atCap, insertIndex = 2, nowMillis = 401L))
+        assertEquals(atCap, TimetableLogic.insertPeriod(atCap, insertIndex = -1, nowMillis = 402L))
+
+        val cleanState = TimetableLogic.defaultState()
+        assertEquals(cleanState, TimetableLogic.insertPeriod(cleanState, insertIndex = -1, nowMillis = 403L))
+        assertEquals(cleanState, TimetableLogic.insertPeriod(cleanState, insertIndex = 13, nowMillis = 404L))
+
+        // DataStore 持久化 insertPeriod 與 15 列上限回傳值
+        val dataStore = TestPreferenceDataStore.create { File(tempFolder.root, "timetable_insert.preferences_pb") }
+        val prefs = TimetablePreferences(dataStore)
+        assertTrue(prefs.insertPeriod(2, updatedAt = 500L))
+        assertEquals(13, prefs.getTimetableOnce().periods.size)
+        assertEquals("新增", prefs.getTimetableOnce().periods[2].periodLabel)
+        assertTrue(prefs.insertPeriod(0, updatedAt = 501L))
+        assertTrue(prefs.insertPeriod(14, updatedAt = 502L))
+        assertFalse(prefs.insertPeriod(3, updatedAt = 503L))
+        assertEquals(15, prefs.getTimetableOnce().periods.size)
+    }
+
+    @Test
+    fun `time column collapsed preference persists locally without marking cloud sync pending`() = runTest {
+        val dataStore = TestPreferenceDataStore.create { File(tempFolder.root, "timetable_collapse.preferences_pb") }
+        val prefs = TimetablePreferences(dataStore)
+
+        assertFalse(prefs.isTimeColumnCollapsedFlow.first())
+        assertFalse(prefs.getTimetableOnce().syncPending)
+
+        prefs.setTimeColumnCollapsed(true)
+        assertTrue(prefs.isTimeColumnCollapsedFlow.first())
+        assertFalse(prefs.getTimetableOnce().syncPending)
+
+        // 課表內容更新不應覆寫時間欄折疊狀態
+        prefs.insertPeriod(1, updatedAt = 1000L)
+        assertTrue(prefs.isTimeColumnCollapsedFlow.first())
+        assertTrue(prefs.getTimetableOnce().syncPending)
+
+        prefs.markSynced(1000L)
+        prefs.setTimeColumnCollapsed(false)
+        assertFalse(prefs.isTimeColumnCollapsedFlow.first())
+        assertFalse(prefs.getTimetableOnce().syncPending)
     }
 }

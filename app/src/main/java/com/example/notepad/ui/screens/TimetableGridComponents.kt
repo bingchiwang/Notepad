@@ -4,15 +4,23 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.notepad.data.local.entity.TimetableCourse
@@ -21,13 +29,17 @@ import com.example.notepad.data.local.entity.TimetablePeriod
 import com.example.notepad.data.local.entity.TimetableState
 
 private val COL_PERIOD_WIDTH = 38.dp
-private val COL_TIME_WIDTH = 50.dp
+internal val TIMETABLE_TIME_COLUMN_WIDTH = 50.dp
 
 @Composable
 internal fun TimetableHeaderRow(
     todayWeekday: Int?,
-    borderColor: Color
+    isTimeColumnCollapsed: Boolean,
+    timeColumnWidth: Dp,
+    borderColor: Color,
+    onToggleTimeColumn: () -> Unit
 ) {
+    val timeColumnAlpha = (timeColumnWidth / TIMETABLE_TIME_COLUMN_WIDTH).coerceIn(0f, 1f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -35,17 +47,86 @@ internal fun TimetableHeaderRow(
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        HeaderCell(
-            text = "節數",
-            isHighlighted = false,
-            modifier = Modifier.width(COL_PERIOD_WIDTH)
-        )
-        VerticalDivider(thickness = 0.6.dp, color = borderColor)
-        HeaderCell(
-            text = "時間",
-            isHighlighted = false,
-            modifier = Modifier.width(COL_TIME_WIDTH)
-        )
+        // 第 1 欄表頭：當時間欄折疊時可點擊此格（右側顯示「›」）快速重新展開
+        Box(
+            modifier = Modifier
+                .width(COL_PERIOD_WIDTH)
+                .fillMaxHeight()
+                .background(
+                    if (isTimeColumnCollapsed) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                    } else {
+                        Color.Transparent
+                    }
+                )
+                .then(if (isTimeColumnCollapsed) Modifier.clickable(onClick = onToggleTimeColumn) else Modifier)
+                .padding(vertical = 8.dp, horizontal = 2.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "節數",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isTimeColumnCollapsed) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (isTimeColumnCollapsed) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "展開時間欄",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(11.dp)
+                )
+            }
+        }
+
+        // 第 2 欄表頭：點擊即可折疊／展開時間欄，讓週一至週五課程格獲得更多寬度
+        if (timeColumnWidth > 0.dp) {
+            VerticalDivider(thickness = 0.6.dp, color = borderColor)
+            Box(
+                modifier = Modifier
+                    .width(timeColumnWidth)
+                    .fillMaxHeight()
+                    .clipToBounds()
+                    .clickable(onClick = onToggleTimeColumn)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .requiredWidth(TIMETABLE_TIME_COLUMN_WIDTH)
+                        .fillMaxHeight()
+                        .graphicsLayer { alpha = timeColumnAlpha }
+                        .padding(vertical = 8.dp, horizontal = 2.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "時間",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        contentDescription = "折疊時間欄",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+            }
+        }
 
         TimetableLogic.WEEKDAY_SHORT_LABELS.forEachIndexed { index, label ->
             val dayOfWeek = index + 1
@@ -101,6 +182,7 @@ internal fun TimetablePeriodRow(
     timetableState: TimetableState,
     todayWeekday: Int?,
     isEditMode: Boolean,
+    timeColumnWidth: Dp,
     borderColor: Color,
     onPeriodClick: () -> Unit,
     onCellClick: (dayOfWeek: Int) -> Unit
@@ -108,6 +190,7 @@ internal fun TimetablePeriodRow(
     val (startTimeLine, endTimeLine) = remember(period.timeLabel) {
         TimetableLogic.formatTimeDisplayLines(period.timeLabel)
     }
+    val timeColumnAlpha = (timeColumnWidth / TIMETABLE_TIME_COLUMN_WIDTH).coerceIn(0f, 1f)
 
     Row(
         modifier = Modifier
@@ -138,50 +221,61 @@ internal fun TimetablePeriodRow(
             )
         }
 
-        VerticalDivider(thickness = 0.6.dp, color = borderColor)
-
-        // 第 2 欄：時間（僅編輯模式可點擊修改或刪除此列）
-        Box(
-            modifier = Modifier
-                .width(COL_TIME_WIDTH)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.16f))
-                .then(if (isEditMode) Modifier.clickable(onClick = onPeriodClick) else Modifier)
-                .padding(horizontal = 2.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            if (startTimeLine.isEmpty()) {
-                Text(
-                    text = if (isEditMode) "時間" else "",
-                    fontSize = 9.sp,
-                    color = MaterialTheme.colorScheme.outline,
-                    textAlign = TextAlign.Center
-                )
-            } else {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+        // 第 2 欄：時間（可由表頭或頂部按鈕折疊；折疊期間仍可點擊「節數」欄編輯時間）
+        if (timeColumnWidth > 0.dp) {
+            VerticalDivider(thickness = 0.6.dp, color = borderColor)
+            Box(
+                modifier = Modifier
+                    .width(timeColumnWidth)
+                    .fillMaxHeight()
+                    .clipToBounds()
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.16f))
+                    .then(if (isEditMode) Modifier.clickable(onClick = onPeriodClick) else Modifier)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .requiredWidth(TIMETABLE_TIME_COLUMN_WIDTH)
+                        .fillMaxHeight()
+                        .graphicsLayer { alpha = timeColumnAlpha }
+                        .padding(horizontal = 2.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = startTimeLine,
-                        fontSize = 9.5.sp,
-                        lineHeight = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        maxLines = if (endTimeLine == null) 2 else 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (endTimeLine != null) {
+                    if (startTimeLine.isEmpty()) {
                         Text(
-                            text = endTimeLine,
-                            fontSize = 9.5.sp,
-                            lineHeight = 11.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                            text = if (isEditMode) "時間" else "",
+                            fontSize = 9.sp,
+                            color = MaterialTheme.colorScheme.outline,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false
                         )
+                    } else {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = startTimeLine,
+                                fontSize = 9.5.sp,
+                                lineHeight = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                maxLines = if (endTimeLine == null) 2 else 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (endTimeLine != null) {
+                                Text(
+                                    text = endTimeLine,
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -202,6 +296,64 @@ internal fun TimetablePeriodRow(
                     .fillMaxHeight()
             )
         }
+    }
+}
+
+/**
+ * 編輯模式下顯示於最上方及各列之間的快速插入列分隔條（點擊即於該處插入一列並下移後續課程）
+ */
+@Composable
+internal fun TimetableInsertRowDivider(
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val lineColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(22.dp)
+            .clickable(onClick = onClick)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.03f)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        HorizontalDivider(
+            modifier = Modifier.weight(1f),
+            thickness = 0.8.dp,
+            color = lineColor
+        )
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+            border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = contentDescription,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(12.dp)
+                )
+                Text(
+                    text = "插入",
+                    fontSize = 9.sp,
+                    lineHeight = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+        HorizontalDivider(
+            modifier = Modifier.weight(1f),
+            thickness = 0.8.dp,
+            color = lineColor
+        )
     }
 }
 
