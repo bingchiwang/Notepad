@@ -1,8 +1,42 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.devtools.ksp)
     alias(libs.plugins.jetbrains.kotlin.plugin.serialization)
+}
+
+val localProperties = Properties().apply {
+    val content = providers.fileContents(
+        rootProject.layout.projectDirectory.file("local.properties")
+    ).asText.orNull
+    if (content != null) {
+        load(content.reader())
+    }
+}
+
+fun readSigningProperty(key: String): String? =
+    providers.environmentVariable(key).orNull?.takeIf { it.isNotBlank() }
+        ?: localProperties.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
+
+val releaseStoreFilePath = readSigningProperty("RELEASE_STORE_FILE")
+val releaseStorePassword = readSigningProperty("RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = readSigningProperty("RELEASE_KEY_ALIAS")
+val releaseKeyPassword = readSigningProperty("RELEASE_KEY_PASSWORD")
+val releaseSigningEntries = listOf(
+    "RELEASE_STORE_FILE" to releaseStoreFilePath,
+    "RELEASE_STORE_PASSWORD" to releaseStorePassword,
+    "RELEASE_KEY_ALIAS" to releaseKeyAlias,
+    "RELEASE_KEY_PASSWORD" to releaseKeyPassword
+)
+val missingReleaseSigningKeys = releaseSigningEntries.filter { it.second == null }.map { it.first }
+val hasReleaseSigning = missingReleaseSigningKeys.isEmpty()
+if (!hasReleaseSigning && missingReleaseSigningKeys.size < releaseSigningEntries.size) {
+    logger.warn(
+        "Release signing is partially configured (missing: {}). Building unsigned release APK.",
+        missingReleaseSigningKeys.joinToString(", ")
+    )
 }
 
 android {
@@ -15,16 +49,31 @@ android {
         applicationId = "com.example.notepad"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        // 版本碼採 major * 10000 + minor * 100 + patch 單調遞增（1.34.0 -> 13400）
+        versionCode = 13400
+        versionName = "1.34.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.layout.projectDirectory.file(requireNotNull(releaseStoreFilePath)).asFile
+                storePassword = requireNotNull(releaseStorePassword)
+                keyAlias = requireNotNull(releaseKeyAlias)
+                keyPassword = requireNotNull(releaseKeyPassword)
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -39,8 +88,8 @@ android {
         compose = true
     }
     lint {
-        abortOnError = false
-        checkReleaseBuilds = false
+        abortOnError = true
+        checkReleaseBuilds = true
         disable += listOf("NonObservableLocale")
     }
     sourceSets {

@@ -1,13 +1,14 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    舊版 Auto Backup 規則檔（API 31+ 實際由 data_extraction_rules.xml 生效）；
+    與 data_extraction_rules.xml 維持相同嚴格白名單，確保靜態分析與文件一致。
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <include domain="database" path="." />
+    <include domain="file" path="note_images" />
+    <include domain="file" path="datastore/theme_preferences.preferences_pb" />
+    <include domain="file" path="datastore/notification_preferences.preferences_pb" />
+    <include domain="file" path="datastore/note_draft_preferences.preferences_pb" />
+    <include domain="file" path="datastore/timetable_preferences.preferences_pb" />
+    <include domain="sharedpref" path="dayflow_timetable_reminder_prefs.xml" />
 </full-backup-content>

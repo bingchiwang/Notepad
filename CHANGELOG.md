@@ -4,6 +4,20 @@
 
 ---
 
+## [1.34.0] - 2026-12-17
+### 新增與優化 (Added / Improved)
+- **發佈工程、正式簽章設定與 Lint／CI 守門（`app/build.gradle.kts` / `.gitignore` / `.github/workflows/android.yml`）**：
+  - 於 [app/build.gradle.kts](app/build.gradle.kts) 同步應用版本為 `versionName = "1.34.0"`、`versionCode = 13400`（採 `major * 10000 + minor * 100 + patch` 單調遞增，保留 `applicationId = "com.example.notepad"`）。
+  - 新增與 Gradle Configuration Cache 相容（`providers.environmentVariable`／`providers.fileContents`）之 `signingConfigs.release`，支援透過環境變數或 `local.properties` 讀取 `RELEASE_STORE_FILE`、`RELEASE_STORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`；未填齊四鍵時維持產出未簽署 Release APK（部分填寫時印出警告，不阻擋 CI 或 Debug 建置），並於 [.gitignore](.gitignore) 新增 `/keystore.properties`、`*.jks`、`*.keystore`、`*.p12` 防止誤提交金鑰。
+  - 開啟 `lint { abortOnError = true; checkReleaseBuilds = true }`，讓 Lint 錯誤與 `lintVitalRelease` 正式守門建置。
+  - 升級 [.github/workflows/android.yml](.github/workflows/android.yml)：移除重複的第二次 `./gradlew test`，改為單跑 `./gradlew build compileDebugAndroidTestKotlin --stacktrace`（保留 R8 Release 建置並納管 `androidTest` 編譯驗證），補上 `permissions: contents: read`、`concurrency`（取消同分支舊執行）與 `if: always()` 上傳 Lint HTML／SARIF 報告（保留 7 天）。
+- **Android 12+ 嚴格白名單系統備份與移轉規則（`data_extraction_rules.xml` / `backup_rules.xml`）**：
+  - 將 [data_extraction_rules.xml](app/src/main/res/xml/data_extraction_rules.xml)（`cloud-backup` 與 `device-transfer`，且 `cloud-backup` 啟用 `disableIfNoEncryptionCapabilities="true"`）與 [backup_rules.xml](app/src/main/res/xml/backup_rules.xml) 自空白範本升級為一致的**嚴格白名單（fail-closed）**：僅納入 `database/.`、`file/note_images`、`datastore/{theme,notification,note_draft,timetable}_preferences.preferences_pb` 與 `sharedpref/dayflow_timetable_reminder_prefs.xml`。
+  - 刻意排除 `datastore/cloud_sync_preferences.preferences_pb`（含 Google 帳號／授權權杖／API Key 與同步狀態）、`dayflow_pomodoro_prefs.xml`（避免換機誤觸過期番茄鐘補結算；歷史紀錄已存於 Room，自訂時長同檔故換機回預設值）、4 個綁定舊裝置 `appWidgetId` 的小工具 `SharedPreferences`（`calendar` / `quick_note` / `timetable` / `dayflow_widget_appearance`）及第三方 SDK 內部設定。
+- **測試覆蓋擴充**：新增 [BackupRulesContractTest.kt](app/src/test/java/com/example/notepad/data/BackupRulesContractTest.kt)（2 項），鎖定三組備份區段白名單一致性、`disableIfNoEncryptionCapabilities="true"`、禁止 `file/.`／`sharedpref/.`／`root/.` 萬用納入與排除敏感／裝置專屬檔案；全專案 JVM 單元測試達 **35 個測試套件、174 項測試**（0 失敗、0 錯誤、0 跳過、`compileDebugAndroidTestKotlin` 通過、0 筆 Lint 錯誤、維持 325 筆警告且本次異動檔案 0 筆警告）。
+
+---
+
 ## [1.33.0] - 2026-12-17
 ### 新增與優化 (Added / Improved)
 - **課表時間欄折疊與展開（`TimetablePreferences` / `TimetableGridComponents` / `TimetableScreen`）**：

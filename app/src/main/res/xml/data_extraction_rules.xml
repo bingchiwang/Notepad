@@ -1,19 +1,32 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12+（minSdk = 31）系統備份與裝置對裝置（D2D）移轉規則。
+    採用嚴格白名單（fail-closed）：僅納入下列使用者資料與本機偏好，其餘一律排除：
+      - datastore/cloud_sync_preferences.preferences_pb（含 Google 帳號／授權權杖／API Key 與同步狀態）
+      - shared_prefs/dayflow_pomodoro_prefs.xml（含進行中番茄鐘牆上時間，避免換機誤觸過期補結算；歷史紀錄存於 Room）
+      - shared_prefs/calendar_widget_prefs.xml（綁定舊裝置 appWidgetId）
+      - shared_prefs/quick_note_widget_prefs.xml（綁定舊裝置 appWidgetId）
+      - shared_prefs/timetable_widget_prefs.xml（綁定舊裝置 appWidgetId）
+      - shared_prefs/dayflow_widget_appearance_prefs.xml（綁定舊裝置 appWidgetId；全域透明度由雲端／ZIP 同步）
+      - 任何第三方 SDK 內部 SharedPreferences 與暫存檔
 -->
 <data-extraction-rules>
-    <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="database" path="." />
+        <include domain="file" path="note_images" />
+        <include domain="file" path="datastore/theme_preferences.preferences_pb" />
+        <include domain="file" path="datastore/notification_preferences.preferences_pb" />
+        <include domain="file" path="datastore/note_draft_preferences.preferences_pb" />
+        <include domain="file" path="datastore/timetable_preferences.preferences_pb" />
+        <include domain="sharedpref" path="dayflow_timetable_reminder_prefs.xml" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <include domain="database" path="." />
+        <include domain="file" path="note_images" />
+        <include domain="file" path="datastore/theme_preferences.preferences_pb" />
+        <include domain="file" path="datastore/notification_preferences.preferences_pb" />
+        <include domain="file" path="datastore/note_draft_preferences.preferences_pb" />
+        <include domain="file" path="datastore/timetable_preferences.preferences_pb" />
+        <include domain="sharedpref" path="dayflow_timetable_reminder_prefs.xml" />
     </device-transfer>
-    -->
 </data-extraction-rules>

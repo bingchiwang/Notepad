@@ -578,6 +578,16 @@
   - 檢視與編輯模式皆可一鍵折疊／展開時間欄並於本機記憶狀態（不影響雲端同步與小工具）；編輯模式可於列間與最上方一鍵插入新列並正確下移課程與 `groupId`
   - `./gradlew test build`（172 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_53_ReleaseGateAndBackupRules: 完成兩項 P0 升級（發佈與 CI 守門、嚴格白名單系統備份規則，`v1.34.0`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - **發佈與 CI 守門**：`app/build.gradle.kts` 升版 `versionName = "1.34.0"` / `versionCode = 13400`（`major * 10000 + minor * 100 + patch`），加入 Configuration Cache 安全的 `signingConfigs.release`（讀取環境變數或 `local.properties` 四鍵，未填齊維持產出未簽署 APK、部分填寫印出警告），並開啟 `lint { abortOnError = true; checkReleaseBuilds = true }`；`.gitignore` 補上 `/keystore.properties`、`*.jks`、`*.keystore`、`*.p12`；`.github/workflows/android.yml` 移除重複 `./gradlew test`、改跑 `./gradlew build compileDebugAndroidTestKotlin --stacktrace`，補齊 `permissions: contents: read`、`concurrency` 與 Lint 報告 artifact 上傳。
+  - **系統備份規則**：`data_extraction_rules.xml`（`cloud-backup` 啟用 `disableIfNoEncryptionCapabilities="true"` 與 `device-transfer`）與 `backup_rules.xml` 改為一致的嚴格白名單（僅含 `database/.`、`file/note_images`、`theme`/`notification`/`note_draft`/`timetable` 四份 DataStore 與 `dayflow_timetable_reminder_prefs.xml`），排除 `cloud_sync_preferences.preferences_pb`、`dayflow_pomodoro_prefs.xml` 與 4 份綁定 `appWidgetId` 的小工具 `SharedPreferences`。
+  - **測試驗證**：新增 `BackupRulesContractTest.kt`（2 項）；全專案達 **35 套件、174 項單元測試** 0 失敗、`compileDebugAndroidTestKotlin` 通過、Configuration Cache 儲存成功、0 筆 Lint Error（維持 325 筆警告、本次異動檔案 0 筆警告）。
+- **驗收標準 (Acceptance Criteria):**
+  - 版本號、簽章設定與 Lint／CI 守門就緒；系統備份規則採嚴格白名單且排除敏感憑證／進行中計時／小工具 ID
+  - `./gradlew build compileDebugAndroidTestKotlin`（174 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

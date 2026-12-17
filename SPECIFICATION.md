@@ -6,7 +6,7 @@
 - **開發語言與框架**：Kotlin 2.2.10、Jetpack Compose（Material Design 3）、Jetpack Navigation 3、Compose Material Adaptive
 - **SDK 支援範圍**：`minSdk = 31`（Android 12）、`compileSdk = 37`、`targetSdk = 37`
 - **架構設計模式**：輕量手動 DI 容器（`DayFlowApplication` / `AppContainer`）+ Facade Pattern（`LunarCalendarFacade`）+ Repository Pattern（`TaskRepository`、`NoteRepository`）+ DataStore Preferences + Offline-First Google Drive Cloud Sync（`CloudSyncManager` / `GoogleDriveRemoteDataSource`）
-- **目前應用版本**：`versionName = "1.0"`（`versionCode = 1`）／Room 資料庫版本：`version = 8`
+- **目前應用版本**：`versionName = "1.34.0"`（`versionCode = 13400`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 8`
 
 ---
 
@@ -111,6 +111,7 @@
 6. **智慧合併與最新修改優先衝突解決（`SyncConflictResolver`）**：雙向比對 `updatedAt` 時間戳記（與刪除時間 `deletedAt`），以最新修改時間勝出（Last-Write-Wins）；若離線雙邊修改同一資料且本機於雲端刪除後仍有更新編輯，智慧保留本機修改並復原雲端版本。
 7. **記事圖片附件增量同步與小工具全域透明度同步（`NoteAttachmentFileStore` / `SyncDocumentMapper` / `GoogleDriveRemoteDataSource`）**：維持 Room v8 不變動 Schema；`NOTE` 文件以安全單層檔名 `imageFileNames` 同步，圖片原始位元組以 `okio.Buffer` 位元組安全 `multipart/related` 上傳至 `appDataFolder`（前綴 `dayflow_att_` 並隨 `spaceKey` 區隔，支援分頁列舉與帳號隔離 `fileId` 快取），上傳快照前先補傳缺失圖檔、寫入資料庫前先下載缺失圖檔；僅清理本機與本次同步明確移除且無其他存活記事引用之孤兒圖檔。`SETTINGS_global` 同步 `widgetGlobalOpacityPercent`（單一 `appWidgetId` 覆寫維持本機），向下相容缺欄之舊版快照並於 `NO_OP` 自動補傳既有本機圖片。
 8. **本機離線 ZIP 全機備份與還原（`LocalBackupManager` / `BackupRestoreConfirmDialog`）**：零新增第三方套件，透過系統 SAF 匯出與選取 `DayFlow_Backup_YYYYMMDD_HHmm.zip`（含 `manifest.json`、`snapshot.json` 與 `images/*`），執行期間與 `CloudSyncManager.withSyncLock` 互斥並以 Room `withTransaction` 保護；還原前以串流上限（`600` 筆／`200 MB`／單圖 `20 MB`）與路徑檢核防範 ZIP-Slip 與 ZIP 炸彈，顯示實際解析摘要後供選擇「合併還原（LWW，推薦）」或「完整覆蓋還原（寫入刪除墓碑防止雲端誤復原，需二次確認）」，完成後自動重排提醒與每日摘要、清理未引用舊圖檔並刷新全部小工具。
+9. **Android 系統自動備份與裝置移轉白名單（`data_extraction_rules.xml` / `backup_rules.xml`）**：`cloud-backup`（啟用 `disableIfNoEncryptionCapabilities="true"`）、`device-transfer` 與 `full-backup-content` 維持一致的嚴格白名單（僅含 `database/.`、`file/note_images`、`theme`/`notification`/`note_draft`/`timetable` 四份 DataStore 與 `dayflow_timetable_reminder_prefs.xml`），排除 `cloud_sync_preferences.preferences_pb`、`dayflow_pomodoro_prefs.xml`、4 份綁定 `appWidgetId` 的小工具 `SharedPreferences` 及第三方 SDK 內部偏好；另由 `BackupRulesContractTest` 鎖定契約。
 
 ### 3.7 個人化設定管理與 WCAG 防重色演算法（`AppSettingsDialog` / `ColorContrastUtils` / `CalendarThemeResolver`）
 - **摺疊式六大設定分類架構（點擊分類後展開設定）**：`AppSettingsDialog` 將所有設定歸納為六大摺疊分類卡片（`主題與按鍵外觀`、`主介面導覽列`、`月曆與桌面小工具`、`全局字體大小`、`提醒與系統通知`、`雲端同步與本機備份`），預設全數收合並於標題列下方顯示目前設定摘要，點擊分類後才透過 `AnimatedVisibility` 展開細部選項。
@@ -167,7 +168,7 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **34 個測試類別、172 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **35 個測試類別、174 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -203,6 +204,7 @@
 32. `GlobalSearchLogicTest`（2 項）：驗證跨五大模組全域搜尋（排除回收桶、命中待辦子任務、依 `groupId` 去重多節課程、多關鍵字與範圍篩選）及語音快記捷徑深層連結解析。
 33. `TimetableReminderAndStatsLogicTest`（2 項）：驗證課表起始時間解析（含全形冒號）、連堂同課去重與跨週末排程，以及近 7 日專注時長與待辦完成統計彙總。
 34. `IcsCalendarExporterTest`（3 項）：驗證課表同日連堂合併（`groupId` 與忽略大小寫課名）、首個對應星期對齊、`RRULE` 週數夾限（`1..52`）、RFC 5545 跳脫／CRLF／75-octet UTF-8 安全折行、無結束時間預設 `+50` 分鐘回退、空學期處理與預設檔名淨化。
+35. `BackupRulesContractTest`（2 項）：驗證 `data_extraction_rules.xml`（`cloud-backup`／`device-transfer`）與 `backup_rules.xml` 維持一致的嚴格白名單、`disableIfNoEncryptionCapabilities="true"`，且不含 `file/.`／`sharedpref/.`／`root/.` 萬用規則與敏感／裝置專屬檔案。
 
 ---
 
