@@ -273,6 +273,15 @@ fun AppNavigation(
                 }
                 scheduleTabOnLaunch = 0
             }
+            is WidgetDeepLink.OpenPomodoroTab -> {
+                navigationState.topLevelRoute = ScheduleRoute
+                navigationState.backStacks[ScheduleRoute]?.let { scheduleStack ->
+                    while (scheduleStack.size > 1) {
+                        scheduleStack.removeLastOrNull()
+                    }
+                }
+                scheduleTabOnLaunch = 1
+            }
             is WidgetDeepLink.OpenRemindersTrack -> {
                 navigationState.topLevelRoute = TaskRoute
                 navigationState.backStacks[TaskRoute]?.let { taskStack ->

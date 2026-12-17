@@ -1,29 +1,41 @@
 package com.example.notepad.ui.screens
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.example.notepad.data.local.entity.PomodoroRecord
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.notepad.data.repository.TaskRepository
+import com.example.notepad.pomodoro.PomodoroController
+import com.example.notepad.pomodoro.PomodoroDurations
+import com.example.notepad.pomodoro.PomodoroPhase
+import com.example.notepad.pomodoro.PomodoroSettings
+import com.example.notepad.pomodoro.PomodoroStore
+import com.example.notepad.pomodoro.PomodoroTimerLogic
+import com.example.notepad.pomodoro.PomodoroTimerState
+import com.example.notepad.pomodoro.PomodoroTimerStatus
+import com.example.notepad.reminder.ReminderScheduler
 import com.example.notepad.ui.components.AppButtonThemeDefaults
 import com.example.notepad.ui.components.DateFormatter
 import com.example.notepad.ui.components.showFeedback
@@ -33,16 +45,27 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 
 /**
- * 番茄鐘工作模式列舉（專注工作 25 分鐘、短暫休息 5 分鐘、深度休息 15 分鐘）
+ * 番茄鐘工作模式列舉（專注工作、短暫休息、深度休息，對應持久化 [PomodoroPhase]）
  */
-enum class PomodoroMode(val title: String, val minutes: Int, val color: Color) {
-    FOCUS("專注工作", 25, Color(0xFFE53935)),
-    SHORT_BREAK("短暫休息", 5, Color(0xFF43A047)),
-    LONG_BREAK("深度休息", 15, Color(0xFF1E88E5))
+enum class PomodoroMode(
+    val phase: PomodoroPhase,
+    val title: String,
+    val minutes: Int,
+    val color: Color
+) {
+    FOCUS(PomodoroPhase.FOCUS, "專注工作", 25, Color(0xFFE53935)),
+    SHORT_BREAK(PomodoroPhase.SHORT_BREAK, "短暫休息", 5, Color(0xFF43A047)),
+    LONG_BREAK(PomodoroPhase.LONG_BREAK, "深度休息", 15, Color(0xFF1E88E5));
+
+    companion object {
+        fun fromPhase(phase: PomodoroPhase): PomodoroMode {
+            return entries.firstOrNull { it.phase == phase } ?: FOCUS
+        }
+    }
 }
 
 /**
- * 專注番茄鐘主畫面（支援三段式計時、待辦目標綁定、今日完成統計與自動記錄）
+ * 專注番茄鐘主畫面（支援背景持久計時、自訂時長、音效／震動提醒、待辦目標綁定與今日完成統計）
  */
 @Composable
 fun PomodoroScreen(
@@ -50,17 +73,17 @@ fun PomodoroScreen(
     initialTaskTitle: String? = null
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
 
     // Today's midnight millis
     val todayMillis = remember {
-        val cal = Calendar.getInstance().apply {
+        Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-        }
-        cal.timeInMillis
+        }.timeInMillis
     }
 
     val todayCount by taskRepository.getTodayPomodoroCount(todayMillis)
@@ -69,62 +92,71 @@ fun PomodoroScreen(
         .collectAsState(initial = emptyList())
     val allToDos by taskRepository.allToDos
         .collectAsState(initial = emptyList())
+    val todayTotalMinutes = remember(todayRecords) {
+        todayRecords.sumOf { it.durationMinutes }
+    }
 
-    var currentMode by remember { mutableStateOf(PomodoroMode.FOCUS) }
-    var isRunning by remember { mutableStateOf(false) }
-    var timeLeftSeconds by remember { mutableIntStateOf(currentMode.minutes * 60) }
-    var taskTitle by remember { mutableStateOf(initialTaskTitle ?: "自由專注") }
+    val timerState by PomodoroStore.stateFlow(context).collectAsState()
+    val pomodoroSettings by PomodoroStore.settingsFlow(context).collectAsState()
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showSelectTaskDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
+    var hasNotificationPermission by remember {
+        mutableStateOf(ReminderScheduler.hasNotificationPermission(context))
+    }
 
-    // When initialTaskTitle changes
+    val currentMode = PomodoroMode.fromPhase(timerState.phase)
+    val isRunning = timerState.status == PomodoroTimerStatus.RUNNING
+    val taskTitle = timerState.taskTitle
+
+    // 自外部待辦或行程帶入明確任務名稱時（且非執行中），同步更新專注目標
     LaunchedEffect(initialTaskTitle) {
-        if (!initialTaskTitle.isNullOrEmpty()) {
-            taskTitle = initialTaskTitle
+        val incoming = initialTaskTitle?.trim()
+        if (!incoming.isNullOrEmpty() && incoming != PomodoroTimerState.DEFAULT_TASK_TITLE) {
+            PomodoroController.updateTaskTitle(context, incoming, onlyWhenIdle = true)
         }
     }
 
-    // Switch mode
-    fun selectMode(mode: PomodoroMode) {
-        currentMode = mode
-        isRunning = false
-        timeLeftSeconds = mode.minutes * 60
-    }
-
-    // Timer countdown effect
-    LaunchedEffect(isRunning, timeLeftSeconds) {
-        if (isRunning && timeLeftSeconds > 0) {
-            delay(1000L)
-            timeLeftSeconds -= 1
-        } else if (isRunning && timeLeftSeconds <= 0) {
-            isRunning = false
-            if (currentMode == PomodoroMode.FOCUS) {
-                // 自動儲存已完成之專注番茄紀錄並提供即時提示反饋
+    // 進入畫面或回到前景時立即同步時間、補結算過期階段並重整通知權限狀態
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                nowMillis = System.currentTimeMillis()
+                hasNotificationPermission = ReminderScheduler.hasNotificationPermission(context)
                 coroutineScope.launch {
-                    try {
-                        taskRepository.insertPomodoroRecord(
-                            PomodoroRecord(
-                                timestamp = System.currentTimeMillis(),
-                                durationMinutes = PomodoroMode.FOCUS.minutes,
-                                taskTitle = taskTitle,
-                                date = todayMillis
-                            )
-                        )
-                        showFeedback(context, "🍅 專注時段完成！已自動記錄 ${PomodoroMode.FOCUS.minutes} 分鐘")
-                    } catch (e: Exception) {
-                        showFeedback(context, "紀錄儲存失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                    val completed = PomodoroController.reconcileAndCompleteIfExpired(context)
+                    if (completed != null) {
+                        showFeedback(context, PomodoroController.buildCompletionMessage(completed))
                     }
                 }
-                // 自動切換至短暫休息模式
-                selectMode(PomodoroMode.SHORT_BREAK)
-            } else {
-                showFeedback(context, "☕ 休息結束，準備開始下一輪專注！")
-                selectMode(PomodoroMode.FOCUS)
             }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // 執行中依牆上時間 `endAtWallMillis` 平滑重算剩餘毫秒（背景／切頁／旋轉皆不漂移不重置）
+    LaunchedEffect(timerState.status, timerState.endAtWallMillis) {
+        nowMillis = System.currentTimeMillis()
+        while (timerState.status == PomodoroTimerStatus.RUNNING) {
+            val remaining = PomodoroTimerLogic.computeRemainingMillis(timerState, nowMillis)
+            if (remaining <= 0L) {
+                val completed = PomodoroController.reconcileAndCompleteIfExpired(context)
+                if (completed != null) {
+                    showFeedback(context, PomodoroController.buildCompletionMessage(completed))
+                }
+                break
+            }
+            delay(250L)
+            nowMillis = System.currentTimeMillis()
         }
     }
 
-    val totalSeconds = currentMode.minutes * 60
-    val progress = (timeLeftSeconds.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
+    val remainingMillis = PomodoroTimerLogic.computeRemainingMillis(timerState, nowMillis)
+    val timeLeftSeconds = PomodoroTimerLogic.remainingSecondsCeil(remainingMillis)
+    val totalSeconds = (timerState.totalDurationMillis / 1000L).coerceAtLeast(1L).toInt()
+    val progress = (remainingMillis.toFloat() / timerState.totalDurationMillis.coerceAtLeast(1L).toFloat())
+        .coerceIn(0f, 1f)
     val animatedProgress by animateFloatAsState(targetValue = progress, label = "pomodoro_progress")
 
     LazyColumn(
@@ -144,13 +176,16 @@ fun PomodoroScreen(
             ) {
                 PomodoroMode.entries.forEach { mode ->
                     val isSelected = currentMode == mode
+                    val configuredMinutes = pomodoroSettings.durations.minutesFor(mode.phase)
                     FilterChip(
                         selected = isSelected,
-                        onClick = { selectMode(mode) },
+                        onClick = { PomodoroController.selectPhase(context, mode.phase) },
                         label = {
                             Text(
-                                text = "${mode.title} (${mode.minutes}m)",
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                text = "${mode.title} (${configuredMinutes}m)",
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
@@ -158,6 +193,71 @@ fun PomodoroScreen(
                             selectedLabelColor = mode.color
                         )
                     )
+                }
+            }
+        }
+
+        // --- Custom Duration & Alert Shortcut + Permission Banner ---
+        item {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val alertSummary = when {
+                    pomodoroSettings.soundEnabled && pomodoroSettings.vibrationEnabled -> "音效＋震動"
+                    pomodoroSettings.soundEnabled -> "僅音效"
+                    pomodoroSettings.vibrationEnabled -> "僅震動"
+                    else -> "靜音橫幅"
+                }
+                AssistChip(
+                    onClick = { showSettingsDialog = true },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Tune,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = "自訂時長與提醒（$alertSummary · 背景持續計時）",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                )
+
+                if (isRunning && !hasNotificationPermission) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "未開啟通知權限，背景倒數與結束提醒將無法顯示。",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = {
+                                    runCatching {
+                                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                        }
+                                        context.startActivity(intent)
+                                    }
+                                }
+                            ) {
+                                Text("開啟")
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -242,7 +342,11 @@ fun PomodoroScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = if (isRunning) "計時中..." else "已暫停",
+                        text = when (timerState.status) {
+                            PomodoroTimerStatus.RUNNING -> "背景計時中..."
+                            PomodoroTimerStatus.PAUSED -> "已暫停"
+                            PomodoroTimerStatus.IDLE -> "準備開始（${totalSeconds / 60} 分）"
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (isRunning) currentMode.color else MaterialTheme.colorScheme.outline,
                         fontWeight = FontWeight.SemiBold
@@ -260,10 +364,7 @@ fun PomodoroScreen(
             ) {
                 // Reset Button
                 OutlinedIconButton(
-                    onClick = {
-                        isRunning = false
-                        timeLeftSeconds = currentMode.minutes * 60
-                    },
+                    onClick = { PomodoroController.reset(context) },
                     modifier = Modifier.size(52.dp)
                 ) {
                     Icon(
@@ -277,7 +378,14 @@ fun PomodoroScreen(
 
                 // Play / Pause Button
                 Button(
-                    onClick = { isRunning = !isRunning },
+                    onClick = {
+                        nowMillis = System.currentTimeMillis()
+                        if (isRunning) {
+                            PomodoroController.pause(context, nowMillis)
+                        } else {
+                            PomodoroController.startOrResume(context, nowMillis)
+                        }
+                    },
                     modifier = Modifier.height(56.dp).width(140.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = currentMode.color,
@@ -292,7 +400,11 @@ fun PomodoroScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isRunning) "暫停" else "開始",
+                        text = when (timerState.status) {
+                            PomodoroTimerStatus.RUNNING -> "暫停"
+                            PomodoroTimerStatus.PAUSED -> "繼續"
+                            PomodoroTimerStatus.IDLE -> "開始"
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -302,14 +414,7 @@ fun PomodoroScreen(
 
                 // Skip Button
                 OutlinedIconButton(
-                    onClick = {
-                        isRunning = false
-                        if (currentMode == PomodoroMode.FOCUS) {
-                            selectMode(PomodoroMode.SHORT_BREAK)
-                        } else {
-                            selectMode(PomodoroMode.FOCUS)
-                        }
-                    },
+                    onClick = { PomodoroController.skip(context) },
                     modifier = Modifier.size(52.dp)
                 ) {
                     Icon(
@@ -356,7 +461,7 @@ fun PomodoroScreen(
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            text = "${todayCount * 25} 分鐘",
+                            text = "$todayTotalMinutes 分鐘",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -478,7 +583,7 @@ fun PomodoroScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
-                                            taskTitle = todo.title
+                                            PomodoroController.updateTaskTitle(context, todo.title)
                                             showSelectTaskDialog = false
                                         },
                                     shape = RoundedCornerShape(8.dp),
@@ -507,7 +612,7 @@ fun PomodoroScreen(
                             border = AppButtonThemeDefaults.filledBorder(),
                             onClick = {
                                 if (customInput.isNotBlank()) {
-                                    taskTitle = customInput.trim()
+                                    PomodoroController.updateTaskTitle(context, customInput.trim())
                                 }
                                 showSelectTaskDialog = false
                             }
@@ -516,6 +621,201 @@ fun PomodoroScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (showSettingsDialog) {
+        PomodoroSettingsDialog(
+            initialSettings = pomodoroSettings,
+            onDismiss = { showSettingsDialog = false },
+            onSave = { updated ->
+                val wasActive = timerState.status != PomodoroTimerStatus.IDLE
+                PomodoroController.updateSettings(context, updated)
+                showSettingsDialog = false
+                showFeedback(
+                    context,
+                    if (wasActive) "已儲存設定，新時長將於下次計時生效" else "已更新番茄鐘時長與提醒設定"
+                )
+            }
+        )
+    }
+}
+
+/**
+ * 番茄鐘自訂時長（專注／短休／長休）與結束音效／震動設定對話框
+ */
+@Composable
+private fun PomodoroSettingsDialog(
+    initialSettings: PomodoroSettings,
+    onDismiss: () -> Unit,
+    onSave: (PomodoroSettings) -> Unit
+) {
+    var focusMinutes by remember { mutableIntStateOf(initialSettings.durations.focusMinutes) }
+    var shortBreakMinutes by remember { mutableIntStateOf(initialSettings.durations.shortBreakMinutes) }
+    var longBreakMinutes by remember { mutableIntStateOf(initialSettings.durations.longBreakMinutes) }
+    var soundEnabled by remember { mutableStateOf(initialSettings.soundEnabled) }
+    var vibrationEnabled by remember { mutableStateOf(initialSettings.vibrationEnabled) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(text = "自訂番茄鐘與提醒", fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                DurationStepperSection(
+                    label = "專注工作",
+                    minutes = focusMinutes,
+                    min = PomodoroDurations.MIN_FOCUS_MINUTES,
+                    max = PomodoroDurations.MAX_FOCUS_MINUTES,
+                    step = 5,
+                    presets = listOf(15, 25, 45, 60),
+                    onValueChange = { focusMinutes = it }
+                )
+                DurationStepperSection(
+                    label = "短暫休息",
+                    minutes = shortBreakMinutes,
+                    min = PomodoroDurations.MIN_BREAK_MINUTES,
+                    max = PomodoroDurations.MAX_BREAK_MINUTES,
+                    step = 1,
+                    presets = listOf(3, 5, 10),
+                    onValueChange = { shortBreakMinutes = it }
+                )
+                DurationStepperSection(
+                    label = "深度休息",
+                    minutes = longBreakMinutes,
+                    min = PomodoroDurations.MIN_BREAK_MINUTES,
+                    max = PomodoroDurations.MAX_BREAK_MINUTES,
+                    step = 5,
+                    presets = listOf(10, 15, 20, 30),
+                    onValueChange = { longBreakMinutes = it }
+                )
+
+                HorizontalDivider()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = "結束提示音效", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = soundEnabled, onCheckedChange = { soundEnabled = it })
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = "結束震動提醒", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = vibrationEnabled, onCheckedChange = { vibrationEnabled = it })
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                colors = AppButtonThemeDefaults.filledColors(),
+                border = AppButtonThemeDefaults.filledBorder(),
+                onClick = {
+                    onSave(
+                        PomodoroSettings(
+                            durations = PomodoroDurations(
+                                focusMinutes = focusMinutes,
+                                shortBreakMinutes = shortBreakMinutes,
+                                longBreakMinutes = longBreakMinutes
+                            ).normalized(),
+                            soundEnabled = soundEnabled,
+                            vibrationEnabled = vibrationEnabled
+                        )
+                    )
+                }
+            ) {
+                Text("儲存")
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(
+                    onClick = {
+                        val defaults = PomodoroDurations()
+                        focusMinutes = defaults.focusMinutes
+                        shortBreakMinutes = defaults.shortBreakMinutes
+                        longBreakMinutes = defaults.longBreakMinutes
+                        soundEnabled = true
+                        vibrationEnabled = true
+                    }
+                ) {
+                    Text("恢復預設")
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("取消")
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun DurationStepperSection(
+    label: String,
+    minutes: Int,
+    min: Int,
+    max: Int,
+    step: Int,
+    presets: List<Int>,
+    onValueChange: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FilledTonalIconButton(
+                    onClick = { onValueChange((minutes - step).coerceAtLeast(min)) },
+                    enabled = minutes > min,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(Icons.Default.Remove, contentDescription = "減少", modifier = Modifier.size(16.dp))
+                }
+                Text(
+                    text = "$minutes 分鐘",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                FilledTonalIconButton(
+                    onClick = { onValueChange((minutes + step).coerceAtMost(max)) },
+                    enabled = minutes < max,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "增加", modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            presets.forEach { preset ->
+                FilterChip(
+                    selected = minutes == preset,
+                    onClick = { onValueChange(preset) },
+                    label = { Text("${preset}m", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }

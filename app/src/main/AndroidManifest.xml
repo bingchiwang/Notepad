@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
@@ -93,6 +95,26 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".pomodoro.PomodoroTimerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-initiated Pomodoro focus timer countdown notification" />
+        </service>
+
+        <receiver
+            android:name=".pomodoro.PomodoroAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.example.notepad.ACTION_POMODORO_FINISHED" />
+                <action android:name="com.example.notepad.ACTION_POMODORO_PAUSE" />
+                <action android:name="com.example.notepad.ACTION_POMODORO_RESUME" />
+                <action android:name="com.example.notepad.ACTION_POMODORO_STOP" />
             </intent-filter>
         </receiver>
 

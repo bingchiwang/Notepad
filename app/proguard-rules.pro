@@ -9,6 +9,7 @@
 
 # Keep Android AppWidget providers, configure activities, services, and broadcast receivers
 -keep public class * extends android.appwidget.AppWidgetProvider
+-keep public class * extends android.app.Service
 -keep public class * extends android.widget.RemoteViewsService
 -keep public class * extends android.content.BroadcastReceiver
 -keep public class * extends android.app.Activity

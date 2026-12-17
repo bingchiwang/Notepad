@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.example.notepad.pomodoro.PomodoroController
 import com.example.notepad.widget.CalendarWidgetUpdater
 import com.example.notepad.widget.TimetableWidgetUpdater
 import com.example.notepad.widget.ToDoWidgetUpdater
@@ -34,7 +35,8 @@ class BootCompletedReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val count = ReminderScheduler.rescheduleUpcomingReminders(appContext)
-                Log.i(TAG, "收到系統事件 $action，已重新排程 $count 筆未來提醒")
+                PomodoroController.restoreAfterBoot(appContext)
+                Log.i(TAG, "收到系統事件 $action，已重新排程 $count 筆未來提醒並檢查番茄鐘狀態")
 
                 ToDoWidgetUpdater.notifyDataChanged(appContext)
                 TodayScheduleWidgetUpdater.notifyDataChanged(appContext)

@@ -29,6 +29,7 @@
   * `MIGRATION_5_6`：自 v5 無損升級至 v6，為 `todos` 補齊自動化重複任務欄位（`recurrenceType`、`recurrenceDayOfWeek`、`recurrenceDayOfMonth`、`nextOccurrenceGenerated`）。
   * `MIGRATION_6_7`：自 v6 無損升級至 v7，為 `notes` 新增回收桶軟刪除時間戳欄位 `deletedAt`，並為 `todos` 新增子任務拆解 JSON 欄位 `subtasks`。
   * `MIGRATION_7_8`：自 v7 無損升級至 v8，為 `notes` 新增圖片附件路徑清單 JSON 欄位 `imagePaths`。
+  * **Schema 匯出與防破壞性重置**：`AppDatabase` 啟用 `exportSchema = true`（由 KSP 匯出至 `app/schemas/com.example.notepad.data.local.AppDatabase/8.json` 並納入版控），並已移除 `fallbackToDestructiveMigration(dropAllTables = true)`，改由 `ALL_MIGRATIONS`（`3→4→5→6→7→8`）嚴格驗證升級。
 
 ### 2.2 偏好設定持久化（DataStore Preferences）
 | 類別 | DataStore 檔名 | 儲存資料結構與預設狀態 | 功能說明 |
@@ -91,7 +92,7 @@
 ### 3.4 多學期每週課表（1～15 列動態增減與編輯模式鎖定）、離線農曆萬年曆、每日排程與番茄鐘
 - **多學期可動態增減列數每週課表（`TimetableScreen` / `TimetablePreferences` / `TimetableLogic` / `TimetableCodec`）**：位於底部導覽「待辦」與「月曆」之間，支援**多學期課表管理**（不刪除當學期即可新增下學期或多個學期課表，自動建議下學期名稱並可選沿用目前節數／時間，支援即時切換、重新命名與二次確認刪除且至少保留 1 學期）；介面預設為**唯讀檢視模式**（直接點擊節數、時間或空白格不會誤改，點擊既有課程僅顯示唯讀詳情視窗），須按下頂部「`編輯`」鍵解鎖後（切換為「`✓ 完成`」）方開放編輯節數／時間、課程與 1～15 列動態增減；採固定表頭一屏完整顯示 7 欄（第 1 欄「節數」、第 2 欄「時間」、第 3–7 欄「星期一～星期五」，自動淡色標註今日星期）搭配 **1～15 列（預設 12 列）** 垂直捲動；課程編輯支援**一門課一次選擇多節課（同日與跨星期自由多選）**、編輯自動帶出同門課全部節次（透過 `groupId` 綁定並向下相容舊資料）同步修改／增減、覆蓋衝突即時警示、單格或整門課二次確認清除與課程彩色邊框上色（中性底色搭配 `2.dp` 課程主題色邊框與淺／深色主題自動高對比文字），並透過 `SyncEntityType.TIMETABLE` 將全部學期與切換狀態納入 Google 雲端硬碟雙向同步及即時刷新桌面課表小工具。
 - **離線農曆萬年曆（`LunarCalendarFacade` / `LunarCalendarEngine` / `SolarTermAstronomy` / `CalendarScreen`）**：支援 1900–2100 年全表校驗之農曆日、閏月（「閏X月」標示）、干支生肖、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）與台灣節慶演算，並連動當日記事、待辦與提醒項目。
-- **每日時間規畫與內嵌番茄鐘（`ScheduleScreen` / `PomodoroScreen`）**：於「時間規畫表」內整合「`⏰ 時間規畫`」與「`🍅 番茄鐘`」雙分頁，以日期切換檢視時間區塊、計算當日完成率進度條，並可一鍵將排程或待辦任務帶入番茄鐘（專注工作 25 分鐘、短暫休息 5 分鐘、深度休息 15 分鐘）自動寫入 `PomodoroRecord`。
+- **每日時間規畫與內嵌番茄鐘（`ScheduleScreen` / `PomodoroScreen` / `PomodoroController` / `PomodoroTimerService`）**：於「時間規畫表」內整合「`⏰ 時間規畫`」與「`🍅 番茄鐘`」雙分頁，以日期切換檢視時間區塊、計算當日完成率進度條，並可一鍵將排程或待辦任務帶入番茄鐘。番茄鐘以 `SharedPreferences` 持久化 `endAtWallMillis` 與 `sessionId`（切頁、旋轉、背景與 Doze 不漂移不重置，且透過 `lastCompletedSessionId` 冪等防重），搭配 `foregroundServiceType="specialUse"` 前景服務（系統原生倒數 Chronometer 通知與暫停／繼續／停止動作）、`AlarmManager.RTC_WAKEUP` 喚醒、開機／啟動補結算與 `OpenPomodoroTab` 通知深層連結；支援自訂專注（`1..120` 分）／短休（`1..60` 分）／長休（`1..60` 分）時長與獨立音效／震動開關（4 組專用通知頻道＋`VibratorManager`），完成後自動寫入 `PomodoroRecord` 並依實際 `durationMinutes` 加總今日專注時長。
 
 ### 3.5 全局導航、現代化設計系統、系統欄安全防護與操作規範
 - **導航架構（`AppNavigation` / `MainNavTabLogic`）**：採用 Jetpack Navigation 3 與 `NavigationSuiteScaffold`，預設提供 5 項底部導覽（`記事`、`待辦`、`課表`、`月曆`、`時間規畫表`；番茄鐘內嵌於「時間規畫表」內部切換分頁），並支援於設定中心「主介面導覽列」自由決定是否顯示或移除「`課表`」分頁（其餘四項核心分頁不可移除；隱藏期間保留原課表資料與桌面小工具，且若正停留於課表頁會自動安全切換至首個可見分頁）以及將全部分頁（含課表）以「點選兩項互換」或 `↑`／`↓` 調整順序；頂部工具列統一呈現「圓角向量圖示徽章＋粗體頁面標題」及三項職責明確的快捷按鈕（雲端同步狀態與待同步徽章、一鍵循環切換淺／深／系統外觀模式、設定中心含通知關閉紅點提示）。
@@ -164,7 +165,7 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **28 個測試類別、153 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **30 個測試類別、160 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -194,6 +195,8 @@
 26. `ToDoDueDateLogicTest`（4 項）：驗證待辦截止日快捷選項平日／週末自動去重、不同時分正規化比對、含星期與相對倒數／明日警示／逾期狀態格式化及跨年年月邊界位移。
 27. `WidgetOpacityLogicTest`（3 項）：驗證桌面小工具不透明度 `0..100` 正規化與 `5%` 刻度對齊、外層與內層卡片 Alpha 分層換算、霧面磨砂紋理與高光邊框包絡曲線（`0%`/`100%` 歸零、端點淡入淡出、中段達峰值）、ARGB 替換與繁體中文等級摘要格式化。
 28. `LocalBackupManagerTest`（4 項）：驗證本機 ZIP 備份匯出與預覽（含略過遺失圖檔）、合併還原（LWW 與清除較舊未採用備份圖檔）、完整覆蓋還原（外鍵重建、寫入刪除墓碑、課表／設定與舊圖檔清理），以及防 ZIP-Slip、錯誤 `manifest` 與毀損檔拒絕還原且不改動本機資料。
+29. `PomodoroTimerLogicTest`（4 項）：驗證番茄鐘牆上時間開始／暫停／恢復／重設／跳過轉換、系統時間回撥夾限與無條件進位秒數、跨午夜歸日與 `sessionId` 冪等防重結算、自訂時長邊界與 `OpenPomodoroTab` 深層連結解析。
+30. `AppDatabaseSchemaAndMigrationTest`（3 項）：驗證 KSP 匯出之 `8.json`（`version = 8`、`identityHash`）與 `ALL_MIGRATIONS` 連續鏈（`3→8`），以真實 SQLite 執行 `MIGRATION_3_4`～`MIGRATION_7_8` 確認舊資料保留／預設值回填並逐表比對欄位、索引與外鍵，以及驗證全新 `8.json` 建表 SQL（另於 `androidTest` 提供 `AppDatabaseMigrationTest` 供裝置端原生 `onValidateSchema` 驗證）。
 
 ---
 

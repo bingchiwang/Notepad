@@ -535,6 +535,17 @@
   - 記事圖片與小工具全域透明度可跨裝置同步（舊版快照向下相容且不殘留孤兒圖檔），本機 ZIP 備份可安全匯出並透過二次確認完成合併或覆蓋還原
   - `./gradlew test build`（153 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_49_PomodoroPersistenceAndRoomSafety: 升級番茄鐘背景持久計時／通知／自訂設定，並啟用 Room Schema 匯出、移除破壞性重置與補齊 `v3→v8` 遷移測試（`v1.30.0`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - **番茄鐘背景持久計時**：新增 `PomodoroTimerLogic.kt`（牆上時間 `endAtWallMillis`、回撥夾限、進位秒數、跨午夜歸日、`sessionId` 冪等防重）、`PomodoroStore.kt`（`SharedPreferences` 互斥鎖＋`StateFlow`）、`PomodoroController.kt`、`PomodoroTimerService.kt`（`foregroundServiceType="specialUse"`＋系統原生倒數 Chronometer 通知）與 `PomodoroAlarmReceiver.kt`（到期鬧鐘＋通知列暫停／繼續／停止快捷動作）。
+  - **通知、深層連結與介面**：`NotificationChannelManager.kt` 新增 4 組番茄鐘頻道（搭配 `VibratorManager` 支援獨立音效／震動）；`QuickNoteWidgetContract.kt` 與 `AppNavigation.kt` 新增 `OpenPomodoroTab`；`MainActivity.kt` 與 `BootCompletedReceiver.kt` 補齊啟動補結算與重開機鬧鐘恢復；`PomodoroScreen.kt` 改綁持久化狀態、新增自訂時長（`1..120`／`1..60`／`1..60` 分）與音效／震動設定對話框、權限缺失提示，並修正今日總專注時長改為實際加總 `durationMinutes`。
+  - **Room 資料安全**：`AppDatabase.kt` 啟用 `exportSchema = true`、宣告 `ALL_MIGRATIONS` 並移除 `fallbackToDestructiveMigration(dropAllTables = true)`；透過 KSP 匯出並版控 `app/schemas/com.example.notepad.data.local.AppDatabase/8.json`；於 `libs.versions.toml` 與 `app/build.gradle.kts` 加入測試用 `sqlite-jdbc` 與 `room-testing` 並註冊 `androidTest` schema assets。
+  - **測試驗證**：新增 `PomodoroTimerLogicTest.kt`（4 項）、`AppDatabaseSchemaAndMigrationTest.kt`（3 項，真實 SQLite `v3→v8` 遷移逐表比對 `8.json`）與 `androidTest` `AppDatabaseMigrationTest.kt`（通過 `compileDebugAndroidTestKotlin`）；全專案 JVM 單元測試達 **30 套件、160 項測試** 0 失敗、0 Lint Error。
+- **驗收標準 (Acceptance Criteria):**
+  - 番茄鐘於切頁／旋轉／背景／Doze／重開機不重置不漂移且到期冪等記帳通知，支援自訂時長與音效／震動；Room 匯出 `8.json` 且無破壞性重置，`v3→v8` 真實遷移逐表相符
+  - `./gradlew test build compileDebugAndroidTestKotlin`（160 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

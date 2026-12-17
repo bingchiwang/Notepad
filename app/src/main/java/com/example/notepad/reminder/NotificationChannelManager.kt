@@ -25,12 +25,18 @@ object NotificationChannelManager {
     const val CHANNEL_REMINDER_DEFAULT = "notepad_reminder_channel"
     const val CHANNEL_REMINDER_SILENT = "notepad_reminder_silent_channel"
     const val CHANNEL_DAILY_DIGEST = "notepad_daily_digest_channel"
+    const val CHANNEL_POMODORO_ONGOING = "notepad_pomodoro_ongoing_channel"
+    const val CHANNEL_POMODORO_COMPLETE = "notepad_pomodoro_complete_channel"
+    const val CHANNEL_POMODORO_COMPLETE_SOUND_ONLY = "notepad_pomodoro_complete_sound_only_channel"
+    const val CHANNEL_POMODORO_COMPLETE_SILENT = "notepad_pomodoro_complete_silent_channel"
 
     const val GROUP_KEY_REMINDERS = "com.example.notepad.REMINDER_GROUP"
 
     const val SUMMARY_NOTIFICATION_ID = 900_001
     const val DAILY_DIGEST_NOTIFICATION_ID = 900_002
     const val TEST_NOTIFICATION_ID = 900_003
+    const val POMODORO_ONGOING_NOTIFICATION_ID = 900_010
+    const val POMODORO_COMPLETE_NOTIFICATION_ID = 900_011
 
     private const val REQUEST_CODE_GROUP_SUMMARY = 900_101
     private const val REQUEST_CODE_TEST_TAP = 900_102
@@ -69,9 +75,52 @@ object NotificationChannelManager {
             enableVibration(false)
         }
 
+        val pomodoroOngoingChannel = NotificationChannel(
+            CHANNEL_POMODORO_ONGOING,
+            "番茄鐘倒數進度",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "顯示正在進行或已暫停的番茄鐘常駐倒數（無聲）"
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+        }
+
+        val pomodoroCompleteChannel = NotificationChannel(
+            CHANNEL_POMODORO_COMPLETE,
+            "番茄鐘完成提醒（音效與震動）",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "番茄鐘專注或休息結束時提醒（含音效與震動）"
+            enableVibration(true)
+        }
+
+        val pomodoroCompleteSoundOnlyChannel = NotificationChannel(
+            CHANNEL_POMODORO_COMPLETE_SOUND_ONLY,
+            "番茄鐘完成提醒（僅音效）",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "番茄鐘專注或休息結束時提醒（僅音效、不震動）"
+            enableVibration(false)
+        }
+
+        val pomodoroCompleteSilentChannel = NotificationChannel(
+            CHANNEL_POMODORO_COMPLETE_SILENT,
+            "番茄鐘完成提醒（無音效）",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "番茄鐘專注或休息結束時以無音效方式顯示"
+            setSound(null, null)
+            enableVibration(false)
+        }
+
         manager.createNotificationChannel(defaultChannel)
         manager.createNotificationChannel(silentChannel)
         manager.createNotificationChannel(digestChannel)
+        manager.createNotificationChannel(pomodoroOngoingChannel)
+        manager.createNotificationChannel(pomodoroCompleteChannel)
+        manager.createNotificationChannel(pomodoroCompleteSoundOnlyChannel)
+        manager.createNotificationChannel(pomodoroCompleteSilentChannel)
         return manager
     }
 

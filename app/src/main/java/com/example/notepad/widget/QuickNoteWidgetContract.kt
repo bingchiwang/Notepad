@@ -23,6 +23,9 @@ sealed interface WidgetDeepLink {
     /** 點擊今日行程小工具標題或進度卡後直接切換至每日時間規劃頁面 */
     data object OpenScheduleTab : WidgetDeepLink
 
+    /** 點擊番茄鐘通知後直接切換至時間規劃表內之番茄鐘分頁 */
+    data object OpenPomodoroTab : WidgetDeepLink
+
     /** 點擊今日行程小工具內即將到來的提醒後切換至提醒事項分頁 */
     data object OpenRemindersTrack : WidgetDeepLink
 
@@ -50,6 +53,7 @@ object QuickNoteWidgetContract {
     const val ACTION_OPEN_TODO_TAB = "OPEN_TODO_TAB"
     const val ACTION_OPEN_TODO_DETAIL = "OPEN_TODO_DETAIL"
     const val ACTION_OPEN_SCHEDULE_TAB = "OPEN_SCHEDULE_TAB"
+    const val ACTION_OPEN_POMODORO_TAB = "OPEN_POMODORO_TAB"
     const val ACTION_OPEN_REMINDERS_TRACK = "OPEN_REMINDERS_TRACK"
     const val ACTION_OPEN_TIMETABLE_TAB = "OPEN_TIMETABLE_TAB"
     const val ACTION_OPEN_CALENDAR_DAY = "OPEN_CALENDAR_DAY"
@@ -119,6 +123,16 @@ object QuickNoteWidgetContract {
     fun buildOpenScheduleTabIntent(context: Context): Intent {
         return Intent(context, MainActivity::class.java).apply {
             putExtra(EXTRA_WIDGET_ACTION, ACTION_OPEN_SCHEDULE_TAB)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+    }
+
+    /**
+     * 建立開啟主程式「時間規畫表＞番茄鐘」分頁的明確 Intent（供番茄鐘通知點擊返回使用）
+     */
+    fun buildOpenPomodoroTabIntent(context: Context): Intent {
+        return Intent(context, MainActivity::class.java).apply {
+            putExtra(EXTRA_WIDGET_ACTION, ACTION_OPEN_POMODORO_TAB)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
     }
@@ -202,6 +216,7 @@ object QuickNoteWidgetContract {
             ACTION_OPEN_TODO_TAB -> WidgetDeepLink.OpenToDoTab(openAddDialog = openAddToDo)
             ACTION_OPEN_TODO_DETAIL -> todoId.takeIf { it > 0 }?.let { WidgetDeepLink.OpenToDoDetail(it) }
             ACTION_OPEN_SCHEDULE_TAB -> WidgetDeepLink.OpenScheduleTab
+            ACTION_OPEN_POMODORO_TAB -> WidgetDeepLink.OpenPomodoroTab
             ACTION_OPEN_REMINDERS_TRACK -> WidgetDeepLink.OpenRemindersTrack
             ACTION_OPEN_TIMETABLE_TAB -> WidgetDeepLink.OpenTimetableTab
             ACTION_OPEN_CALENDAR_DAY -> calendarDateMillis.takeIf { it > 0L }?.let {

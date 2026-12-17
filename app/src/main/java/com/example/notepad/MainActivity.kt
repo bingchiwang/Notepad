@@ -34,6 +34,7 @@ import com.example.notepad.data.sync.CloudSyncManager
 import com.example.notepad.data.sync.GoogleDriveAuthHelper
 import com.example.notepad.data.sync.GoogleDriveRemoteDataSource
 import com.example.notepad.data.sync.LocalBackupManager
+import com.example.notepad.pomodoro.PomodoroController
 import com.example.notepad.reminder.ReminderScheduler
 import com.example.notepad.ui.app.AppNavigation
 import com.example.notepad.ui.theme.NotepadTheme
@@ -168,6 +169,9 @@ class MainActivity : ComponentActivity() {
             runCatching {
                 val notifSettings = notificationPreferences.getSettingsOnce()
                 ReminderScheduler.syncDailyDigestSchedule(this@MainActivity, notifSettings)
+            }
+            runCatching {
+                PomodoroController.reconcileAndCompleteIfExpired(this@MainActivity)
             }
         }
 

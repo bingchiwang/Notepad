@@ -4,6 +4,20 @@
 
 ---
 
+## [1.30.0] - 2026-12-17
+### 新增與優化 (Added / Improved)
+- **番茄鐘背景持久計時、結束通知與自訂設定（`PomodoroTimerLogic` / `PomodoroStore` / `PomodoroController` / `PomodoroTimerService` / `PomodoroAlarmReceiver` / `PomodoroScreen`）**：
+  - 新增純邏輯狀態機 [PomodoroTimerLogic.kt](app/src/main/java/com/example/notepad/pomodoro/PomodoroTimerLogic.kt)（以牆上時間 `endAtWallMillis` 取代記憶體 `remember` 每秒遞減，防止切頁、旋轉、進背景與 Doze 漂移重置；夾限系統時間回撥暴增、無條件進位秒數顯示、跨午夜歸日與 `sessionId`／`lastCompletedSessionId` 冪等防重）。
+  - 新增同步持久化倉儲 [PomodoroStore.kt](app/src/main/java/com/example/notepad/pomodoro/PomodoroStore.kt)（`SharedPreferences` + 互斥鎖 + `StateFlow`）與集中協調器 [PomodoroController.kt](app/src/main/java/com/example/notepad/pomodoro/PomodoroController.kt)，整合 `AlarmManager.RTC_WAKEUP` 喚醒與 [PomodoroTimerService.kt](app/src/main/java/com/example/notepad/pomodoro/PomodoroTimerService.kt)（`foregroundServiceType="specialUse"`，於 [AndroidManifest.xml](app/src/main/AndroidManifest.xml) 宣告 `FOREGROUND_SERVICE`／`FOREGROUND_SERVICE_SPECIAL_USE` 與 subtype 屬性，並於 [proguard-rules.pro](app/proguard-rules.pro) 保留 `Service`）；通知列與鎖定畫面採系統原生倒數 Chronometer（零每秒喚醒），支援通知列「暫停／繼續／停止／重設」快捷動作（由 [PomodoroAlarmReceiver.kt](app/src/main/java/com/example/notepad/pomodoro/PomodoroAlarmReceiver.kt) 處理）。
+  - 於 [NotificationChannelManager.kt](app/src/main/java/com/example/notepad/reminder/NotificationChannelManager.kt) 新增 4 組番茄鐘專用頻道（常駐倒數、完成音效＋震動、完成僅音效、完成無音效），搭配 `VibratorManager` 支援獨立音效與震動開關；於 [QuickNoteWidgetContract.kt](app/src/main/java/com/example/notepad/widget/QuickNoteWidgetContract.kt) 與 [AppNavigation.kt](app/src/main/java/com/example/notepad/ui/app/AppNavigation.kt) 新增 `OpenPomodoroTab` 深層連結點擊通知直達番茄鐘分頁；於 [MainActivity.kt](app/src/main/java/com/example/notepad/MainActivity.kt) 與 [BootCompletedReceiver.kt](app/src/main/java/com/example/notepad/reminder/BootCompletedReceiver.kt) 補齊啟動補結算與重開機鬧鐘恢復（不於 `BOOT_COMPLETED` 強啟前景服務）。
+  - 升級 [PomodoroScreen.kt](app/src/main/java/com/example/notepad/ui/screens/PomodoroScreen.kt)：新增「自訂時長與提醒」對話框（專注 `1..120` 分、短休 `1..60` 分、長休 `1..60` 分、快捷預設與音效／震動開關；進行中修改不干擾當次倒數）、`ON_RESUME` 自動補結算、通知權限缺失提示橫幅，並修正今日總專注時長改為實際加總 `todayRecords.sumOf { it.durationMinutes }`（修正原寫死 `* 25`）。
+- **Room 資料庫安全升級（Schema 匯出、移除破壞性重置與 `v3 → v8` 遷移測試）**：
+  - 於 [AppDatabase.kt](app/src/main/java/com/example/notepad/data/local/AppDatabase.kt) 啟用 `exportSchema = true`、集中宣告 `ALL_MIGRATIONS`（`MIGRATION_3_4`～`MIGRATION_7_8`），並移除 `fallbackToDestructiveMigration(dropAllTables = true)` 避免未來升版遺漏或遷移異常時靜默清空使用者資料。
+  - 於 [app/build.gradle.kts](app/build.gradle.kts) 與 [gradle/libs.versions.toml](gradle/libs.versions.toml) 設定 KSP `room.schemaLocation` 與 `androidTest` assets 路徑，匯出並納入版控 [8.json](app/schemas/com.example.notepad.data.local.AppDatabase/8.json)；加入僅限測試用之 `sqlite-jdbc`（不進入 APK）與 `room-testing` 依賴。
+- **測試覆蓋擴充**：新增 [PomodoroTimerLogicTest.kt](app/src/test/java/com/example/notepad/pomodoro/PomodoroTimerLogicTest.kt)（4 項）、[AppDatabaseSchemaAndMigrationTest.kt](app/src/test/java/com/example/notepad/data/local/AppDatabaseSchemaAndMigrationTest.kt)（3 項，以真實 SQLite 實跑 `v3→v8` 遷移並逐表比對 `8.json` 欄位、索引與外鍵）與裝置端 [AppDatabaseMigrationTest.kt](app/src/androidTest/java/com/example/notepad/data/local/AppDatabaseMigrationTest.kt)（通過 `compileDebugAndroidTestKotlin`）；全專案 JVM 單元測試達 **30 個測試套件、160 項測試**（0 失敗、0 錯誤、0 Lint 錯誤，新增程式碼無額外警告）。
+
+---
+
 ## [1.29.0] - 2026-12-17
 ### 新增與優化 (Added / Improved)
 - **本機離線 ZIP 備份還原、記事圖片附件增量同步與小工具全域透明度同步（`LocalBackupManager` / `NoteAttachmentFileStore` / `SyncDocumentMapper` / `CloudSyncManager` / `GoogleDriveRemoteDataSource`）**：

@@ -36,7 +36,7 @@ import com.example.notepad.data.local.entity.ToDo
         SyncTombstone::class
     ],
     version = 8,
-    exportSchema = false
+    exportSchema = true
 )
 @TypeConverters(DatabaseConverters::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -194,15 +194,26 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * 全部已驗證之無損資料庫遷移清單（`v3 → v4 → v5 → v6 → v7 → v8`）
+         */
+        val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+            MIGRATION_3_4,
+            MIGRATION_4_5,
+            MIGRATION_5_6,
+            MIGRATION_6_7,
+            MIGRATION_7_8
+        )
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
+                // 移除 fallbackToDestructiveMigration，避免未來升版遺漏或遷移異常時靜默清空使用者資料
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "notepad_database"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .addMigrations(*ALL_MIGRATIONS)
                     .build()
                 INSTANCE = instance
                 instance
