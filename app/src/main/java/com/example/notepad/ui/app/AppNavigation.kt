@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.*
@@ -39,6 +40,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.example.notepad.calendar.LunarCalendarFacade
+import com.example.notepad.data.local.entity.TimetableState
 import com.example.notepad.data.preferences.NoteDraftPreferences
 import com.example.notepad.data.preferences.NotificationPreferences
 import com.example.notepad.data.preferences.NotificationSettings
@@ -57,9 +59,12 @@ import com.example.notepad.data.sync.GoogleDriveAuthStartResult
 import com.example.notepad.data.sync.LocalBackupManager
 import com.example.notepad.reminder.NotificationExperienceLogic
 import com.example.notepad.reminder.ReminderScheduler
+import com.example.notepad.reminder.TimetableReminderScheduler
+import com.example.notepad.search.GlobalSearchScope
 import com.example.notepad.ui.components.AppSettingsDialog
 import com.example.notepad.ui.components.BackupRestoreConfirmDialog
 import com.example.notepad.ui.components.CloudSyncDialog
+import com.example.notepad.ui.components.GlobalSearchDialog
 import com.example.notepad.ui.components.showFeedback
 import com.example.notepad.ui.screens.CalendarScreen
 import com.example.notepad.ui.screens.NoteEditorScreen
@@ -118,6 +123,7 @@ fun AppNavigation(
     val syncUiState by cloudSyncManager.uiState.collectAsState()
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showCloudSyncDialog by remember { mutableStateOf(false) }
+    var showGlobalSearchDialog by remember { mutableStateOf(false) }
     var isBackupBusy by remember { mutableStateOf(false) }
     var pendingRestoreTarget by remember { mutableStateOf<Pair<Uri, BackupPreview>?>(null) }
 
@@ -231,7 +237,11 @@ fun AppNavigation(
                     notesStack.add(
                         NoteEditorRoute(
                             noteId = null,
-                            initialCategoryId = deepLink.categoryId
+                            initialCategoryId = deepLink.categoryId,
+                            initialTitle = deepLink.initialTitle,
+                            initialContent = deepLink.initialContent,
+                            initialImagePaths = deepLink.initialImagePaths,
+                            autoLaunchVoice = deepLink.autoLaunchVoice
                         )
                     )
                 }
@@ -354,7 +364,10 @@ fun AppNavigation(
                 onNavigateBack = { navigator.goBack() },
                 initialCategoryId = key.initialCategoryId,
                 initialCreatedAtMillis = key.initialCreatedAtMillis,
-                initialContent = key.initialContent
+                initialTitle = key.initialTitle,
+                initialContent = key.initialContent,
+                initialImagePaths = key.initialImagePaths,
+                autoLaunchVoice = key.autoLaunchVoice
             )
         }
 
@@ -399,6 +412,9 @@ fun AppNavigation(
                 onTimetableChanged = {
                     TimetableWidgetUpdater.notifyDataChanged(context)
                     cloudSyncManager.requestSyncOnDataChanged()
+                    coroutineScope.launch(Dispatchers.IO) {
+                        TimetableReminderScheduler.syncSchedule(context)
+                    }
                 }
             )
         }
@@ -495,7 +511,8 @@ fun AppNavigation(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -515,14 +532,28 @@ fun AppNavigation(
                                     text = headerTitle,
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
+                                // 0. 跨模組全域搜尋入口
+                                IconButton(
+                                    onClick = { showGlobalSearchDialog = true },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = "全域搜尋",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
                                 // 1. 雲端同步狀態指示與管理入口
                                 val syncIcon = when {
                                     syncUiState.isSyncing -> Icons.Default.CloudSync
@@ -990,6 +1021,7 @@ fun AppNavigation(
                                     ReminderScheduler.rescheduleUpcomingReminders(context)
                                     val latestNotif = notificationPreferences.getSettingsOnce()
                                     ReminderScheduler.syncDailyDigestSchedule(context, latestNotif)
+                                    TimetableReminderScheduler.syncSchedule(context)
                                 }
                                 WidgetAppearanceHelper.refreshAllWidgets(context)
                                 cloudSyncManager.requestSyncOnDataChanged()
@@ -1001,6 +1033,48 @@ fun AppNavigation(
                         showFeedback(context, "還原備份失敗：${e.localizedMessage ?: "發生錯誤"}")
                     } finally {
                         isBackupBusy = false
+                    }
+                }
+            }
+        )
+    }
+
+    if (showGlobalSearchDialog) {
+        val searchNotes by noteRepository.allNotes.collectAsState(initial = emptyList())
+        val searchToDos by taskRepository.allToDos.collectAsState(initial = emptyList())
+        val searchReminders by taskRepository.allReminders.collectAsState(initial = emptyList())
+        val searchTimeBlocks by taskRepository.allTimeBlocks.collectAsState(initial = emptyList())
+        val searchTimetable by timetablePreferences.timetableFlow.collectAsState(initial = TimetableState())
+
+        GlobalSearchDialog(
+            notes = searchNotes,
+            todos = searchToDos,
+            reminders = searchReminders,
+            timetableState = searchTimetable,
+            timeBlocks = searchTimeBlocks,
+            onDismiss = { showGlobalSearchDialog = false },
+            onResultClick = { result ->
+                showGlobalSearchDialog = false
+                when (result.scope) {
+                    GlobalSearchScope.NOTE -> result.noteId?.let { id ->
+                        navigationState.topLevelRoute = NotesRoute
+                        navigator.navigate(NoteEditorRoute(noteId = id))
+                    }
+                    GlobalSearchScope.TODO -> result.todoId?.let { id ->
+                        navigationState.topLevelRoute = TaskRoute
+                        navigator.navigate(TaskDetailRoute(taskId = id))
+                    }
+                    GlobalSearchScope.REMINDER -> {
+                        navigationState.topLevelRoute = TaskRoute
+                        initialTaskTrackFromWidget = 1
+                    }
+                    GlobalSearchScope.TIMETABLE -> {
+                        navigationState.topLevelRoute = TimetableRoute
+                    }
+                    GlobalSearchScope.SCHEDULE,
+                    GlobalSearchScope.ALL -> {
+                        navigationState.topLevelRoute = ScheduleRoute
+                        scheduleTabOnLaunch = 0
                     }
                 }
             }

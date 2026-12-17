@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_widget_note"
+        android:shortcutId="shortcut_new_note"
+        android:shortcutLongLabel="@string/shortcut_new_note_long"
+        android:shortcutShortLabel="@string/shortcut_new_note_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.example.notepad.MainActivity"
+            android:targetPackage="com.example.notepad">
+            <extra
+                android:name="com.example.notepad.EXTRA_WIDGET_ACTION"
+                android:value="CREATE_NOTE" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_widget_note"
+        android:shortcutId="shortcut_voice_note"
+        android:shortcutLongLabel="@string/shortcut_voice_note_long"
+        android:shortcutShortLabel="@string/shortcut_voice_note_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.example.notepad.MainActivity"
+            android:targetPackage="com.example.notepad">
+            <extra
+                android:name="com.example.notepad.EXTRA_WIDGET_ACTION"
+                android:value="CREATE_NOTE" />
+            <extra
+                android:name="com.example.notepad.EXTRA_WIDGET_AUTO_VOICE"
+                android:value="true" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_widget_checklist"
+        android:shortcutId="shortcut_new_todo"
+        android:shortcutLongLabel="@string/shortcut_new_todo_long"
+        android:shortcutShortLabel="@string/shortcut_new_todo_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.example.notepad.MainActivity"
+            android:targetPackage="com.example.notepad">
+            <extra
+                android:name="com.example.notepad.EXTRA_WIDGET_ACTION"
+                android:value="OPEN_TODO_TAB" />
+            <extra
+                android:name="com.example.notepad.EXTRA_WIDGET_OPEN_ADD_TODO"
+                android:value="true" />
+        </intent>
+    </shortcut>
+</shortcuts>

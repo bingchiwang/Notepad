@@ -4,6 +4,22 @@
 
 ---
 
+## [1.31.0] - 2026-12-17
+### 新增與優化 (Added / Improved)
+- **記事編輯器升級（`NoteEditorLogic` / `NoteMarkdownPreviewCard` / `NoteEditorScreen`）**：
+  - 新增 [NoteEditorLogic.kt](app/src/main/java/com/example/notepad/data/repository/NoteEditorLogic.kt)（500ms 連續單字輸入合併與上限 50 層之 `NoteUndoRedoHistory`、即時字數／行數／核取進度／預估閱讀時間統計、Markdown 選區包裹與行首前綴切換、純文字／Markdown 分享輸出）與 [NoteMarkdownPreview.kt](app/src/main/java/com/example/notepad/ui/components/NoteMarkdownPreview.kt)（零外部套件支援 H1–H3 標題、可點擊核取清單、項目符號、引用區塊與行內粗體／斜體／程式碼）。
+  - 升級 [NoteEditorScreen.kt](app/src/main/java/com/example/notepad/ui/screens/NoteEditorScreen.kt)：頂部列新增「分享記事」選單（純文字／Markdown，`ACTION_SEND`），工具列補齊復原／重做、編輯與閱讀預覽切換、標題／粗體／斜體快捷鍵，內文下方顯示即時字數與閱讀時間列；擴充 `initialTitle`、`initialImagePaths` 與 `autoLaunchVoice` 參數供外部接收與語音快記捷徑直達。
+- **跨模組全域搜尋、系統分享接收與 App Shortcuts（`GlobalSearchLogic` / `GlobalSearchDialog` / `shortcuts.xml`）**：
+  - 新增 [GlobalSearchLogic.kt](app/src/main/java/com/example/notepad/search/GlobalSearchLogic.kt) 與 [GlobalSearchDialog.kt](app/src/main/java/com/example/notepad/ui/components/GlobalSearchDialog.kt)，並於 [AppNavigation.kt](app/src/main/java/com/example/notepad/ui/app/AppNavigation.kt) 全局頂部列新增搜尋按鈕：支援空白分隔多關鍵字 AND 比對、範圍篩選（全部／記事／待辦／提醒／課表／行程）、自動排除回收桶記事、比對待辦子任務、依 `groupId` 去重多節課程，點擊直達對應畫面（僅開啟對話框時訂閱串流）。
+  - 於 [AndroidManifest.xml](app/src/main/AndroidManifest.xml) 與 [MainActivity.kt](app/src/main/java/com/example/notepad/MainActivity.kt) 註冊並處理 `ACTION_SEND`（`text/plain` 與 `image/*`，經 `NoteImageStorage.importFromUri` 壓縮匯入後開啟記事編輯器，消費後清除 `intent.action` 防止旋轉重複匯入）。
+  - 新增靜態 [shortcuts.xml](app/src/main/res/xml/shortcuts.xml) 與 [strings.xml](app/src/main/res/values/strings.xml) 標籤，並擴充 [QuickNoteWidgetContract.kt](app/src/main/java/com/example/notepad/widget/QuickNoteWidgetContract.kt)（`EXTRA_WIDGET_AUTO_VOICE`）與 [NavigationKeys.kt](app/src/main/java/com/example/notepad/ui/app/NavigationKeys.kt)（`NoteEditorRoute`），支援長按桌布圖示快速「新增記事」、「語音快記」與「新增待辦」。
+- **課表課前自動提醒與近 7 日專注／待辦統計（`TimetableReminderLogic` / `TimetableReminderScheduler` / `TimetableReminderReceiver` / `WeeklyStatsLogic`）**：
+  - 新增 [TimetableReminderLogic.kt](app/src/main/java/com/example/notepad/reminder/TimetableReminderLogic.kt)、[TimetableReminderScheduler.kt](app/src/main/java/com/example/notepad/reminder/TimetableReminderScheduler.kt) 與 [TimetableReminderReceiver.kt](app/src/main/java/com/example/notepad/reminder/TimetableReminderReceiver.kt)：採單一滾動 `AlarmManager.RTC_WAKEUP`，支援 `5 / 10 / 15 / 30` 分鐘前提醒（預設關閉）並自動合併同日連續多節同課（僅於首節前提醒一次）；沿用全域通知總開關（[ReminderScheduler.kt](app/src/main/java/com/example/notepad/reminder/ReminderScheduler.kt) 關閉時即時取消）與勿擾時段（勿擾期間改由靜音頻道送達），並於 [TimetableScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableScreen.kt)、[BootCompletedReceiver.kt](app/src/main/java/com/example/notepad/reminder/BootCompletedReceiver.kt)、[MainActivity.kt](app/src/main/java/com/example/notepad/MainActivity.kt) 與備份還原後自動重排（新增 `CLASS_REMINDER_NOTIFICATION_ID` 於 [NotificationChannelManager.kt](app/src/main/java/com/example/notepad/reminder/NotificationChannelManager.kt)）。
+  - 新增 [WeeklyStatsLogic.kt](app/src/main/java/com/example/notepad/pomodoro/WeeklyStatsLogic.kt) 與 [TaskRepository.kt](app/src/main/java/com/example/notepad/data/repository/TaskRepository.kt) `getAllPomodoroRecordsOnce()`，於 [PomodoroScreen.kt](app/src/main/java/com/example/notepad/ui/screens/PomodoroScreen.kt) 顯示「近 7 日專注與完成」迷你長條圖、活躍天數與近 7 日完成／待完成待辦統計。
+- **測試覆蓋擴充**：新增 [NoteEditorLogicTest.kt](app/src/test/java/com/example/notepad/data/repository/NoteEditorLogicTest.kt)（3 項）、[GlobalSearchLogicTest.kt](app/src/test/java/com/example/notepad/search/GlobalSearchLogicTest.kt)（2 項）與 [TimetableReminderAndStatsLogicTest.kt](app/src/test/java/com/example/notepad/reminder/TimetableReminderAndStatsLogicTest.kt)（2 項），全專案 JVM 單元測試達 **33 個測試套件、167 項測試**（0 失敗、0 錯誤、0 Lint 錯誤，新增檔案 0 筆 Lint 警告）。
+
+---
+
 ## [1.30.0] - 2026-12-17
 ### 新增與優化 (Added / Improved)
 - **番茄鐘背景持久計時、結束通知與自訂設定（`PomodoroTimerLogic` / `PomodoroStore` / `PomodoroController` / `PomodoroTimerService` / `PomodoroAlarmReceiver` / `PomodoroScreen`）**：

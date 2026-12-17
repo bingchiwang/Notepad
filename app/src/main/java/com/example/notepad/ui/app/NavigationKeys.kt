@@ -22,7 +22,10 @@ data class NoteEditorRoute(
     val noteId: Int? = null,
     val initialCategoryId: Int? = null,
     val initialCreatedAtMillis: Long? = null,
-    val initialContent: String? = null
+    val initialTitle: String? = null,
+    val initialContent: String? = null,
+    val initialImagePaths: List<String> = emptyList(),
+    val autoLaunchVoice: Boolean = false
 ) : NavKey
 
 @Serializable

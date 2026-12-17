@@ -2,6 +2,8 @@ package com.example.notepad
 
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -36,6 +38,7 @@ import com.example.notepad.data.sync.GoogleDriveRemoteDataSource
 import com.example.notepad.data.sync.LocalBackupManager
 import com.example.notepad.pomodoro.PomodoroController
 import com.example.notepad.reminder.ReminderScheduler
+import com.example.notepad.reminder.TimetableReminderScheduler
 import com.example.notepad.ui.app.AppNavigation
 import com.example.notepad.ui.theme.NotepadTheme
 import com.example.notepad.widget.CalendarWidgetUpdater
@@ -58,9 +61,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        QuickNoteWidgetContract.parseWidgetDeepLink(intent)?.let { deepLink ->
-            widgetDeepLinkFlow.value = deepLink
-        }
+        handleIncomingIntent(intent)
 
         val database = AppDatabase.getDatabase(this)
         val tombstoneDao = database.syncTombstoneDao()
@@ -110,6 +111,7 @@ class MainActivity : ComponentActivity() {
             onRemoteDataSynced = {
                 val syncedNotifSettings = notificationPreferences.getSettingsOnce()
                 ReminderScheduler.syncDailyDigestSchedule(this@MainActivity, syncedNotifSettings)
+                TimetableReminderScheduler.syncSchedule(this@MainActivity)
                 QuickNoteWidgetUpdater.notifyDataChanged(this@MainActivity)
                 ToDoWidgetUpdater.notifyDataChanged(this@MainActivity)
                 TodayScheduleWidgetUpdater.notifyDataChanged(this@MainActivity)
@@ -172,6 +174,7 @@ class MainActivity : ComponentActivity() {
             }
             runCatching {
                 PomodoroController.reconcileAndCompleteIfExpired(this@MainActivity)
+                TimetableReminderScheduler.syncSchedule(this@MainActivity)
             }
         }
 
@@ -229,6 +232,49 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    /**
+     * 統一處理外部系統分享（`ACTION_SEND` 純文字／單張圖片）、桌面小工具與 App Shortcuts 深層連結
+     */
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.action == Intent.ACTION_SEND) {
+            val sharedSubject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim()
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+            val sharedImageUri: Uri? = if (intent.type?.startsWith("image/") == true) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+            } else {
+                null
+            }
+            // 清除 action 避免螢幕旋轉或設定變更後重複匯入同一份分享內容
+            intent.action = null
+            if (sharedImageUri != null) {
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val imported = NoteImageStorage.importFromUri(this@MainActivity, sharedImageUri)
+                    val paths = listOfNotNull(imported)
+                    if (paths.isNotEmpty() || !sharedText.isNullOrBlank() || !sharedSubject.isNullOrBlank()) {
+                        widgetDeepLinkFlow.value = WidgetDeepLink.CreateNote(
+                            initialTitle = sharedSubject?.ifBlank { null },
+                            initialContent = sharedText?.ifBlank { null },
+                            initialImagePaths = paths
+                        )
+                    }
+                }
+            } else if (!sharedText.isNullOrBlank() || !sharedSubject.isNullOrBlank()) {
+                widgetDeepLinkFlow.value = WidgetDeepLink.CreateNote(
+                    initialTitle = sharedSubject?.ifBlank { null },
+                    initialContent = sharedText?.ifBlank { null }
+                )
+            }
+            return
+        }
         QuickNoteWidgetContract.parseWidgetDeepLink(intent)?.let { deepLink ->
             widgetDeepLinkFlow.value = deepLink
         }

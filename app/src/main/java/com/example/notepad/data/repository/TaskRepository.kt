@@ -277,6 +277,10 @@ class TaskRepository(
         return pomodoroDao.getRecordsByDate(date)
     }
 
+    suspend fun getAllPomodoroRecordsOnce(): List<PomodoroRecord> {
+        return pomodoroDao.getAllRecordsOnce()
+    }
+
     suspend fun insertPomodoroRecord(record: PomodoroRecord) {
         val now = System.currentTimeMillis()
         pomodoroDao.insertRecord(

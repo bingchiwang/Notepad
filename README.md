@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-160%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-167%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -150,7 +150,7 @@
 | **偏好設定** | AndroidX DataStore Preferences `1.2.1` | 持久化儲存個人化主題、通知總開關、記事草稿與雲端同步設定 |
 | **雲端同步與備份** | Play Services Auth `21.3.0` + OkHttp `5.3.2` + Moshi `1.15.2` + `java.util.zip` | Google Drive REST v3（`appDataFolder`）本地優先雙向同步（含圖片附件增量同步與離線墓碑）與 SAF 本機 ZIP 離線備份還原 |
 | **系統提醒排程** | `AlarmManager` + `BroadcastReceiver` | 精確喚醒鬧鐘排程、開機／更新後 `BootCompletedReceiver` 自動復原、通知頻道管理與待辦完成連動取消 |
-| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、Android Lint 靜態分析與 160 項單元測試 |
+| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、Android Lint 靜態分析與 167 項單元測試 |
 
 ---
 
@@ -252,7 +252,7 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **30 個單元測試套件、共 160 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機、Room `v3→v8` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算與五大桌面小工具邏輯（含背景透明度換算）：
+本專案包含 **33 個單元測試套件、共 167 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與 Markdown 分享、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v8` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算與五大桌面小工具邏輯（含背景透明度換算）：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
@@ -285,6 +285,9 @@ com.example.notepad/
 | `LocalBackupManagerTest` | 4 | 本機 ZIP 備份匯出與預覽、合併（LWW）與完整覆蓋還原、刪除墓碑與孤兒圖檔清理、防 ZIP-Slip 與毀損檔保護 |
 | `PomodoroTimerLogicTest` | 4 | 番茄鐘牆上時間狀態轉換、回撥夾限與進位秒數、跨午夜歸日與 `sessionId` 冪等防重、自訂時長與通知深層連結 |
 | `AppDatabaseSchemaAndMigrationTest` | 3 | Room `8.json` 匯出與 `ALL_MIGRATIONS` 連續性、真實 SQLite `v3→v8` 無損遷移與欄位／索引／外鍵比對、全新建表驗證 |
+| `NoteEditorLogicTest` | 3 | 記事 Undo／Redo 合併快照與分支清除、字數與核取統計、Markdown 格式切換與純文字／Markdown 分享輸出 |
+| `GlobalSearchLogicTest` | 2 | 跨五大模組全域搜尋（排除回收桶、子任務命中、連堂課去重、多關鍵字）與語音快記捷徑深層連結 |
+| `TimetableReminderAndStatsLogicTest` | 2 | 課表課前提醒（時間解析、連堂去重、跨週末）與近 7 日專注時長／待辦完成統計 |
 | `ExampleUnitTest` | 1 | 基礎 JUnit 測試環境驗證 |
 
 ---
@@ -304,7 +307,7 @@ com.example.notepad/
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
 - **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v8 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_49`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_50`）之實作細節與驗收標準。
 
 ---
 
@@ -317,7 +320,7 @@ com.example.notepad/
 
 ### 常用 Gradle 指令
 ```bash
-# 1. 執行全部 160 項單元測試
+# 1. 執行全部 167 項單元測試
 ./gradlew testDebugUnitTest
 
 # 2. 建置 Debug APK

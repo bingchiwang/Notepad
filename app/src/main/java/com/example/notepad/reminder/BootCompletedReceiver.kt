@@ -36,7 +36,8 @@ class BootCompletedReceiver : BroadcastReceiver() {
             try {
                 val count = ReminderScheduler.rescheduleUpcomingReminders(appContext)
                 PomodoroController.restoreAfterBoot(appContext)
-                Log.i(TAG, "收到系統事件 $action，已重新排程 $count 筆未來提醒並檢查番茄鐘狀態")
+                TimetableReminderScheduler.syncSchedule(appContext)
+                Log.i(TAG, "收到系統事件 $action，已重新排程 $count 筆未來提醒並檢查番茄鐘與課表提醒狀態")
 
                 ToDoWidgetUpdater.notifyDataChanged(appContext)
                 TodayScheduleWidgetUpdater.notifyDataChanged(appContext)

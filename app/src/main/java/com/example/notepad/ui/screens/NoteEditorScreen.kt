@@ -1,5 +1,6 @@
 package com.example.notepad.ui.screens
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,15 +18,23 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.FormatItalic
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Title
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -47,7 +56,9 @@ import com.example.notepad.data.local.entity.RecurringTaskLogic
 import com.example.notepad.data.preferences.NoteDraft
 import com.example.notepad.data.preferences.NoteDraftPreferences
 import com.example.notepad.data.repository.NoteChecklistLogic
+import com.example.notepad.data.repository.NoteEditorLogic
 import com.example.notepad.data.repository.NoteRepository
+import com.example.notepad.data.repository.NoteUndoRedoHistory
 import com.example.notepad.data.repository.TaskRepository
 import com.example.notepad.ui.components.AddTimeBlockDialog
 import com.example.notepad.ui.components.AddToDoDialog
@@ -57,6 +68,7 @@ import com.example.notepad.ui.components.ConfirmDeleteDialog
 import com.example.notepad.ui.components.DateFormatter
 import com.example.notepad.ui.components.FullScreenImagePreviewDialog
 import com.example.notepad.ui.components.LocalNoteThumbnail
+import com.example.notepad.ui.components.NoteMarkdownPreviewCard
 import com.example.notepad.ui.components.PRESET_COLORS
 import com.example.notepad.ui.components.VoiceInputHelper
 import com.example.notepad.ui.components.showFeedback
@@ -83,7 +95,10 @@ fun NoteEditorScreen(
     onNavigateBack: () -> Unit,
     initialCategoryId: Int? = null,
     initialCreatedAtMillis: Long? = null,
-    initialContent: String? = null
+    initialTitle: String? = null,
+    initialContent: String? = null,
+    initialImagePaths: List<String> = emptyList(),
+    autoLaunchVoice: Boolean = false
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -117,6 +132,24 @@ fun NoteEditorScreen(
     var isImportingImages by remember { mutableStateOf(false) }
     var previewImagePath by remember { mutableStateOf<String?>(null) }
     var pendingRemoveImagePath by remember { mutableStateOf<String?>(null) }
+    var isPreviewMode by remember { mutableStateOf(false) }
+    var showShareMenu by remember { mutableStateOf(false) }
+    var hasAutoLaunchedVoice by remember { mutableStateOf(false) }
+    val undoRedoHistory = remember(noteId) { NoteUndoRedoHistory() }
+    var canUndo by remember(noteId) { mutableStateOf(false) }
+    var canRedo by remember(noteId) { mutableStateOf(false) }
+
+    fun refreshHistoryFlags() {
+        canUndo = undoRedoHistory.canUndo
+        canRedo = undoRedoHistory.canRedo
+    }
+
+    fun applyContentEdit(newFieldValue: TextFieldValue, forceSnapshot: Boolean = false) {
+        content = newFieldValue.text
+        contentFieldValue = newFieldValue
+        undoRedoHistory.record(newFieldValue.text, newFieldValue.selection.end, forceSnapshot = forceSnapshot)
+        refreshHistoryFlags()
+    }
 
     // 系統 Photo Picker（Android 12+ 原生多圖挑選，免申請相簿儲存權限）
     val photoPickerLauncher = rememberLauncherForActivityResult(
@@ -163,8 +196,7 @@ fun NoteEditorScreen(
             selectionEnd = contentFieldValue.selection.end,
             transcript = transcript
         )
-        content = updatedText
-        contentFieldValue = TextFieldValue(updatedText, TextRange(newCursor))
+        applyContentEdit(TextFieldValue(updatedText, TextRange(newCursor)), forceSnapshot = true)
         showFeedback(context, "已插入語音辨識文字")
     }
 
@@ -185,7 +217,11 @@ fun NoteEditorScreen(
         }
 
         val draft = noteDraftPreferences.getDraftOnce()
-        val matchesCurrentDraft = draft.hasActiveDraft && draft.editingNoteId == noteId && initialContent.isNullOrBlank()
+        val hasIncomingSeed = !initialTitle.isNullOrBlank() ||
+            !initialContent.isNullOrBlank() ||
+            initialImagePaths.isNotEmpty() ||
+            autoLaunchVoice
+        val matchesCurrentDraft = draft.hasActiveDraft && draft.editingNoteId == noteId && !hasIncomingSeed
 
         if (matchesCurrentDraft) {
             title = draft.title
@@ -210,13 +246,32 @@ fun NoteEditorScreen(
                 selectedCategoryId = initialCategoryId
                 baselineCategoryId = initialCategoryId
             }
+            if (!initialTitle.isNullOrBlank()) {
+                title = initialTitle.trim()
+            }
             if (!initialContent.isNullOrBlank()) {
                 content = initialContent
                 contentFieldValue = TextFieldValue(initialContent, TextRange(initialContent.length))
             }
+            if (initialImagePaths.isNotEmpty()) {
+                imagePaths = NoteAttachmentLogic.normalizeAttachmentPaths(initialImagePaths)
+            }
         }
 
+        undoRedoHistory.reset(contentFieldValue.text, contentFieldValue.selection.end)
+        refreshHistoryFlags()
         isInitialized = true
+    }
+
+    LaunchedEffect(isInitialized, autoLaunchVoice) {
+        if (isInitialized && autoLaunchVoice && !hasAutoLaunchedVoice) {
+            hasAutoLaunchedVoice = true
+            VoiceInputHelper.launchSpeechRecognizer(
+                context = context,
+                launcher = voiceInputLauncher,
+                prompt = "請說出要記錄的語音快記（繁體中文）..."
+            )
+        }
     }
 
     val hasUnsavedChanges = isInitialized && (
@@ -334,6 +389,49 @@ fun NoteEditorScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    Box {
+                        IconButton(onClick = {
+                            if (title.isBlank() && content.isBlank()) {
+                                showFeedback(context, "記事目前為空白，無法分享")
+                            } else {
+                                showShareMenu = true
+                            }
+                        }) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "分享記事",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showShareMenu,
+                            onDismissRequest = { showShareMenu = false }
+                        ) {
+                            fun share(asMarkdown: Boolean) {
+                                showShareMenu = false
+                                val body = NoteEditorLogic.buildShareText(title, content, asMarkdown = asMarkdown)
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    if (title.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, title.trim())
+                                    putExtra(Intent.EXTRA_TEXT, body)
+                                }
+                                runCatching {
+                                    context.startActivity(Intent.createChooser(sendIntent, "分享記事"))
+                                }.onFailure {
+                                    showFeedback(context, "找不到可接收分享的應用程式")
+                                }
+                            }
+                            DropdownMenuItem(
+                                text = { Text("分享純文字") },
+                                onClick = { share(asMarkdown = false) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("分享 Markdown") },
+                                onClick = { share(asMarkdown = true) }
+                            )
+                        }
+                    }
+
                     IconButton(onClick = { isPinned = !isPinned }) {
                         Icon(
                             imageVector = if (isPinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
@@ -543,6 +641,125 @@ fun NoteEditorScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         item {
+                            IconButton(
+                                onClick = {
+                                    undoRedoHistory.undo()?.let { snap ->
+                                        content = snap.text
+                                        contentFieldValue = TextFieldValue(snap.text, TextRange(snap.cursor))
+                                        refreshHistoryFlags()
+                                    }
+                                },
+                                enabled = canUndo && !isPreviewMode,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Undo,
+                                    contentDescription = "復原",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+
+                        item {
+                            IconButton(
+                                onClick = {
+                                    undoRedoHistory.redo()?.let { snap ->
+                                        content = snap.text
+                                        contentFieldValue = TextFieldValue(snap.text, TextRange(snap.cursor))
+                                        refreshHistoryFlags()
+                                    }
+                                },
+                                enabled = canRedo && !isPreviewMode,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Redo,
+                                    contentDescription = "重做",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+
+                        item {
+                            FilledTonalButton(
+                                onClick = { isPreviewMode = !isPreviewMode },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isPreviewMode) Icons.Default.Edit else Icons.Default.Visibility,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(if (isPreviewMode) "編輯" else "預覽", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+
+                        item {
+                            FilledTonalIconButton(
+                                onClick = {
+                                    val formatted = NoteEditorLogic.toggleLinePrefix(
+                                        content = contentFieldValue.text,
+                                        cursor = contentFieldValue.selection.start,
+                                        prefix = "## "
+                                    )
+                                    applyContentEdit(
+                                        TextFieldValue(formatted.text, TextRange(formatted.selectionStart, formatted.selectionEnd)),
+                                        forceSnapshot = true
+                                    )
+                                },
+                                enabled = !isPreviewMode,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(Icons.Default.Title, contentDescription = "標題", modifier = Modifier.size(18.dp))
+                            }
+                        }
+
+                        item {
+                            FilledTonalIconButton(
+                                onClick = {
+                                    val formatted = NoteEditorLogic.wrapSelection(
+                                        content = contentFieldValue.text,
+                                        selectionStart = contentFieldValue.selection.start,
+                                        selectionEnd = contentFieldValue.selection.end,
+                                        prefix = "**",
+                                        placeholder = "粗體文字"
+                                    )
+                                    applyContentEdit(
+                                        TextFieldValue(formatted.text, TextRange(formatted.selectionStart, formatted.selectionEnd)),
+                                        forceSnapshot = true
+                                    )
+                                },
+                                enabled = !isPreviewMode,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(Icons.Default.FormatBold, contentDescription = "粗體", modifier = Modifier.size(18.dp))
+                            }
+                        }
+
+                        item {
+                            FilledTonalIconButton(
+                                onClick = {
+                                    val formatted = NoteEditorLogic.wrapSelection(
+                                        content = contentFieldValue.text,
+                                        selectionStart = contentFieldValue.selection.start,
+                                        selectionEnd = contentFieldValue.selection.end,
+                                        prefix = "*",
+                                        placeholder = "斜體文字"
+                                    )
+                                    applyContentEdit(
+                                        TextFieldValue(formatted.text, TextRange(formatted.selectionStart, formatted.selectionEnd)),
+                                        forceSnapshot = true
+                                    )
+                                },
+                                enabled = !isPreviewMode,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(Icons.Default.FormatItalic, contentDescription = "斜體", modifier = Modifier.size(18.dp))
+                            }
+                        }
+
+                        item {
                             FilledTonalButton(
                                 onClick = {
                                     val (updatedText, newCursor) = NoteChecklistLogic.insertChecklistItem(
@@ -550,9 +767,9 @@ fun NoteEditorScreen(
                                         selectionStart = contentFieldValue.selection.start,
                                         selectionEnd = contentFieldValue.selection.end
                                     )
-                                    content = updatedText
-                                    contentFieldValue = TextFieldValue(updatedText, TextRange(newCursor))
+                                    applyContentEdit(TextFieldValue(updatedText, TextRange(newCursor)), forceSnapshot = true)
                                 },
+                                enabled = !isPreviewMode,
                                 contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp)
                             ) {
                                 Icon(
@@ -722,27 +939,63 @@ fun NoteEditorScreen(
                     }
                 }
 
-                // 內文輸入（支援 Markdown `- [ ]` 換行自動延續與游標／選區追蹤）
-                OutlinedTextField(
-                    value = contentFieldValue,
-                    onValueChange = { incoming ->
-                        val autoContinued = NoteChecklistLogic.handleEnterAutoContinue(
-                            oldContent = contentFieldValue.text,
-                            newContent = incoming.text,
-                            newCursor = incoming.selection.start
-                        )
-                        if (autoContinued != null) {
-                            val (nextText, nextCursor) = autoContinued
-                            content = nextText
-                            contentFieldValue = TextFieldValue(nextText, TextRange(nextCursor))
-                        } else {
-                            content = incoming.text
-                            contentFieldValue = incoming
+                // 內文輸入或 Markdown 閱讀預覽（支援 `- [ ]` 換行自動延續與游標／選區追蹤）
+                if (isPreviewMode) {
+                    NoteMarkdownPreviewCard(
+                        content = content,
+                        onToggleChecklistLine = { lineIndex ->
+                            val toggled = NoteEditorLogic.toggleChecklistAtLine(content, lineIndex)
+                            if (toggled != content) {
+                                applyContentEdit(
+                                    TextFieldValue(toggled, TextRange(toggled.length)),
+                                    forceSnapshot = true
+                                )
+                            }
                         }
-                    },
-                    label = { Text("記事內容（可留白，支援 - [ ] 核取清單）") },
-                    placeholder = { Text("寫下您的筆記、想法，或輸入 - [ ] 建立核取清單...") },
-                    minLines = 7,
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = contentFieldValue,
+                        onValueChange = { incoming ->
+                            val autoContinued = NoteChecklistLogic.handleEnterAutoContinue(
+                                oldContent = contentFieldValue.text,
+                                newContent = incoming.text,
+                                newCursor = incoming.selection.start
+                            )
+                            if (autoContinued != null) {
+                                val (nextText, nextCursor) = autoContinued
+                                applyContentEdit(
+                                    TextFieldValue(nextText, TextRange(nextCursor)),
+                                    forceSnapshot = true
+                                )
+                            } else {
+                                applyContentEdit(incoming, forceSnapshot = false)
+                            }
+                        },
+                        label = { Text("記事內容（可留白，支援 Markdown 與 - [ ] 核取清單）") },
+                        placeholder = { Text("寫下您的筆記、想法，或輸入 - [ ] 建立核取清單...") },
+                        minLines = 7,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                // 即時字數、行數、核取進度與閱讀時間統計列
+                val noteStats = remember(title, content) {
+                    NoteEditorLogic.computeStats(title, content)
+                }
+                val statsLabel = buildString {
+                    append("字數 ${noteStats.nonWhitespaceChars} 字 · ${noteStats.lineCount} 行")
+                    if (noteStats.checklistTotal > 0) {
+                        append(" · 核取 ${noteStats.checklistDone}/${noteStats.checklistTotal}")
+                    }
+                    if (noteStats.estimatedReadMinutes > 0) {
+                        append(" · 約 ${noteStats.estimatedReadMinutes} 分鐘閱讀")
+                    }
+                }
+                Text(
+                    text = statsLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 )
 

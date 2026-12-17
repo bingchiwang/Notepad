@@ -372,12 +372,14 @@ object ReminderScheduler {
                 cancelReminder(context, reminder.id)
             }
             cancelDailyDigest(context)
+            TimetableReminderScheduler.cancel(context)
         } else {
             allReminders.filter { !it.isFired && it.triggerAt > now }.forEach { reminder ->
                 scheduleReminder(context, reminder, notificationsEnabled = true)
             }
             val latestSettings = notificationPreferences.getSettingsOnce()
             syncDailyDigestSchedule(context, latestSettings, now)
+            TimetableReminderScheduler.syncSchedule(context, now)
         }
     }
 

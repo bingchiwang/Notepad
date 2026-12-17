@@ -546,6 +546,17 @@
   - 番茄鐘於切頁／旋轉／背景／Doze／重開機不重置不漂移且到期冪等記帳通知，支援自訂時長與音效／震動；Room 匯出 `8.json` 且無破壞性重置，`v3→v8` 真實遷移逐表相符
   - `./gradlew test build compileDebugAndroidTestKotlin`（160 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_50_EditorGlobalSearchAndCrossModuleLinks: 完成三項 P1 升級（記事編輯器強化、跨模組全域搜尋／分享接收／App Shortcuts、課表課前提醒與近 7 日統計，`v1.31.0`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - **記事編輯**：新增 `NoteEditorLogic.kt`（500ms 合併快照 Undo／Redo 上限 50 層、字數／行數／核取／閱讀時間統計、Markdown 格式與純文字／Markdown 分享）與 `NoteMarkdownPreview.kt`（互動核取預覽）；整合至 `NoteEditorScreen.kt` 並支援 `initialTitle`／`initialImagePaths`／`autoLaunchVoice`。
+  - **跨模組入口**：新增 `GlobalSearchLogic.kt` 與 `GlobalSearchDialog.kt`（串接 `AppNavigation` 頂部搜尋鈕，排除回收桶、比對子任務、去重多節課程）；`MainActivity` 與 `AndroidManifest.xml` 支援接收 `ACTION_SEND`（純文字與單張圖片，消費後清除 `action`）；新增靜態 `res/xml/shortcuts.xml`（新增記事、語音快記、新增待辦）與 `strings.xml` 資源。
+  - **模組連動**：新增 `TimetableReminderLogic.kt`、`TimetableReminderScheduler.kt`、`TimetableReminderReceiver.kt`（單一滾動 `AlarmManager`、連堂同課僅首節前提醒、沿用總開關與勿擾靜音、串接 `TimetableScreen`／`ReminderScheduler`／`BootCompletedReceiver`／`MainActivity`／備份還原）；新增 `WeeklyStatsLogic.kt` 與 `TaskRepository.getAllPomodoroRecordsOnce()`，於 `PomodoroScreen.kt` 呈現近 7 日專注與待辦完成統計卡。
+  - **測試驗證**：新增 `NoteEditorLogicTest.kt`（3 項）、`GlobalSearchLogicTest.kt`（2 項）、`TimetableReminderAndStatsLogicTest.kt`（2 項）；全專案達 **33 套件、167 項單元測試** 0 失敗、0 Lint Error（新增檔案 0 筆 Lint 警告）。
+- **驗收標準 (Acceptance Criteria):**
+  - 記事編輯支援復原／重做、分享、字數與 Markdown 預覽；頂部全域搜尋、外部 `ACTION_SEND` 與長按 App Shortcuts 可直達對應畫面；課表課前提醒隨異動／總開關／重開機同步且番茄鐘頁顯示近 7 日統計
+  - `./gradlew test build`（167 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

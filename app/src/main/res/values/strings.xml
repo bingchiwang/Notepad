@@ -10,4 +10,10 @@
     <string name="widget_calendar_description">顯示完整月份與每日記事／待辦事項文字標籤，支援月份切換、查看該日清單與快速新增。</string>
     <string name="widget_timetable_name">每週課表小工具</string>
     <string name="widget_timetable_description">在桌面瀏覽完整週課表（最多 15 節）或一鍵切換為今日課表清單，並支援週一至週五快速檢視與點擊進入編輯。</string>
+    <string name="shortcut_new_note_short">新增記事</string>
+    <string name="shortcut_new_note_long">快速新增空白記事</string>
+    <string name="shortcut_voice_note_short">語音快記</string>
+    <string name="shortcut_voice_note_long">直接開啟語音轉文字快記</string>
+    <string name="shortcut_new_todo_short">新增待辦</string>
+    <string name="shortcut_new_todo_long">快速建立新的待辦事項</string>
 </resources>

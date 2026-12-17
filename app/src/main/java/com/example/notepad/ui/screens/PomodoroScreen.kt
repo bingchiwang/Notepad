@@ -3,6 +3,7 @@ package com.example.notepad.ui.screens
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,6 +27,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.notepad.data.local.entity.PomodoroRecord
 import com.example.notepad.data.repository.TaskRepository
 import com.example.notepad.pomodoro.PomodoroController
 import com.example.notepad.pomodoro.PomodoroDurations
@@ -35,6 +37,8 @@ import com.example.notepad.pomodoro.PomodoroStore
 import com.example.notepad.pomodoro.PomodoroTimerLogic
 import com.example.notepad.pomodoro.PomodoroTimerState
 import com.example.notepad.pomodoro.PomodoroTimerStatus
+import com.example.notepad.pomodoro.WeeklyProductivitySummary
+import com.example.notepad.pomodoro.WeeklyStatsLogic
 import com.example.notepad.reminder.ReminderScheduler
 import com.example.notepad.ui.components.AppButtonThemeDefaults
 import com.example.notepad.ui.components.DateFormatter
@@ -94,6 +98,17 @@ fun PomodoroScreen(
         .collectAsState(initial = emptyList())
     val todayTotalMinutes = remember(todayRecords) {
         todayRecords.sumOf { it.durationMinutes }
+    }
+    var allPomodoroRecords by remember { mutableStateOf<List<PomodoroRecord>>(emptyList()) }
+    LaunchedEffect(todayRecords) {
+        allPomodoroRecords = runCatching { taskRepository.getAllPomodoroRecordsOnce() }.getOrDefault(todayRecords)
+    }
+    val weeklySummary = remember(allPomodoroRecords, allToDos, todayMillis) {
+        WeeklyStatsLogic.computeLast7Days(
+            pomodoroRecords = allPomodoroRecords,
+            allToDos = allToDos,
+            nowMillis = System.currentTimeMillis()
+        )
     }
 
     val timerState by PomodoroStore.stateFlow(context).collectAsState()
@@ -471,6 +486,14 @@ fun PomodoroScreen(
             }
         }
 
+        // --- Last 7 Days Focus & To-Do Summary Card ---
+        item {
+            WeeklyProductivityCard(
+                summary = weeklySummary,
+                accentColor = PomodoroMode.FOCUS.color
+            )
+        }
+
         // --- Today's Sessions History ---
         if (todayRecords.isNotEmpty()) {
             item {
@@ -817,6 +840,106 @@ private fun DurationStepperSection(
                     modifier = Modifier.weight(1f)
                 )
             }
+        }
+    }
+}
+
+/**
+ * 近 7 日專注時長迷你長條圖與待辦完成摘要卡片
+ */
+@Composable
+private fun WeeklyProductivityCard(
+    summary: WeeklyProductivitySummary,
+    accentColor: Color
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+        ),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "📊 近 7 日專注與完成",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${WeeklyStatsLogic.formatHoursMinutes(summary.totalFocusMinutes)} · ${summary.activeDaysCount}/7 天",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(74.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                val maxVal = summary.maxDayMinutes.coerceAtLeast(1)
+                summary.days.forEach { day ->
+                    val fraction = if (day.focusMinutes <= 0) {
+                        0.08f
+                    } else {
+                        (day.focusMinutes.toFloat() / maxVal.toFloat()).coerceIn(0.18f, 1f)
+                    }
+                    val barColor = when {
+                        day.focusMinutes <= 0 -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                        day.isToday -> accentColor
+                        else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Bottom
+                    ) {
+                        if (day.focusMinutes > 0) {
+                            Text(
+                                text = "${day.focusMinutes}m",
+                                fontSize = 9.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.62f)
+                                .fillMaxHeight(fraction * 0.68f)
+                                .background(barColor, RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (day.isToday) "今" else day.shortLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
+                            color = if (day.isToday) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "共完成 ${summary.totalSessions} 顆番茄 ｜ 近 7 日完成 ${summary.completedToDosLast7Days} 項待辦（待完成 ${summary.activeToDosCount} 項）",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

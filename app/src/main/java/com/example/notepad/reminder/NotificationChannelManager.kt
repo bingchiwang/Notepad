@@ -37,6 +37,7 @@ object NotificationChannelManager {
     const val TEST_NOTIFICATION_ID = 900_003
     const val POMODORO_ONGOING_NOTIFICATION_ID = 900_010
     const val POMODORO_COMPLETE_NOTIFICATION_ID = 900_011
+    const val CLASS_REMINDER_NOTIFICATION_ID = 900_012
 
     private const val REQUEST_CODE_GROUP_SUMMARY = 900_101
     private const val REQUEST_CODE_TEST_TAP = 900_102

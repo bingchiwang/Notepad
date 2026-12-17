@@ -24,6 +24,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notes
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
@@ -49,6 +51,9 @@ import com.example.notepad.data.local.entity.TimetableSemester
 import com.example.notepad.data.local.entity.TimetableSlot
 import com.example.notepad.data.local.entity.TimetableState
 import com.example.notepad.data.preferences.TimetablePreferences
+import com.example.notepad.reminder.TimetableReminderLogic
+import com.example.notepad.reminder.TimetableReminderScheduler
+import com.example.notepad.reminder.TimetableReminderSettings
 import com.example.notepad.ui.components.AppButtonThemeDefaults
 import com.example.notepad.ui.components.ColorPickerRow
 import com.example.notepad.ui.components.ConfirmDeleteDialog
@@ -118,6 +123,10 @@ fun TimetableScreen(
         gridBorderColor
     }
     val surfaceColor = MaterialTheme.colorScheme.surface
+    var showClassReminderDialog by remember { mutableStateOf(false) }
+    var classReminderSettings by remember {
+        mutableStateOf(TimetableReminderScheduler.readSettings(context))
+    }
 
     fun handleAddRow() {
         if (!isEditMode) return
@@ -140,6 +149,93 @@ fun TimetableScreen(
                 showFeedback(context, "新增列失敗: ${e.localizedMessage ?: "發生錯誤"}")
             }
         }
+    }
+
+    if (showClassReminderDialog) {
+        var enabledDraft by remember(showClassReminderDialog) { mutableStateOf(classReminderSettings.enabled) }
+        var leadDraft by remember(showClassReminderDialog) { mutableIntStateOf(classReminderSettings.leadMinutes) }
+        val nextPreview = remember(activeSemester, leadDraft, enabledDraft) {
+            if (!enabledDraft) null else TimetableReminderLogic.findNextClassOccurrence(
+                semester = activeSemester,
+                leadMinutes = leadDraft,
+                nowMillis = System.currentTimeMillis()
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { showClassReminderDialog = false },
+            title = { Text("課表課前自動提醒", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("啟用上課前提醒", style = MaterialTheme.typography.bodyMedium)
+                        Switch(checked = enabledDraft, onCheckedChange = { enabledDraft = it })
+                    }
+                    Text(
+                        text = "提前提醒時間（連續多節同課僅於首節前提醒一次，勿擾時段自動靜音）：",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TimetableReminderSettings.PRESET_LEAD_MINUTES.forEach { mins ->
+                            FilterChip(
+                                selected = leadDraft == mins,
+                                onClick = { leadDraft = mins },
+                                enabled = enabledDraft,
+                                label = { Text("${mins}分", style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    if (enabledDraft) {
+                        val previewText = nextPreview?.let {
+                            "下一堂排程：${TimetableReminderLogic.formatOccurrenceSummary(it)}"
+                        } ?: "目前學期尚無可解析時間的課程可排程"
+                        Text(
+                            text = previewText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    colors = AppButtonThemeDefaults.filledColors(),
+                    border = AppButtonThemeDefaults.filledBorder(),
+                    onClick = {
+                        val saved = TimetableReminderScheduler.saveSettings(
+                            context,
+                            TimetableReminderSettings(enabled = enabledDraft, leadMinutes = leadDraft)
+                        )
+                        classReminderSettings = saved
+                        showClassReminderDialog = false
+                        coroutineScope.launch {
+                            val next = TimetableReminderScheduler.syncSchedule(context)
+                            val msg = when {
+                                !saved.enabled -> "已關閉課表課前提醒"
+                                next != null -> "已開啟課前 ${saved.leadMinutes} 分鐘提醒（下次：${next.courseName}）"
+                                else -> "已開啟課前提醒（尚無待排程課程）"
+                            }
+                            showFeedback(context, msg)
+                        }
+                    }
+                ) {
+                    Text("儲存")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClassReminderDialog = false }) {
+                    Text("取消")
+                }
+            }
+        )
     }
 
     Column(
@@ -337,7 +433,31 @@ fun TimetableScreen(
                 }
             }
 
-            // 右側：檢視／編輯切換按鈕（未按編輯鍵時課表為唯讀鎖定狀態）
+            // 右側：課前提醒設定鈕 + 檢視／編輯切換按鈕（未按編輯鍵時課表為唯讀鎖定狀態）
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                IconButton(
+                    onClick = { showClassReminderDialog = true },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = if (classReminderSettings.enabled) {
+                            Icons.Default.NotificationsActive
+                        } else {
+                            Icons.Default.NotificationsNone
+                        },
+                        contentDescription = "課前提醒設定",
+                        tint = if (classReminderSettings.enabled) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
             if (isEditMode) {
                 Button(
                     onClick = {
@@ -374,6 +494,7 @@ fun TimetableScreen(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("編輯", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 }
+            }
             }
         }
 
