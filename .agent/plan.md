@@ -523,6 +523,18 @@
   - 五大桌面小工具於 `1%..99%` 皆呈現一致的淺／深色三層霧面磨砂質感，`0%` 全透明、`100%` 全不透明，文字與按鈕維持 100% 不透明，且誠實標示 Android 平台無即時桌布模糊限制
   - `./gradlew test build`（146 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_48_BackupAndAttachmentSync: 升級同步與備份（本機 ZIP 全機備份還原、Google Drive 記事圖片增量同步、小工具全域透明度同步，`v1.29.0`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 新增 `NoteAttachmentFileStore.kt`（純 JVM 單層安全檔名檢核、原子寫入、安全刪除，開放 `NoteImageStorage.resolveImageDir`）與共用 `SyncDocumentMapper.kt`（供雲端同步與本機備份共用全部實體／設定映射，維持 Room v8 無需 Migration）。
+  - 擴充 `CloudRemoteDataSource.kt`（預設相容之二進位附件介面）、`SyncPreferences.kt`（`resolveGoogleDriveAttachmentPrefix`）與 `GoogleDriveRemoteDataSource.kt`（分頁列舉、位元組安全 `okio.Buffer` `multipart/related` 上傳、下載、刪除與帳號隔離 `fileId` 快取）。
+  - 升級 `CloudSyncManager.kt`：以 `imageFileNames` 同步記事圖片（先傳圖再寫快照、先載圖再寫 DB）、向下相容舊版快照並於 `NO_OP` 自動補傳、僅清理本次同步明確移除且無其他記事引用的本機／遠端孤兒圖檔；於 `SETTINGS_global` 同步 `widgetGlobalOpacityPercent`（並串接 `MainActivity`、`AppNavigation` 與 `WidgetAppearanceConfigureActivity`）。
+  - 新增 `LocalBackupManager.kt` 與 `BackupRestoreConfirmDialog`（整合至 `AppSettingsDialog`「`雲端同步與本機備份`」與 `AppNavigation` SAF 啟動器）：支援匯出 `DayFlow_Backup_YYYYMMDD_HHmm.zip`（`manifest.json`、`snapshot.json`、`images/*`）、防 ZIP-Slip 與大小上限驗證、摘要預覽與「合併還原（LWW，推薦）」／「完整覆蓋還原（寫入刪除墓碑防雲端誤復原）」；還原後自動重排鬧鐘／每日摘要、清理未引用舊圖檔並刷新全部小工具。
+  - 新增 `LocalBackupManagerTest.kt`（4 項）並擴充 `CloudSyncManagerTest.kt`（6 → 8 項）與 `GoogleDriveRemoteDataSourceTest.kt`（2 → 3 項）；全專案達 **28 套件、153 項單元測試** 0 失敗、0 Lint Error（新增檔案 0 Lint 警告）。
+- **驗收標準 (Acceptance Criteria):**
+  - 記事圖片與小工具全域透明度可跨裝置同步（舊版快照向下相容且不殘留孤兒圖檔），本機 ZIP 備份可安全匯出並透過二次確認完成合併或覆蓋還原
+  - `./gradlew test build`（153 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

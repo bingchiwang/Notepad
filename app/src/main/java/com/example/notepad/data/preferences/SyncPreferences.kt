@@ -73,6 +73,20 @@ data class SyncSettings(
     }
 
     /**
+     * 取得 Google 雲端硬碟 AppData 資料夾內記事圖片附件檔名前綴（與同步 JSON 及不同空間代號區隔）
+     */
+    fun resolveGoogleDriveAttachmentPrefix(): String {
+        val sanitized = googleDriveSpaceKey.trim()
+            .replace(Regex("[^A-Za-z0-9_-]"), "_")
+            .take(32)
+        return if (sanitized.isBlank()) {
+            "dayflow_att_"
+        } else {
+            "dayflow_att_${sanitized}_"
+        }
+    }
+
+    /**
      * 檢查是否已於介面設定手動 Firebase 專案連線參數
      */
     fun hasManualFirebaseConfig(): Boolean {

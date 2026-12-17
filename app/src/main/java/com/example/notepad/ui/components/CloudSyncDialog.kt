@@ -1,5 +1,7 @@
 package com.example.notepad.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.example.notepad.data.sync.BackupPreview
+import com.example.notepad.data.sync.BackupRestoreMode
 import com.example.notepad.data.sync.CloudSyncUiState
 import com.example.notepad.ui.theme.LocalCustomButtonColors
 
@@ -217,7 +221,7 @@ fun CloudSyncDialog(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "資料將安全儲存在 Google 雲端硬碟專用隱藏空間（appDataFolder），登入同一帳號即可跨手機同步。",
+                                    text = "資料（含記事圖片附件與小工具全域透明度）將安全儲存在 Google 雲端硬碟專用隱藏空間（appDataFolder），登入同一帳號即可跨手機同步。",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -333,6 +337,205 @@ fun CloudSyncDialog(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * 本機 ZIP 備份還原二次確認對話框（顯示備份實際筆數並提供「合併還原」與「完整覆蓋還原」選項）
+ */
+@Composable
+fun BackupRestoreConfirmDialog(
+    preview: BackupPreview,
+    isRestoring: Boolean,
+    onConfirm: (BackupRestoreMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedMode by remember { mutableStateOf(BackupRestoreMode.MERGE) }
+    val manifest = preview.manifest
+    val createdText = if (manifest.createdAt > 0L) {
+        DateFormatter.formatDateTime(manifest.createdAt)
+    } else {
+        "未知時間"
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isRestoring) onDismiss() },
+        title = {
+            Text(
+                text = "確認還原本機備份",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "備份時間：$createdText",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "記事 ${manifest.notesCount} 篇（分類 ${manifest.categoriesCount}）｜圖片 ${manifest.imagesCount} 張",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "待辦 ${manifest.todosCount} 筆｜提醒 ${manifest.remindersCount} 筆｜行程 ${manifest.timeBlocksCount} 筆｜番茄鐘 ${manifest.pomodorosCount} 筆",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        val extraFlags = buildList {
+                            if (manifest.hasTimetable) add("多學期課表")
+                            if (manifest.hasSettings) add("外觀與通知設定")
+                            manifest.widgetGlobalOpacityPercent?.let { add("小工具不透明度 $it%") }
+                        }
+                        if (extraFlags.isNotEmpty()) {
+                            Text(
+                                text = "包含：${extraFlags.joinToString("、")}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                if (preview.missingImageNames.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "提醒：此備份檔有 ${preview.missingImageNames.size} 張記事參考圖片未附於 ZIP 內，還原後將自動略過該缺失路徑。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+
+                BackupRestoreModeOption(
+                    title = "合併還原（推薦）",
+                    subtitle = "保留目前不重複資料；相同項目以較新修改時間為準。",
+                    selected = selectedMode == BackupRestoreMode.MERGE,
+                    enabled = !isRestoring,
+                    onClick = { selectedMode = BackupRestoreMode.MERGE }
+                )
+
+                BackupRestoreModeOption(
+                    title = "完整覆蓋還原",
+                    subtitle = "清空目前本機所有資料與舊圖檔後，完全還原為此備份內容。",
+                    selected = selectedMode == BackupRestoreMode.REPLACE,
+                    isDestructive = true,
+                    enabled = !isRestoring,
+                    onClick = { selectedMode = BackupRestoreMode.REPLACE }
+                )
+
+                if (selectedMode == BackupRestoreMode.REPLACE) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "警告：完整覆蓋將刪除未包含於此備份中的本機資料，且下次雲端同步亦會將刪除結果套用至 Google 雲端硬碟。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(selectedMode) },
+                enabled = !isRestoring,
+                colors = if (selectedMode == BackupRestoreMode.REPLACE) {
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                } else {
+                    AppButtonThemeDefaults.filledColors()
+                }
+            ) {
+                if (isRestoring) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("還原中...")
+                } else {
+                    Text(if (selectedMode == BackupRestoreMode.REPLACE) "確認覆蓋還原" else "確認合併還原")
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isRestoring
+            ) {
+                Text("取消")
+            }
+        }
+    )
+}
+
+@Composable
+private fun BackupRestoreModeOption(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    enabled: Boolean,
+    isDestructive: Boolean = false,
+    onClick: () -> Unit
+) {
+    val accent = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) accent.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 0.8.dp,
+            color = if (selected) accent else MaterialTheme.colorScheme.outlineVariant
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            RadioButton(
+                selected = selected,
+                onClick = if (enabled) onClick else null
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (selected && isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

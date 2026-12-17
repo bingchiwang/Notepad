@@ -1,5 +1,6 @@
 package com.example.notepad.data.sync
 
+import com.example.notepad.data.local.NoteAttachmentFileStore
 import com.example.notepad.data.local.dao.CategoryDao
 import com.example.notepad.data.local.dao.NoteDao
 import com.example.notepad.data.local.dao.PomodoroDao
@@ -45,6 +46,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -464,11 +466,135 @@ class CloudSyncManagerTest {
         }
     }
 
+    @Test
+    fun `note image attachments sync across devices, preserve legacy snapshots, and clean up orphans`() = runTest {
+        val remote = FakeCloudRemoteDataSource(supportsBinaryFiles = true)
+        val deviceA = createDevice("imgA", remote, initialOnline = true, sharedAccountId = "acc-img", withAttachmentStore = true)
+        val deviceB = createDevice("imgB", remote, initialOnline = true, sharedAccountId = "acc-img", withAttachmentStore = true)
+        try {
+            val imgBytes1 = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0x00, 0x99.toByte(), 0x7A)
+            val imgBytes2 = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0x01, 0x42, 0xD9.toByte())
+            val pathA1 = deviceA.attachmentStore!!.writeBytesAtomically("note_img_a1.jpg", imgBytes1)!!
+            val pathA2 = deviceA.attachmentStore.writeBytesAtomically("note_img_a2.jpg", imgBytes2)!!
+
+            deviceA.noteRepository.insertNote(
+                Note(
+                    title = "含圖記事",
+                    content = "兩張圖",
+                    imagePaths = listOf(pathA1, pathA2),
+                    syncId = "note-img-1",
+                    updatedAt = 1000L
+                )
+            )
+            // 第二篇記事也引用 note_img_a2.jpg，驗證刪除第一篇時不會誤刪共用圖檔
+            deviceA.noteRepository.insertNote(
+                Note(
+                    title = "共用圖記事",
+                    content = "第二張圖",
+                    imagePaths = listOf(pathA2),
+                    syncId = "note-img-2",
+                    updatedAt = 1000L
+                )
+            )
+
+            val resA = deviceA.syncManager.syncNow()
+            assertTrue(resA.succeeded)
+            assertEquals(2, resA.uploadedImagesCount)
+            assertEquals(setOf("note_img_a1.jpg", "note_img_a2.jpg"), remote.getBinaryNames("acc-img"))
+
+            // 裝置 B 下載記事與原始圖片位元組
+            val resB = deviceB.syncManager.syncNow()
+            assertTrue(resB.succeeded)
+            assertEquals(2, resB.downloadedImagesCount)
+            val note1OnB = deviceB.noteDao.getNoteBySyncIdOnce("note-img-1")!!
+            assertEquals(2, note1OnB.imagePaths.size)
+            assertArrayEquals(imgBytes1, File(note1OnB.imagePaths[0]).readBytes())
+            assertArrayEquals(imgBytes2, File(note1OnB.imagePaths[1]).readBytes())
+
+            // 裝置 B 永久刪除第一篇記事 -> 同步後應移除 note_img_a1.jpg（本機＋遠端），保留仍被引用的 note_img_a2.jpg
+            deviceB.noteRepository.permanentlyDeleteNote(note1OnB, deletedAt = 2000L)
+            val resBDel = deviceB.syncManager.syncNow()
+            assertTrue(resBDel.succeeded)
+            assertEquals(setOf("note_img_a2.jpg"), remote.getBinaryNames("acc-img"))
+
+            val resADel = deviceA.syncManager.syncNow()
+            assertTrue(resADel.succeeded)
+            assertNull(deviceA.noteDao.getNoteBySyncIdOnce("note-img-1"))
+            assertFalse(deviceA.attachmentStore.exists("note_img_a1.jpg"))
+            assertTrue(deviceA.attachmentStore.exists("note_img_a2.jpg"))
+
+            // 舊版雲端快照（不含 imageFileNames 鍵）：保留本機既有圖片並於 NO_OP 自動補傳
+            val legacyBytes = byteArrayOf(0x10, 0x20, 0x30)
+            val legacyPath = deviceA.attachmentStore.writeBytesAtomically("note_img_legacy.jpg", legacyBytes)!!
+            deviceA.noteDao.insertNote(
+                Note(
+                    title = "舊版記事",
+                    content = "v1.28.1",
+                    imagePaths = listOf(legacyPath),
+                    syncId = "note-legacy",
+                    updatedAt = 3000L,
+                    syncStatus = SyncStatus.SYNCED
+                )
+            )
+            remote.putRawDoc(
+                "acc-img",
+                CloudSyncDocument(
+                    entityType = SyncEntityType.NOTE,
+                    syncId = "note-legacy",
+                    updatedAt = 3000L,
+                    isDeleted = false,
+                    payload = mapOf("title" to "舊版記事", "content" to "v1.28.1")
+                )
+            )
+            val resUpgrade = deviceA.syncManager.syncNow()
+            assertTrue(resUpgrade.succeeded)
+            assertTrue("note_img_legacy.jpg" in remote.getBinaryNames("acc-img"))
+            assertTrue(deviceA.attachmentStore.exists("note_img_legacy.jpg"))
+        } finally {
+            deviceA.close()
+            deviceB.close()
+        }
+    }
+
+    @Test
+    fun `global widget opacity syncs across devices and ignores absent field in legacy snapshots`() = runTest {
+        val remote = FakeCloudRemoteDataSource()
+        val deviceA = createDevice("opA", remote, initialOnline = true, sharedAccountId = "acc-op")
+        val deviceB = createDevice("opB", remote, initialOnline = true, sharedAccountId = "acc-op")
+        try {
+            deviceA.widgetOpacityPercent = 65
+            deviceA.syncPreferences.markSettingsPending(updatedAt = 5000L)
+            assertTrue(deviceA.syncManager.syncNow().succeeded)
+
+            assertTrue(deviceB.syncManager.syncNow().succeeded)
+            assertEquals(65, deviceB.widgetOpacityPercent)
+
+            // 遠端若為不含 widgetGlobalOpacityPercent 的舊版設定快照（即使 updatedAt 較新），不應覆蓋本機 65%
+            remote.putRawDoc(
+                "acc-op",
+                CloudSyncDocument(
+                    entityType = SyncEntityType.SETTINGS,
+                    syncId = "global",
+                    updatedAt = 6000L,
+                    isDeleted = false,
+                    payload = mapOf("themeMode" to "DARK")
+                )
+            )
+            assertTrue(deviceB.syncManager.syncNow().succeeded)
+            assertEquals(ThemeMode.DARK, deviceB.themePreferences.personalizationFlow.first().themeMode)
+            assertEquals(65, deviceB.widgetOpacityPercent)
+        } finally {
+            deviceA.close()
+            deviceB.close()
+        }
+    }
+
     private suspend fun TestScope.createDevice(
         name: String,
         remote: FakeCloudRemoteDataSource,
         initialOnline: Boolean,
-        sharedAccountId: String = "acc-$name"
+        sharedAccountId: String = "acc-$name",
+        withAttachmentStore: Boolean = false
     ): TestDeviceHarness {
         val dir = tempFolder.newFolder(name)
         val storeScope = CoroutineScope(Job() + UnconfinedTestDispatcher(testScheduler))
@@ -503,6 +629,11 @@ class CloudSyncManagerTest {
 
         val noteRepo = NoteRepository(noteDao, categoryDao, tombstoneDao)
         val taskRepo = TaskRepository(toDoDao, reminderDao, timeBlockDao, pomodoroDao, tombstoneDao)
+        val attachmentStore = if (withAttachmentStore) {
+            NoteAttachmentFileStore(File(dir, "note_images"))
+        } else {
+            null
+        }
 
         return TestDeviceHarness(
             storeScope = storeScope,
@@ -520,7 +651,8 @@ class CloudSyncManagerTest {
             networkObserver = networkObserver,
             remoteDataSource = remote,
             noteRepository = noteRepo,
-            taskRepository = taskRepo
+            taskRepository = taskRepo,
+            attachmentStore = attachmentStore
         )
     }
 
@@ -540,8 +672,10 @@ class CloudSyncManagerTest {
         val networkObserver: FakeNetworkObserver,
         val remoteDataSource: FakeCloudRemoteDataSource,
         val noteRepository: NoteRepository,
-        val taskRepository: TaskRepository
+        val taskRepository: TaskRepository,
+        val attachmentStore: NoteAttachmentFileStore? = null
     ) {
+        var widgetOpacityPercent: Int = 100
         val syncManager: CloudSyncManager = createManager()
 
         fun createManager(
@@ -561,7 +695,10 @@ class CloudSyncManagerTest {
                 networkObserver = networkObserver,
                 remoteDataSource = remoteDataSource,
                 onReminderSyncedFromCloud = onReminderSyncedFromCloud,
-                timetablePreferences = timetablePreferences
+                timetablePreferences = timetablePreferences,
+                attachmentStore = attachmentStore,
+                getGlobalWidgetOpacityPercent = { widgetOpacityPercent },
+                onApplyGlobalWidgetOpacityPercent = { widgetOpacityPercent = it }
             )
         }
 
@@ -582,8 +719,11 @@ private class FakeNetworkObserver(initialOnline: Boolean) : NetworkConnectivityO
     }
 }
 
-private class FakeCloudRemoteDataSource : CloudRemoteDataSource {
+internal class FakeCloudRemoteDataSource(
+    private val supportsBinaryFiles: Boolean = false
+) : CloudRemoteDataSource {
     private val storage = ConcurrentHashMap<String, MutableMap<String, CloudSyncDocument>>()
+    private val binaryStorage = ConcurrentHashMap<String, MutableMap<String, ByteArray>>()
     var shouldThrowOnNextSync: Boolean = false
 
     override fun isConfigured(settings: SyncSettings): Boolean =
@@ -615,11 +755,52 @@ private class FakeCloudRemoteDataSource : CloudRemoteDataSource {
         }
     }
 
+    override suspend fun listBinaryFiles(accountId: String, settings: SyncSettings): Set<String>? {
+        if (!supportsBinaryFiles) return null
+        return binaryStorage[accountId]?.keys?.toSet() ?: emptySet()
+    }
+
+    override suspend fun uploadBinaryFile(
+        accountId: String,
+        settings: SyncSettings,
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray
+    ) {
+        if (!supportsBinaryFiles) return
+        binaryStorage.getOrPut(accountId) { ConcurrentHashMap() }[fileName] = bytes.copyOf()
+    }
+
+    override suspend fun downloadBinaryFile(
+        accountId: String,
+        settings: SyncSettings,
+        fileName: String
+    ): ByteArray? {
+        if (!supportsBinaryFiles) return null
+        return binaryStorage[accountId]?.get(fileName)?.copyOf()
+    }
+
+    override suspend fun deleteBinaryFile(
+        accountId: String,
+        settings: SyncSettings,
+        fileName: String
+    ) {
+        if (!supportsBinaryFiles) return
+        binaryStorage[accountId]?.remove(fileName)
+    }
+
     fun getAccountDocs(accountId: String): List<CloudSyncDocument> =
         storage[accountId]?.values?.toList() ?: emptyList()
+
+    fun getBinaryNames(accountId: String): Set<String> =
+        binaryStorage[accountId]?.keys?.toSet() ?: emptySet()
+
+    fun putRawDoc(accountId: String, doc: CloudSyncDocument) {
+        storage.getOrPut(accountId) { ConcurrentHashMap() }[doc.documentId] = doc
+    }
 }
 
-private class InMemoryNoteDao : NoteDao {
+internal class InMemoryNoteDao : NoteDao {
     private val flow = MutableStateFlow<List<Note>>(emptyList())
     private var nextId = 1
 
@@ -689,7 +870,7 @@ private class InMemoryNoteDao : NoteDao {
     }
 }
 
-private class InMemoryCategoryDao : CategoryDao {
+internal class InMemoryCategoryDao : CategoryDao {
     private val flow = MutableStateFlow<List<Category>>(emptyList())
     private var nextId = 1
 
@@ -734,7 +915,7 @@ private class InMemoryCategoryDao : CategoryDao {
     }
 }
 
-private class InMemoryToDoDao : ToDoDao {
+internal class InMemoryToDoDao : ToDoDao {
     private val flow = MutableStateFlow<List<ToDo>>(emptyList())
     private var nextId = 1
 
@@ -777,7 +958,7 @@ private class InMemoryToDoDao : ToDoDao {
     }
 }
 
-private class InMemoryReminderDao : ReminderDao {
+internal class InMemoryReminderDao : ReminderDao {
     private val flow = MutableStateFlow<List<Reminder>>(emptyList())
     private var nextId = 1
 
@@ -829,7 +1010,7 @@ private class InMemoryReminderDao : ReminderDao {
     }
 }
 
-private class InMemoryTimeBlockDao : TimeBlockDao {
+internal class InMemoryTimeBlockDao : TimeBlockDao {
     private val flow = MutableStateFlow<List<TimeBlock>>(emptyList())
     private var nextId = 1
 
@@ -866,7 +1047,7 @@ private class InMemoryTimeBlockDao : TimeBlockDao {
     }
 }
 
-private class InMemoryPomodoroDao : PomodoroDao {
+internal class InMemoryPomodoroDao : PomodoroDao {
     private val flow = MutableStateFlow<List<PomodoroRecord>>(emptyList())
     private var nextId = 1
 
@@ -894,7 +1075,7 @@ private class InMemoryPomodoroDao : PomodoroDao {
     }
 }
 
-private class InMemoryTombstoneDao : SyncTombstoneDao {
+internal class InMemoryTombstoneDao : SyncTombstoneDao {
     private val flow = MutableStateFlow<List<SyncTombstone>>(emptyList())
     private var nextId = 1
 

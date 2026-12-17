@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Sync
@@ -142,7 +144,10 @@ fun AppSettingsDialog(
     onWidgetOpacityCommitted: (Int) -> Unit = {},
     onShowTimetableTabChanged: (Boolean) -> Unit = {},
     onNavTabOrderChanged: (List<MainNavTab>) -> Unit = {},
-    onResetNavBarDefaults: () -> Unit = {}
+    onResetNavBarDefaults: () -> Unit = {},
+    isBackupBusy: Boolean = false,
+    onExportBackup: () -> Unit = {},
+    onImportBackup: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1694,11 +1699,12 @@ fun AppSettingsDialog(
                     } else {
                         MaterialTheme.colorScheme.error
                     },
-                    title = "Google 雲端硬碟同步",
+                    title = "雲端同步與本機備份",
                     summary = cloudSyncSummary,
                     expanded = expandedCategory == SettingsCategory.CLOUD_SYNC,
                     onToggle = { toggleCategory(SettingsCategory.CLOUD_SYNC) }
                 ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
@@ -1747,7 +1753,7 @@ fun AppSettingsDialog(
                             ) {
                                 Button(
                                     onClick = onSyncNow,
-                                    enabled = !syncUiState.isSyncing,
+                                    enabled = !syncUiState.isSyncing && !isBackupBusy,
                                     colors = AppButtonThemeDefaults.filledColors(),
                                     border = AppButtonThemeDefaults.filledBorder(),
                                     modifier = Modifier.weight(1f),
@@ -1774,6 +1780,7 @@ fun AppSettingsDialog(
 
                                 OutlinedButton(
                                     onClick = onOpenCloudSyncSettings,
+                                    enabled = !isBackupBusy,
                                     modifier = Modifier.weight(1f),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
@@ -1781,6 +1788,74 @@ fun AppSettingsDialog(
                                 }
                             }
                         }
+                    }
+
+                    // 本機離線 ZIP 備份與還原（零額外權限，透過系統 SAF 儲存與選取）
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "本機離線備份與還原（ZIP）",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "打包全部記事（含圖片附件）、待辦、提醒、課表、時間規劃、番茄鐘與外觀設定（含小工具透明度）；還原前會顯示摘要並可選擇合併或覆蓋。",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilledTonalButton(
+                                    onClick = onExportBackup,
+                                    enabled = !isBackupBusy && !syncUiState.isSyncing,
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    if (isBackupBusy) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(14.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("處理中...", style = MaterialTheme.typography.labelMedium)
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.SaveAlt,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("匯出備份", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+
+                                OutlinedButton(
+                                    onClick = onImportBackup,
+                                    enabled = !isBackupBusy && !syncUiState.isSyncing,
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.FolderOpen,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("匯入還原", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    }
                     }
                 }
 

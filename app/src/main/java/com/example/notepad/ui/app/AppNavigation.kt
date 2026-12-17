@@ -1,6 +1,7 @@
 package com.example.notepad.ui.app
 
 import android.app.Activity
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,12 +50,15 @@ import com.example.notepad.data.preferences.ThemePreferences
 import com.example.notepad.data.preferences.TimetablePreferences
 import com.example.notepad.data.repository.NoteRepository
 import com.example.notepad.data.repository.TaskRepository
+import com.example.notepad.data.sync.BackupPreview
 import com.example.notepad.data.sync.CloudSyncManager
 import com.example.notepad.data.sync.GoogleDriveAuthHelper
 import com.example.notepad.data.sync.GoogleDriveAuthStartResult
+import com.example.notepad.data.sync.LocalBackupManager
 import com.example.notepad.reminder.NotificationExperienceLogic
 import com.example.notepad.reminder.ReminderScheduler
 import com.example.notepad.ui.components.AppSettingsDialog
+import com.example.notepad.ui.components.BackupRestoreConfirmDialog
 import com.example.notepad.ui.components.CloudSyncDialog
 import com.example.notepad.ui.components.showFeedback
 import com.example.notepad.ui.screens.CalendarScreen
@@ -73,7 +77,9 @@ import com.example.notepad.widget.WidgetAppearanceHelper
 import com.example.notepad.widget.WidgetAppearancePreferences
 import com.example.notepad.widget.WidgetDeepLink
 import com.example.notepad.widget.WidgetOpacityLogic
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 應用程式全局導航架構（遵循操作規範 1、6 & 系統欄安全防護）
@@ -94,6 +100,7 @@ fun AppNavigation(
     cloudSyncManager: CloudSyncManager,
     googleDriveAuthHelper: GoogleDriveAuthHelper,
     modifier: Modifier = Modifier,
+    localBackupManager: LocalBackupManager? = null,
     pendingWidgetDeepLink: WidgetDeepLink? = null,
     onConsumeWidgetDeepLink: () -> Unit = {}
 ) {
@@ -111,6 +118,62 @@ fun AppNavigation(
     val syncUiState by cloudSyncManager.uiState.collectAsState()
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showCloudSyncDialog by remember { mutableStateOf(false) }
+    var isBackupBusy by remember { mutableStateOf(false) }
+    var pendingRestoreTarget by remember { mutableStateOf<Pair<Uri, BackupPreview>?>(null) }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip")
+    ) { targetUri ->
+        val manager = localBackupManager ?: return@rememberLauncherForActivityResult
+        if (targetUri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            isBackupBusy = true
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val stream = context.contentResolver.openOutputStream(targetUri)
+                        ?: return@withContext null
+                    stream.use { manager.exportBackup(it) }
+                }
+                if (result == null) {
+                    showFeedback(context, "匯出備份失敗：無法開啟目標檔案")
+                } else {
+                    showFeedback(context, result.message)
+                }
+            } catch (e: Exception) {
+                showFeedback(context, "匯出備份失敗：${e.localizedMessage ?: "發生錯誤"}")
+            } finally {
+                isBackupBusy = false
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { sourceUri ->
+        val manager = localBackupManager ?: return@rememberLauncherForActivityResult
+        if (sourceUri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            isBackupBusy = true
+            try {
+                val inspectResult = withContext(Dispatchers.IO) {
+                    val stream = context.contentResolver.openInputStream(sourceUri)
+                        ?: return@withContext Result.failure<BackupPreview>(IllegalStateException("無法讀取所選檔案"))
+                    stream.use { manager.inspectBackup(it) }
+                }
+                inspectResult
+                    .onSuccess { preview ->
+                        pendingRestoreTarget = sourceUri to preview
+                    }
+                    .onFailure { err ->
+                        showFeedback(context, "無法讀取備份檔：${err.localizedMessage ?: "格式不正確"}")
+                    }
+            } catch (e: Exception) {
+                showFeedback(context, "無法讀取備份檔：${e.localizedMessage ?: "發生錯誤"}")
+            } finally {
+                isBackupBusy = false
+            }
+        }
+    }
 
     fun updatePersonalization(feedbackText: String, action: suspend () -> Unit) {
         coroutineScope.launch {
@@ -572,6 +635,9 @@ fun AppNavigation(
         var widgetOpacityPercent by remember {
             mutableIntStateOf(WidgetAppearancePreferences(context).getGlobalOpacityPercent())
         }
+        LaunchedEffect(syncUiState.syncSettings.settingsUpdatedAt) {
+            widgetOpacityPercent = WidgetAppearancePreferences(context).getGlobalOpacityPercent()
+        }
 
         AppSettingsDialog(
             personalization = personalization,
@@ -590,6 +656,10 @@ fun AppNavigation(
             onWidgetOpacityCommitted = { committedPercent ->
                 widgetOpacityPercent = committedPercent
                 WidgetAppearanceHelper.updateAllWidgetsOpacity(context, committedPercent)
+                coroutineScope.launch {
+                    syncPreferences.markSettingsPending()
+                    cloudSyncManager.requestSyncOnDataChanged()
+                }
                 showFeedback(
                     context,
                     "已將全部桌面小工具背景不透明度設為 ${WidgetOpacityLogic.formatSummary(committedPercent)}"
@@ -737,6 +807,23 @@ fun AppNavigation(
                 showSettingsDialog = false
                 showCloudSyncDialog = true
             },
+            isBackupBusy = isBackupBusy,
+            onExportBackup = {
+                if (localBackupManager == null) {
+                    showFeedback(context, "本機備份服務尚未就緒")
+                } else {
+                    exportBackupLauncher.launch(LocalBackupManager.buildDefaultFileName())
+                }
+            },
+            onImportBackup = {
+                if (localBackupManager == null) {
+                    showFeedback(context, "本機備份服務尚未就緒")
+                } else {
+                    importBackupLauncher.launch(
+                        arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
+                    )
+                }
+            },
             onDismiss = { showSettingsDialog = false }
         )
     }
@@ -861,6 +948,53 @@ fun AppNavigation(
                 }
             },
             onDismiss = { showCloudSyncDialog = false }
+        )
+    }
+
+    pendingRestoreTarget?.let { (sourceUri, preview) ->
+        BackupRestoreConfirmDialog(
+            preview = preview,
+            isRestoring = isBackupBusy,
+            onDismiss = { pendingRestoreTarget = null },
+            onConfirm = { restoreMode ->
+                val manager = localBackupManager ?: run {
+                    pendingRestoreTarget = null
+                    return@BackupRestoreConfirmDialog
+                }
+                coroutineScope.launch {
+                    isBackupBusy = true
+                    try {
+                        val result = withContext(Dispatchers.IO) {
+                            val stream = context.contentResolver.openInputStream(sourceUri)
+                                ?: return@withContext null
+                            stream.use { manager.restoreBackup(it, mode = restoreMode) }
+                        }
+                        if (result == null) {
+                            showFeedback(context, "還原備份失敗：無法讀取所選檔案")
+                        } else {
+                            if (result.succeeded) {
+                                withContext(Dispatchers.IO) {
+                                    result.removedReminderIds.forEach { reminderId ->
+                                        ReminderScheduler.cancelReminder(context, reminderId)
+                                        ReminderScheduler.dismissNotification(context, reminderId)
+                                    }
+                                    ReminderScheduler.rescheduleUpcomingReminders(context)
+                                    val latestNotif = notificationPreferences.getSettingsOnce()
+                                    ReminderScheduler.syncDailyDigestSchedule(context, latestNotif)
+                                }
+                                WidgetAppearanceHelper.refreshAllWidgets(context)
+                                cloudSyncManager.requestSyncOnDataChanged()
+                                pendingRestoreTarget = null
+                            }
+                            showFeedback(context, result.message)
+                        }
+                    } catch (e: Exception) {
+                        showFeedback(context, "還原備份失敗：${e.localizedMessage ?: "發生錯誤"}")
+                    } finally {
+                        isBackupBusy = false
+                    }
+                }
+            }
         )
     }
 }

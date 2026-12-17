@@ -106,9 +106,11 @@
 4. **網路恢復自動上傳**：透過 `AndroidNetworkMonitor`（`ConnectivityManager.NetworkCallback`）偵測網路連線恢復，自動節流觸發 `CloudSyncManager.syncNow` 上傳排隊異動；雲端拉回提醒異動時透過 `onReminderSyncedFromCloud` 同步重整 `ReminderScheduler` 鬧鐘排程。
 5. **最後同步時間記錄**：同步成功後立即寫入 `SyncPreferences.lastSyncAt` 與狀態摘要，並將本機狀態重設為 `SYNCED` 與清除已推播的墓碑；若離線或發生錯誤，保留既有的成功同步時間不覆寫。
 6. **智慧合併與最新修改優先衝突解決（`SyncConflictResolver`）**：雙向比對 `updatedAt` 時間戳記（與刪除時間 `deletedAt`），以最新修改時間勝出（Last-Write-Wins）；若離線雙邊修改同一資料且本機於雲端刪除後仍有更新編輯，智慧保留本機修改並復原雲端版本。
+7. **記事圖片附件增量同步與小工具全域透明度同步（`NoteAttachmentFileStore` / `SyncDocumentMapper` / `GoogleDriveRemoteDataSource`）**：維持 Room v8 不變動 Schema；`NOTE` 文件以安全單層檔名 `imageFileNames` 同步，圖片原始位元組以 `okio.Buffer` 位元組安全 `multipart/related` 上傳至 `appDataFolder`（前綴 `dayflow_att_` 並隨 `spaceKey` 區隔，支援分頁列舉與帳號隔離 `fileId` 快取），上傳快照前先補傳缺失圖檔、寫入資料庫前先下載缺失圖檔；僅清理本機與本次同步明確移除且無其他存活記事引用之孤兒圖檔。`SETTINGS_global` 同步 `widgetGlobalOpacityPercent`（單一 `appWidgetId` 覆寫維持本機），向下相容缺欄之舊版快照並於 `NO_OP` 自動補傳既有本機圖片。
+8. **本機離線 ZIP 全機備份與還原（`LocalBackupManager` / `BackupRestoreConfirmDialog`）**：零新增第三方套件，透過系統 SAF 匯出與選取 `DayFlow_Backup_YYYYMMDD_HHmm.zip`（含 `manifest.json`、`snapshot.json` 與 `images/*`），執行期間與 `CloudSyncManager.withSyncLock` 互斥並以 Room `withTransaction` 保護；還原前以串流上限（`600` 筆／`200 MB`／單圖 `20 MB`）與路徑檢核防範 ZIP-Slip 與 ZIP 炸彈，顯示實際解析摘要後供選擇「合併還原（LWW，推薦）」或「完整覆蓋還原（寫入刪除墓碑防止雲端誤復原，需二次確認）」，完成後自動重排提醒與每日摘要、清理未引用舊圖檔並刷新全部小工具。
 
 ### 3.7 個人化設定管理與 WCAG 防重色演算法（`AppSettingsDialog` / `ColorContrastUtils` / `CalendarThemeResolver`）
-- **摺疊式六大設定分類架構（點擊分類後展開設定）**：`AppSettingsDialog` 將所有設定歸納為六大摺疊分類卡片（`主題與按鍵外觀`、`主介面導覽列`、`月曆與桌面小工具`、`全局字體大小`、`提醒與系統通知`、`Google 雲端硬碟同步`），預設全數收合並於標題列下方顯示目前設定摘要，點擊分類後才透過 `AnimatedVisibility` 展開細部選項。
+- **摺疊式六大設定分類架構（點擊分類後展開設定）**：`AppSettingsDialog` 將所有設定歸納為六大摺疊分類卡片（`主題與按鍵外觀`、`主介面導覽列`、`月曆與桌面小工具`、`全局字體大小`、`提醒與系統通知`、`雲端同步與本機備份`），預設全數收合並於標題列下方顯示目前設定摘要，點擊分類後才透過 `AnimatedVisibility` 展開細部選項。
 - **WCAG 2.1 相對明度與對比度公式**：
   - 對任意 RGB 色彩通道進行伽瑪線性化後計算相對明度 $L = 0.2126 R + 0.7152 G + 0.0722 B$，並以 $CR = \frac{\max(L_1, L_2) + 0.05}{\min(L_1, L_2) + 0.05}$ 計算對比度。
   - 當前景文字與背景色之對比度 $CR < 4.5$ 時，`ColorContrastUtils.ensureReadableTextColor` 自動將文字切換為高對比深墨色（`#121316`）或純白色（`#FFFFFF`）；當按鍵底色與卡片表面對比度 $CR < 1.6$ 時，自動啟用細邊框保護（`needsSubtleBorder`）。
@@ -162,7 +164,7 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **27 個測試類別、146 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **28 個測試類別、153 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -178,10 +180,10 @@
 12. `NotificationPreferencesTest`（1 項）：驗證通知總開關 DataStore 持久化。
 13. `NoteDraftPreferencesTest`（1 項）：驗證未儲存記事草稿（含 `imagePaths`）保存、讀取與清除。
 14. `SyncConflictResolverTest`（8 項）：驗證 LWW 雙向合併與刪除墓碑衝突決策。
-15. `CloudSyncManagerTest`（6 項）：驗證本地優先上傳、雲端下載合併、離線恢復補傳、回收桶狀態／子任務與多學期課表跨裝置雙向同步及個人化設定同步。
+15. `CloudSyncManagerTest`（8 項）：驗證本地優先上傳、雲端下載合併、離線恢復補傳、回收桶狀態／子任務與多學期課表跨裝置雙向同步、個人化設定與小工具全域透明度同步、記事圖片附件跨裝置增量同步、舊版快照相容自動補傳與孤兒圖檔清理。
 16. `TimetableLogicAndCodecTest`（10 項）：驗證預設 12 節課表、1～15 列動態增減與刪列課程自動遞補、一門課同日／跨日多選節次與群組同步編輯／衝突偵測／批次清除、多學期新增保留原學期／切換／重新命名／刪除保護與舊版單學期無損升級、自訂節數／時間編輯、課程新增檢核／清空／重設隔離、時間兩行拆行與星期索引、R8 安全 JSON／雲端 Payload 編解碼及 `TimetablePreferences` 持久化。
 17. `GoogleDriveSyncPayloadSerializerTest`（2 項）：驗證 Google 雲端硬碟快照 JSON 之 64 位元整數、空值、各實體與墓碑來回序列化與異常防護。
-18. `GoogleDriveRemoteDataSourceTest`（2 項）：驗證 Google Drive `appDataFolder` 建立與增量更新合併保留未異動文件及 HTTP 401 提示。
+18. `GoogleDriveRemoteDataSourceTest`（3 項）：驗證 Google Drive `appDataFolder` 建立與增量更新合併保留未異動文件、HTTP 401 提示，以及二進位圖片附件分頁列舉、非 UTF-8 原始位元組無損讀寫、`spaceKey` 前綴隔離與 404 安全刪除。
 19. `ColorContrastUtilsTest`（5 項）：驗證 WCAG 對比度計算、同色防隱形文字翻轉、Hex 解析、6 款月曆樣式對比度與星期日紅字保持。
 20. `ExampleUnitTest`（1 項）：驗證基礎測試框架運作。
 21. `QuickNoteWidgetLogicTest`（7 項）：驗證桌面記事小工具分類篩選編解碼、釘選與更新時間排序、分類遺失安全退回、空白標題／多行摘要格式化與新增／編輯深度連結解析。
@@ -191,6 +193,7 @@
 25. `TimetableWidgetLogicTest`（3 項）：驗證雙模式課表小工具整週 15 列網格與邊框色／WCAG 對比字色、今日課表篩選／週末預覽／空狀態、週一至週五循環切換及 `OpenTimetableTab` 深度連結解析。
 26. `ToDoDueDateLogicTest`（4 項）：驗證待辦截止日快捷選項平日／週末自動去重、不同時分正規化比對、含星期與相對倒數／明日警示／逾期狀態格式化及跨年年月邊界位移。
 27. `WidgetOpacityLogicTest`（3 項）：驗證桌面小工具不透明度 `0..100` 正規化與 `5%` 刻度對齊、外層與內層卡片 Alpha 分層換算、霧面磨砂紋理與高光邊框包絡曲線（`0%`/`100%` 歸零、端點淡入淡出、中段達峰值）、ARGB 替換與繁體中文等級摘要格式化。
+28. `LocalBackupManagerTest`（4 項）：驗證本機 ZIP 備份匯出與預覽（含略過遺失圖檔）、合併還原（LWW 與清除較舊未採用備份圖檔）、完整覆蓋還原（外鍵重建、寫入刪除墓碑、課表／設定與舊圖檔清理），以及防 ZIP-Slip、錯誤 `manifest` 與毀損檔拒絕還原且不改動本機資料。
 
 ---
 

@@ -1,5 +1,6 @@
 package com.example.notepad.data.sync
 
+import com.example.notepad.data.local.NoteAttachmentFileStore
 import com.example.notepad.data.local.dao.CategoryDao
 import com.example.notepad.data.local.dao.NoteDao
 import com.example.notepad.data.local.dao.PomodoroDao
@@ -10,29 +11,20 @@ import com.example.notepad.data.local.dao.ToDoDao
 import com.example.notepad.data.local.entity.Category
 import com.example.notepad.data.local.entity.Note
 import com.example.notepad.data.local.entity.PomodoroRecord
-import com.example.notepad.data.local.entity.Priority
-import com.example.notepad.data.local.entity.RecurrenceType
 import com.example.notepad.data.local.entity.Reminder
-import com.example.notepad.data.local.entity.SubtaskCodec
 import com.example.notepad.data.local.entity.SyncEntityType
 import com.example.notepad.data.local.entity.SyncStatus
 import com.example.notepad.data.local.entity.SyncTombstone
 import com.example.notepad.data.local.entity.TimeBlock
 import com.example.notepad.data.local.entity.TimetableCodec
 import com.example.notepad.data.local.entity.ToDo
-import com.example.notepad.data.preferences.AppFontScale
-import com.example.notepad.data.preferences.CalendarStyle
 import com.example.notepad.data.preferences.CloudBackendProvider
-import com.example.notepad.data.preferences.MainNavTabLogic
 import com.example.notepad.data.preferences.NotificationPreferences
-import com.example.notepad.data.preferences.NotificationSettings
-import com.example.notepad.data.preferences.PersonalizationSettings
-import com.example.notepad.data.preferences.QuietHoursBehavior
 import com.example.notepad.data.preferences.SyncPreferences
 import com.example.notepad.data.preferences.SyncSettings
-import com.example.notepad.data.preferences.ThemeMode
 import com.example.notepad.data.preferences.ThemePreferences
 import com.example.notepad.data.preferences.TimetablePreferences
+import com.example.notepad.widget.WidgetOpacityLogic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -73,11 +65,19 @@ class CloudSyncManager(
     private val remoteDataSource: CloudRemoteDataSource,
     private val onReminderSyncedFromCloud: (suspend (reminder: Reminder, isDeleted: Boolean) -> Unit)? = null,
     private val onRemoteDataSynced: (suspend () -> Unit)? = null,
-    private val timetablePreferences: TimetablePreferences? = null
+    private val timetablePreferences: TimetablePreferences? = null,
+    private val attachmentStore: NoteAttachmentFileStore? = null,
+    private val getGlobalWidgetOpacityPercent: () -> Int = { WidgetOpacityLogic.DEFAULT_OPACITY_PERCENT },
+    private val onApplyGlobalWidgetOpacityPercent: ((Int) -> Unit)? = null
 ) {
     private val syncMutex = Mutex()
     private var monitorScope: CoroutineScope? = null
     private var autoSyncJob: Job? = null
+
+    /**
+     * 在與雲端同步互斥的鎖內執行操作（供本機備份與還原避免與自動同步競態）
+     */
+    suspend fun <T> withSyncLock(block: suspend () -> T): T = syncMutex.withLock { block() }
 
     private val _isSyncing = MutableStateFlow(false)
 
@@ -216,17 +216,44 @@ class CloudSyncManager(
         return@withLock try {
             val remoteDocs = remoteDataSource.fetchAllDocuments(accountId, settings)
             val remoteByDocId = remoteDocs.associateBy { it.documentId }
+            val remoteImageNames = if (attachmentStore != null) {
+                remoteDataSource.listBinaryFiles(accountId, settings)
+            } else {
+                null
+            }
             val localTombstones = tombstoneDao.getAllTombstonesOnce()
             val tombstoneByKey = localTombstones.associateBy { "${it.entityType.value}_${it.syncId}" }
 
             val docsToUpload = mutableListOf<CloudSyncDocument>()
             val syncedIdsToMark = mutableListOf<Pair<SyncEntityType, String>>()
             val tombstonesToClear = mutableListOf<SyncTombstone>()
+            val imagesToUpload = linkedSetOf<String>()
+            val localRemovedImageNames = linkedSetOf<String>()
+            val remoteRemovedImageNames = linkedSetOf<String>()
 
             var uploaded = 0
             var downloaded = 0
             var deleted = 0
             var conflicts = 0
+            var uploadedImages = 0
+            var downloadedImages = 0
+
+            val ensureRemoteImagesDownloaded: suspend (Collection<String>) -> Unit = { fileNames ->
+                if (attachmentStore != null && remoteImageNames != null) {
+                    fileNames.forEach { fileName ->
+                        if (
+                            NoteAttachmentFileStore.isSafeFileName(fileName) &&
+                            !attachmentStore.exists(fileName) &&
+                            fileName in remoteImageNames
+                        ) {
+                            val bytes = remoteDataSource.downloadBinaryFile(accountId, settings, fileName)
+                            if (bytes != null && attachmentStore.writeBytesAtomically(fileName, bytes) != null) {
+                                downloadedImages++
+                            }
+                        }
+                    }
+                }
+            }
 
             // 1. 分類（須優先同步以建立 Note -> Category 外鍵映射）
             val categoryResult = mergeCategories(remoteByDocId, tombstoneByKey)
@@ -242,8 +269,18 @@ class CloudSyncManager(
             val catIdToSyncId = allLocalCategories.associate { it.id to it.syncId }
             val catSyncIdToId = allLocalCategories.associate { it.syncId to it.id }
 
-            // 2. 記事（含 categorySyncId 跨裝置關聯映射）
-            val noteResult = mergeNotes(remoteByDocId, tombstoneByKey, catIdToSyncId, catSyncIdToId)
+            // 2. 記事（含 categorySyncId 跨裝置關聯映射與圖片附件增量同步）
+            val noteResult = mergeNotes(
+                remoteByDocId = remoteByDocId,
+                tombstoneByKey = tombstoneByKey,
+                catIdToSyncId = catIdToSyncId,
+                catSyncIdToId = catSyncIdToId,
+                remoteImageNames = remoteImageNames,
+                imagesToUpload = imagesToUpload,
+                localRemovedImageNames = localRemovedImageNames,
+                remoteRemovedImageNames = remoteRemovedImageNames,
+                ensureRemoteImagesDownloaded = ensureRemoteImagesDownloaded
+            )
             docsToUpload += noteResult.docsToUpload
             syncedIdsToMark += noteResult.syncedIdsToMark.map { SyncEntityType.NOTE to it }
             tombstonesToClear += noteResult.tombstonesToClear
@@ -303,6 +340,25 @@ class CloudSyncManager(
             if (timetableMerge.downloaded) downloaded++
             if (timetableMerge.conflict) conflicts++
 
+            // 先上傳尚未存在於雲端的記事圖片附件，確保快照更新後他機可立即下載
+            if (attachmentStore != null && remoteImageNames != null && imagesToUpload.isNotEmpty()) {
+                val knownRemoteImages = remoteImageNames.toMutableSet()
+                imagesToUpload.forEach { fileName ->
+                    if (fileName !in knownRemoteImages) {
+                        val bytes = attachmentStore.readBytes(fileName) ?: return@forEach
+                        remoteDataSource.uploadBinaryFile(
+                            accountId = accountId,
+                            settings = settings,
+                            fileName = fileName,
+                            mimeType = "image/jpeg",
+                            bytes = bytes
+                        )
+                        knownRemoteImages.add(fileName)
+                        uploadedImages++
+                    }
+                }
+            }
+
             // 執行批次上傳至雲端
             if (docsToUpload.isNotEmpty()) {
                 remoteDataSource.upsertDocuments(accountId, settings, docsToUpload)
@@ -329,13 +385,39 @@ class CloudSyncManager(
                 tombstoneDao.deleteTombstone(tombstone.entityType, tombstone.syncId)
             }
 
+            // 清理本機不再被任何存活記事引用之已移除圖片附件
+            if (attachmentStore != null && localRemovedImageNames.isNotEmpty()) {
+                val survivingLocalNames = noteDao.getAllNotesOnce()
+                    .flatMap { SyncDocumentMapper.extractLocalImageFileNames(it.imagePaths) }
+                    .toSet()
+                attachmentStore.deleteByFileNames(localRemovedImageNames.filter { it !in survivingLocalNames })
+            }
+
+            // 僅清理本次同步明確移除且無任何存活遠端記事引用之圖片（避免誤刪他機剛上傳中的圖檔）
+            if (remoteImageNames != null && remoteRemovedImageNames.isNotEmpty()) {
+                val finalRemoteById = remoteByDocId.toMutableMap()
+                docsToUpload.forEach { finalRemoteById[it.documentId] = it }
+                val survivingRemoteNames = finalRemoteById.values
+                    .filter { it.entityType == SyncEntityType.NOTE && !it.isDeleted }
+                    .flatMap { SyncDocumentMapper.extractPayloadImageFileNames(it.payload).orEmpty() }
+                    .toSet()
+                remoteRemovedImageNames
+                    .filter { it in remoteImageNames && it !in survivingRemoteNames }
+                    .forEach { orphanName ->
+                        runCatching { remoteDataSource.deleteBinaryFile(accountId, settings, orphanName) }
+                    }
+            }
+
             val syncedAt = System.currentTimeMillis()
             val summaryMsg = buildString {
                 append("同步成功：上傳 $uploaded 筆、下載 $downloaded 筆、刪除 $deleted 筆")
+                if (uploadedImages > 0 || downloadedImages > 0) {
+                    append("，圖片上傳 $uploadedImages 張、下載 $downloadedImages 張")
+                }
                 if (conflicts > 0) append("（依最新時間解決 $conflicts 筆衝突）")
             }
             syncPreferences.recordSyncSuccess(syncedAt, summaryMsg)
-            if (downloaded > 0 || deleted > 0) {
+            if (downloaded > 0 || deleted > 0 || downloadedImages > 0) {
                 onRemoteDataSynced?.invoke()
             }
 
@@ -345,6 +427,8 @@ class CloudSyncManager(
                 downloadedCount = downloaded,
                 deletedCount = deleted,
                 conflictResolvedCount = conflicts,
+                uploadedImagesCount = uploadedImages,
+                downloadedImagesCount = downloadedImages,
                 syncedAt = syncedAt,
                 message = summaryMsg
             )
@@ -481,47 +565,97 @@ class CloudSyncManager(
         remoteByDocId: Map<String, CloudSyncDocument>,
         tombstoneByKey: Map<String, SyncTombstone>,
         catIdToSyncId: Map<Int, String>,
-        catSyncIdToId: Map<String, Int>
+        catSyncIdToId: Map<String, Int>,
+        remoteImageNames: Set<String>?,
+        imagesToUpload: MutableSet<String>,
+        localRemovedImageNames: MutableSet<String>,
+        remoteRemovedImageNames: MutableSet<String>,
+        ensureRemoteImagesDownloaded: suspend (Collection<String>) -> Unit
     ): MergeAccumulator {
         val acc = MergeAccumulator()
         val locals = noteDao.getAllNotesOnce()
         val localBySyncId = locals.associateBy { it.syncId }
 
+        suspend fun resolveRemoteImages(
+            remotePayload: Map<String, Any?>,
+            fallbackLocalPaths: List<String>
+        ): List<String> {
+            val payloadNames = SyncDocumentMapper.extractPayloadImageFileNames(remotePayload)
+            // 舊版快照未包含 imageFileNames 鍵、未掛載附件儲存或遠端後端不支援二進位同步時，保留既有本機路徑避免誤刪
+            if (payloadNames == null || attachmentStore == null || remoteImageNames == null) {
+                return fallbackLocalPaths
+            }
+            // 先完成缺失圖檔下載再寫入資料庫，避免 UI 首次繪製出現破圖
+            ensureRemoteImagesDownloaded(payloadNames)
+            val payloadNameSet = payloadNames.toSet()
+            localRemovedImageNames += SyncDocumentMapper.extractLocalImageFileNames(fallbackLocalPaths)
+                .filter { it !in payloadNameSet }
+            return payloadNames.mapNotNull { attachmentStore.resolveFile(it)?.absolutePath }
+        }
+
         for (local in locals) {
             val docId = "${SyncEntityType.NOTE.value}_${local.syncId}"
             val remote = remoteByDocId[docId]
             val catSyncId = local.categoryId?.let { catIdToSyncId[it] }
+            val localImageNames = SyncDocumentMapper.extractLocalImageFileNames(local.imagePaths)
 
             if (remote == null) {
                 acc.docsToUpload += local.toCloudDocument(catSyncId)
+                imagesToUpload += localImageNames
                 if (local.syncStatus == SyncStatus.PENDING_UPLOAD) acc.syncedIdsToMark += local.syncId
             } else {
                 when (SyncConflictResolver.resolveEntityConflict(local.updatedAt, local.syncStatus, remote.updatedAt, remote.isDeleted)) {
                     EntityConflictDecision.KEEP_LOCAL_AND_UPLOAD -> {
                         if (local.syncStatus == SyncStatus.PENDING_UPLOAD && !remote.isDeleted && local.updatedAt != remote.updatedAt) acc.conflicts++
                         acc.docsToUpload += local.toCloudDocument(catSyncId)
+                        imagesToUpload += localImageNames
+                        val oldRemoteNames = SyncDocumentMapper.extractPayloadImageFileNames(remote.payload).orEmpty()
+                        val localNameSet = localImageNames.toSet()
+                        remoteRemovedImageNames += oldRemoteNames.filter { it !in localNameSet }
                         acc.syncedIdsToMark += local.syncId
                     }
 
                     EntityConflictDecision.ACCEPT_REMOTE -> {
                         if (local.syncStatus == SyncStatus.PENDING_UPLOAD) acc.conflicts++
+                        val resolvedPaths = resolveRemoteImages(remote.payload, local.imagePaths)
                         val updated = remote.toNote(
                             existingId = local.id,
                             catSyncIdToId = catSyncIdToId,
-                            existingImagePaths = local.imagePaths
+                            existingImagePaths = resolvedPaths
                         )
-                        if (updated != null) {
-                            noteDao.updateNote(updated)
-                            acc.downloaded++
-                        }
+                        noteDao.updateNote(updated)
+                        acc.downloaded++
                     }
 
                     EntityConflictDecision.DELETE_LOCAL -> {
+                        localRemovedImageNames += localImageNames
                         noteDao.deleteBySyncId(local.syncId)
                         acc.deleted++
                     }
 
-                    EntityConflictDecision.NO_OP -> Unit
+                    EntityConflictDecision.NO_OP -> {
+                        if (attachmentStore != null) {
+                            val payloadNames = SyncDocumentMapper.extractPayloadImageFileNames(remote.payload)
+                            if (payloadNames == null && localImageNames.isNotEmpty()) {
+                                // 升級舊版雲端快照：自動補傳本機既有的記事圖片附件
+                                acc.docsToUpload += local.toCloudDocument(catSyncId)
+                                imagesToUpload += localImageNames
+                            } else if (payloadNames != null) {
+                                ensureRemoteImagesDownloaded(payloadNames)
+                                if (remoteImageNames != null) {
+                                    payloadNames.forEach { name ->
+                                        if (name !in remoteImageNames && attachmentStore.exists(name)) {
+                                            imagesToUpload += name
+                                        }
+                                    }
+                                }
+                                if (localImageNames != payloadNames) {
+                                    val resolvedPaths = payloadNames.mapNotNull { attachmentStore.resolveFile(it)?.absolutePath }
+                                    noteDao.updateNote(local.copy(imagePaths = resolvedPaths, syncStatus = SyncStatus.SYNCED))
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -536,12 +670,22 @@ class CloudSyncManager(
                         updatedAt = tombstone.deletedAt,
                         isDeleted = true
                     )
+                    if (remote != null) {
+                        remoteRemovedImageNames += SyncDocumentMapper.extractPayloadImageFileNames(remote.payload).orEmpty()
+                    }
                     acc.tombstonesToClear += tombstone
                 }
 
                 TombstoneConflictDecision.RESURRECT_REMOTE_AND_CLEAR_TOMBSTONE -> {
-                    remote?.toNote(existingId = 0, catSyncIdToId = catSyncIdToId)?.let {
-                        noteDao.insertNote(it)
+                    if (remote != null) {
+                        val resolvedPaths = resolveRemoteImages(remote.payload, emptyList())
+                        noteDao.insertNote(
+                            remote.toNote(
+                                existingId = 0,
+                                catSyncIdToId = catSyncIdToId,
+                                existingImagePaths = resolvedPaths
+                            )
+                        )
                         acc.downloaded++
                         acc.conflicts++
                     }
@@ -555,10 +699,15 @@ class CloudSyncManager(
             .forEach { remote ->
                 val key = "${SyncEntityType.NOTE.value}_${remote.syncId}"
                 if (!localBySyncId.containsKey(remote.syncId) && !tombstoneByKey.containsKey(key)) {
-                    remote.toNote(existingId = 0, catSyncIdToId = catSyncIdToId)?.let {
-                        noteDao.insertNote(it)
-                        acc.downloaded++
-                    }
+                    val resolvedPaths = resolveRemoteImages(remote.payload, emptyList())
+                    noteDao.insertNote(
+                        remote.toNote(
+                            existingId = 0,
+                            catSyncIdToId = catSyncIdToId,
+                            existingImagePaths = resolvedPaths
+                        )
+                    )
+                    acc.downloaded++
                 }
             }
 
@@ -866,7 +1015,11 @@ class CloudSyncManager(
                         syncId = "global",
                         updatedAt = uploadTime,
                         isDeleted = false,
-                        payload = buildSettingsPayload(localPersonalization, localNotifications)
+                        payload = SyncDocumentMapper.buildSettingsPayload(
+                            personalization = localPersonalization,
+                            notificationSettings = localNotifications,
+                            widgetGlobalOpacityPercent = getGlobalWidgetOpacityPercent()
+                        )
                     )
                 )
             }
@@ -882,59 +1035,27 @@ class CloudSyncManager(
                         syncId = "global",
                         updatedAt = localUpdatedAt,
                         isDeleted = false,
-                        payload = buildSettingsPayload(localPersonalization, localNotifications)
+                        payload = SyncDocumentMapper.buildSettingsPayload(
+                            personalization = localPersonalization,
+                            notificationSettings = localNotifications,
+                            widgetGlobalOpacityPercent = getGlobalWidgetOpacityPercent()
+                        )
                     ),
                     conflict = conflict
                 )
             }
 
             EntityConflictDecision.ACCEPT_REMOTE -> {
-                val remoteTheme = ThemeMode.fromString(remote.payload["themeMode"] as? String)
-                val remoteButtonColor = (remote.payload["buttonColorLong"] as? Number)?.toLong()
-                val remoteCalendarStyle = CalendarStyle.fromString(remote.payload["calendarStyle"] as? String)
-                val remoteCalendarAccent = (remote.payload["calendarAccentColorLong"] as? Number)?.toLong()
-                val remoteFontScale = AppFontScale.fromString(remote.payload["fontScale"] as? String)
-                val remoteShowTimetableTab = (remote.payload["showTimetableTab"] as? Boolean)
-                    ?: localPersonalization.showTimetableTab
-                val remoteNavTabOrder = (remote.payload["navTabOrder"] as? String)
-                    ?.let { MainNavTabLogic.decodeOrder(it) }
-                    ?: localPersonalization.navTabOrder
-                val remoteNotifSettings = NotificationSettings(
-                    notificationsEnabled = (remote.payload["notificationsEnabled"] as? Boolean)
-                        ?: localNotifications.notificationsEnabled,
-                    dailyDigestEnabled = (remote.payload["dailyDigestEnabled"] as? Boolean)
-                        ?: localNotifications.dailyDigestEnabled,
-                    dailyDigestHour = (remote.payload["dailyDigestHour"] as? Number)?.toInt()
-                        ?: localNotifications.dailyDigestHour,
-                    dailyDigestMinute = (remote.payload["dailyDigestMinute"] as? Number)?.toInt()
-                        ?: localNotifications.dailyDigestMinute,
-                    quietHoursEnabled = (remote.payload["quietHoursEnabled"] as? Boolean)
-                        ?: localNotifications.quietHoursEnabled,
-                    quietHoursStartHour = (remote.payload["quietHoursStartHour"] as? Number)?.toInt()
-                        ?: localNotifications.quietHoursStartHour,
-                    quietHoursStartMinute = (remote.payload["quietHoursStartMinute"] as? Number)?.toInt()
-                        ?: localNotifications.quietHoursStartMinute,
-                    quietHoursEndHour = (remote.payload["quietHoursEndHour"] as? Number)?.toInt()
-                        ?: localNotifications.quietHoursEndHour,
-                    quietHoursEndMinute = (remote.payload["quietHoursEndMinute"] as? Number)?.toInt()
-                        ?: localNotifications.quietHoursEndMinute,
-                    quietHoursBehavior = (remote.payload["quietHoursBehavior"] as? String)
-                        ?.let { QuietHoursBehavior.fromString(it) }
-                        ?: localNotifications.quietHoursBehavior
+                val parsed = SyncDocumentMapper.parseSettingsPayload(
+                    payload = remote.payload,
+                    fallbackPersonalization = localPersonalization,
+                    fallbackNotifications = localNotifications
                 )
-
-                themePreferences.applyPersonalization(
-                    PersonalizationSettings(
-                        themeMode = remoteTheme,
-                        buttonColorLong = remoteButtonColor,
-                        calendarStyle = remoteCalendarStyle,
-                        calendarAccentColorLong = remoteCalendarAccent,
-                        fontScale = remoteFontScale,
-                        showTimetableTab = remoteShowTimetableTab,
-                        navTabOrder = remoteNavTabOrder
-                    )
-                )
-                notificationPreferences.applySettings(remoteNotifSettings)
+                themePreferences.applyPersonalization(parsed.personalization)
+                notificationPreferences.applySettings(parsed.notificationSettings)
+                parsed.widgetGlobalOpacityPercent?.let { remoteOpacity ->
+                    onApplyGlobalWidgetOpacityPercent?.invoke(remoteOpacity)
+                }
                 syncPreferences.markSettingsSynced(remote.updatedAt)
                 SettingsMergeOutcome(downloaded = true, conflict = settings.settingsSyncPending)
             }
@@ -943,29 +1064,6 @@ class CloudSyncManager(
             EntityConflictDecision.NO_OP -> SettingsMergeOutcome()
         }
     }
-
-    private fun buildSettingsPayload(
-        personalization: PersonalizationSettings,
-        notificationSettings: NotificationSettings
-    ): Map<String, Any?> = mapOf(
-        "themeMode" to personalization.themeMode.name,
-        "buttonColorLong" to personalization.buttonColorLong,
-        "calendarStyle" to personalization.calendarStyle.name,
-        "calendarAccentColorLong" to personalization.calendarAccentColorLong,
-        "fontScale" to personalization.fontScale.name,
-        "showTimetableTab" to personalization.showTimetableTab,
-        "navTabOrder" to MainNavTabLogic.encodeOrder(personalization.navTabOrder),
-        "notificationsEnabled" to notificationSettings.notificationsEnabled,
-        "dailyDigestEnabled" to notificationSettings.dailyDigestEnabled,
-        "dailyDigestHour" to notificationSettings.dailyDigestHour,
-        "dailyDigestMinute" to notificationSettings.dailyDigestMinute,
-        "quietHoursEnabled" to notificationSettings.quietHoursEnabled,
-        "quietHoursStartHour" to notificationSettings.quietHoursStartHour,
-        "quietHoursStartMinute" to notificationSettings.quietHoursStartMinute,
-        "quietHoursEndHour" to notificationSettings.quietHoursEndHour,
-        "quietHoursEndMinute" to notificationSettings.quietHoursEndMinute,
-        "quietHoursBehavior" to notificationSettings.quietHoursBehavior.name
-    )
 
     private suspend fun mergeTimetable(
         remoteByDocId: Map<String, CloudSyncDocument>
@@ -1022,217 +1120,36 @@ class CloudSyncManager(
         }
     }
 
-    // === 實體 <-> 雲端文件序列化轉換器 ===
+    // === 實體 <-> 雲端文件序列化轉換器（委派共用 SyncDocumentMapper） ===
 
-    private fun Category.toCloudDocument() = CloudSyncDocument(
-        entityType = SyncEntityType.CATEGORY,
-        syncId = syncId,
-        updatedAt = updatedAt,
-        isDeleted = false,
-        payload = mapOf(
-            "name" to name,
-            "color" to color,
-            "createdAt" to createdAt
-        )
-    )
+    private fun Category.toCloudDocument() = SyncDocumentMapper.toDocument(this)
 
-    private fun CloudSyncDocument.toCategory(existingId: Int): Category? {
-        val catName = (payload["name"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        return Category(
-            id = existingId,
-            name = catName,
-            color = (payload["color"] as? Number)?.toLong() ?: 0xFF2196F3L,
-            createdAt = (payload["createdAt"] as? Number)?.toLong() ?: updatedAt,
-            syncId = syncId,
-            updatedAt = updatedAt,
-            syncStatus = SyncStatus.SYNCED
-        )
-    }
+    private fun CloudSyncDocument.toCategory(existingId: Int) = SyncDocumentMapper.toCategory(this, existingId)
 
-    private fun Note.toCloudDocument(categorySyncId: String?) = CloudSyncDocument(
-        entityType = SyncEntityType.NOTE,
-        syncId = syncId,
-        updatedAt = updatedAt,
-        isDeleted = false,
-        payload = mapOf(
-            "title" to title,
-            "content" to content,
-            "isPinned" to isPinned,
-            "categorySyncId" to categorySyncId,
-            "color" to color,
-            "createdAt" to createdAt,
-            "deletedAt" to deletedAt
-        )
-    )
+    private fun Note.toCloudDocument(categorySyncId: String?) = SyncDocumentMapper.toDocument(this, categorySyncId)
 
     private fun CloudSyncDocument.toNote(
         existingId: Int,
         catSyncIdToId: Map<String, Int>,
         existingImagePaths: List<String> = emptyList()
-    ): Note? {
-        val catSyncId = payload["categorySyncId"] as? String
-        return Note(
-            id = existingId,
-            title = (payload["title"] as? String) ?: "",
-            content = (payload["content"] as? String) ?: "",
-            isPinned = (payload["isPinned"] as? Boolean) ?: false,
-            categoryId = catSyncId?.let { catSyncIdToId[it] },
-            color = (payload["color"] as? Number)?.toLong() ?: 0xFF2196F3L,
-            createdAt = (payload["createdAt"] as? Number)?.toLong() ?: updatedAt,
-            updatedAt = updatedAt,
-            deletedAt = (payload["deletedAt"] as? Number)?.toLong(),
-            imagePaths = existingImagePaths,
-            syncId = syncId,
-            syncStatus = SyncStatus.SYNCED
-        )
-    }
+    ) = SyncDocumentMapper.toNote(this, existingId, catSyncIdToId, existingImagePaths)
 
-    private fun ToDo.toCloudDocument() = CloudSyncDocument(
-        entityType = SyncEntityType.TODO,
-        syncId = syncId,
-        updatedAt = updatedAt,
-        isDeleted = false,
-        payload = mapOf(
-            "title" to title,
-            "description" to description,
-            "isCompleted" to isCompleted,
-            "dueDate" to dueDate,
-            "tag" to tag,
-            "color" to color,
-            "createdAt" to createdAt,
-            "priorityLevel" to priority.level,
-            "recurrenceType" to recurrenceType.code,
-            "recurrenceDayOfWeek" to recurrenceDayOfWeek,
-            "recurrenceDayOfMonth" to recurrenceDayOfMonth,
-            "nextOccurrenceGenerated" to nextOccurrenceGenerated,
-            "subtasks" to SubtaskCodec.toPayloadList(subtasks)
-        )
-    )
+    private fun ToDo.toCloudDocument() = SyncDocumentMapper.toDocument(this)
 
-    private fun CloudSyncDocument.toToDo(existingId: Int): ToDo? {
-        val todoTitle = (payload["title"] as? String)?.takeIf { it.isNotBlank() } ?: return null
-        val priorityLevel = (payload["priorityLevel"] as? Number)?.toInt() ?: Priority.MEDIUM.level
-        val recurrenceCode = (payload["recurrenceType"] as? Number)?.toInt() ?: RecurrenceType.NONE.code
-        return ToDo(
-            id = existingId,
-            title = todoTitle,
-            description = (payload["description"] as? String) ?: "",
-            isCompleted = (payload["isCompleted"] as? Boolean) ?: false,
-            dueDate = (payload["dueDate"] as? Number)?.toLong(),
-            tag = (payload["tag"] as? String) ?: "日常",
-            color = (payload["color"] as? Number)?.toLong() ?: 0xFF2196F3L,
-            createdAt = (payload["createdAt"] as? Number)?.toLong() ?: updatedAt,
-            priority = Priority.fromLevel(priorityLevel),
-            recurrenceType = RecurrenceType.fromCode(recurrenceCode),
-            recurrenceDayOfWeek = (payload["recurrenceDayOfWeek"] as? Number)?.toInt(),
-            recurrenceDayOfMonth = (payload["recurrenceDayOfMonth"] as? Number)?.toInt(),
-            nextOccurrenceGenerated = (payload["nextOccurrenceGenerated"] as? Boolean) ?: false,
-            subtasks = SubtaskCodec.fromPayload(payload["subtasks"]),
-            syncId = syncId,
-            updatedAt = updatedAt,
-            syncStatus = SyncStatus.SYNCED
-        )
-    }
+    private fun CloudSyncDocument.toToDo(existingId: Int) = SyncDocumentMapper.toToDo(this, existingId)
 
-    private fun Reminder.toCloudDocument(linkedToDoSyncId: String?) = CloudSyncDocument(
-        entityType = SyncEntityType.REMINDER,
-        syncId = syncId,
-        updatedAt = updatedAt,
-        isDeleted = false,
-        payload = mapOf(
-            "title" to title,
-            "message" to message,
-            "triggerAt" to triggerAt,
-            "tag" to tag,
-            "color" to color,
-            "isFired" to isFired,
-            "createdAt" to createdAt,
-            "linkedToDoSyncId" to linkedToDoSyncId
-        )
-    )
+    private fun Reminder.toCloudDocument(linkedToDoSyncId: String?) = SyncDocumentMapper.toDocument(this, linkedToDoSyncId)
 
     private fun CloudSyncDocument.toReminder(
         existingId: Int,
         todoSyncIdToId: Map<String, Int>
-    ): Reminder? {
-        val triggerAt = (payload["triggerAt"] as? Number)?.toLong() ?: return null
-        val linkedSyncId = payload["linkedToDoSyncId"] as? String
-        return Reminder(
-            id = existingId,
-            title = (payload["title"] as? String) ?: "",
-            message = (payload["message"] as? String) ?: "",
-            triggerAt = triggerAt,
-            tag = (payload["tag"] as? String) ?: "提醒",
-            color = (payload["color"] as? Number)?.toLong() ?: 0xFFFF9800L,
-            isFired = (payload["isFired"] as? Boolean) ?: false,
-            createdAt = (payload["createdAt"] as? Number)?.toLong() ?: updatedAt,
-            linkedToDoId = linkedSyncId?.let { todoSyncIdToId[it] },
-            syncId = syncId,
-            updatedAt = updatedAt,
-            syncStatus = SyncStatus.SYNCED
-        )
-    }
+    ) = SyncDocumentMapper.toReminder(this, existingId, todoSyncIdToId)
 
-    private fun TimeBlock.toCloudDocument() = CloudSyncDocument(
-        entityType = SyncEntityType.TIME_BLOCK,
-        syncId = syncId,
-        updatedAt = updatedAt,
-        isDeleted = false,
-        payload = mapOf(
-            "date" to date,
-            "startTime" to startTime,
-            "endTime" to endTime,
-            "title" to title,
-            "description" to description,
-            "isCompleted" to isCompleted,
-            "tag" to tag,
-            "color" to color
-        )
-    )
+    private fun TimeBlock.toCloudDocument() = SyncDocumentMapper.toDocument(this)
 
-    private fun CloudSyncDocument.toTimeBlock(existingId: Int): TimeBlock? {
-        val blockDate = (payload["date"] as? Number)?.toLong() ?: return null
-        val blockTitle = (payload["title"] as? String)?.takeIf { it.isNotBlank() } ?: return null
-        return TimeBlock(
-            id = existingId,
-            date = blockDate,
-            startTime = (payload["startTime"] as? String) ?: "09:00",
-            endTime = (payload["endTime"] as? String) ?: "10:00",
-            title = blockTitle,
-            description = (payload["description"] as? String) ?: "",
-            isCompleted = (payload["isCompleted"] as? Boolean) ?: false,
-            tag = (payload["tag"] as? String) ?: "工作",
-            color = (payload["color"] as? Number)?.toLong() ?: 0xFF4CAF50L,
-            syncId = syncId,
-            updatedAt = updatedAt,
-            syncStatus = SyncStatus.SYNCED
-        )
-    }
+    private fun CloudSyncDocument.toTimeBlock(existingId: Int) = SyncDocumentMapper.toTimeBlock(this, existingId)
 
-    private fun PomodoroRecord.toCloudDocument() = CloudSyncDocument(
-        entityType = SyncEntityType.POMODORO,
-        syncId = syncId,
-        updatedAt = updatedAt,
-        isDeleted = false,
-        payload = mapOf(
-            "timestamp" to timestamp,
-            "durationMinutes" to durationMinutes,
-            "taskTitle" to taskTitle,
-            "date" to date
-        )
-    )
+    private fun PomodoroRecord.toCloudDocument() = SyncDocumentMapper.toDocument(this)
 
-    private fun CloudSyncDocument.toPomodoroRecord(existingId: Int): PomodoroRecord? {
-        val recordDate = (payload["date"] as? Number)?.toLong() ?: return null
-        return PomodoroRecord(
-            id = existingId,
-            timestamp = (payload["timestamp"] as? Number)?.toLong() ?: updatedAt,
-            durationMinutes = (payload["durationMinutes"] as? Number)?.toInt() ?: 25,
-            taskTitle = (payload["taskTitle"] as? String) ?: "專注時段",
-            date = recordDate,
-            syncId = syncId,
-            updatedAt = updatedAt,
-            syncStatus = SyncStatus.SYNCED
-        )
-    }
+    private fun CloudSyncDocument.toPomodoroRecord(existingId: Int) = SyncDocumentMapper.toPomodoroRecord(this, existingId)
 }

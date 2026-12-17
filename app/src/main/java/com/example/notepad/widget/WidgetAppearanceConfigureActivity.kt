@@ -98,6 +98,9 @@ class WidgetAppearanceConfigureActivity : ComponentActivity() {
                             context = this@WidgetAppearanceConfigureActivity,
                             opacityPercent = normalized
                         )
+                        com.example.notepad.data.preferences.SyncPreferences(
+                            this@WidgetAppearanceConfigureActivity
+                        ).markSettingsPending()
                     } else {
                         appearancePrefs.setInstanceOpacityPercent(appWidgetId, normalized)
                         refreshSingleWidget(appWidgetManager, providerClassName, appWidgetId)

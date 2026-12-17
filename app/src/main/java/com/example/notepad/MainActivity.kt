@@ -16,8 +16,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.lifecycleScope
+import androidx.room.withTransaction
 import com.example.notepad.calendar.LunarCalendarFacade
 import com.example.notepad.data.local.AppDatabase
+import com.example.notepad.data.local.NoteAttachmentFileStore
 import com.example.notepad.data.local.NoteImageStorage
 import com.example.notepad.data.preferences.NoteDraftPreferences
 import com.example.notepad.data.preferences.NotificationPreferences
@@ -31,6 +33,7 @@ import com.example.notepad.data.sync.AndroidNetworkMonitor
 import com.example.notepad.data.sync.CloudSyncManager
 import com.example.notepad.data.sync.GoogleDriveAuthHelper
 import com.example.notepad.data.sync.GoogleDriveRemoteDataSource
+import com.example.notepad.data.sync.LocalBackupManager
 import com.example.notepad.reminder.ReminderScheduler
 import com.example.notepad.ui.app.AppNavigation
 import com.example.notepad.ui.theme.NotepadTheme
@@ -40,6 +43,7 @@ import com.example.notepad.widget.QuickNoteWidgetUpdater
 import com.example.notepad.widget.TimetableWidgetUpdater
 import com.example.notepad.widget.ToDoWidgetUpdater
 import com.example.notepad.widget.TodayScheduleWidgetUpdater
+import com.example.notepad.widget.WidgetAppearancePreferences
 import com.example.notepad.widget.WidgetDeepLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -79,6 +83,8 @@ class MainActivity : ComponentActivity() {
         val monitor = AndroidNetworkMonitor(this).also { networkMonitor = it }
         val googleDriveAuthHelper = GoogleDriveAuthHelper(this)
         val remoteDataSource = GoogleDriveRemoteDataSource(googleDriveAuthHelper)
+        val widgetAppearancePreferences = WidgetAppearancePreferences(this)
+        val attachmentStore = NoteAttachmentFileStore(NoteImageStorage.resolveImageDir(this))
         val cloudSyncManager = CloudSyncManager(
             noteDao = database.noteDao(),
             categoryDao = database.categoryDao(),
@@ -109,7 +115,32 @@ class MainActivity : ComponentActivity() {
                 CalendarWidgetUpdater.notifyDataChanged(this@MainActivity)
                 TimetableWidgetUpdater.notifyDataChanged(this@MainActivity)
             },
-            timetablePreferences = timetablePreferences
+            timetablePreferences = timetablePreferences,
+            attachmentStore = attachmentStore,
+            getGlobalWidgetOpacityPercent = { widgetAppearancePreferences.getGlobalOpacityPercent() },
+            onApplyGlobalWidgetOpacityPercent = { opacity ->
+                widgetAppearancePreferences.setGlobalOpacityPercent(opacity)
+            }
+        )
+        val localBackupManager = LocalBackupManager(
+            noteDao = database.noteDao(),
+            categoryDao = database.categoryDao(),
+            toDoDao = database.toDoDao(),
+            reminderDao = database.reminderDao(),
+            timeBlockDao = database.timeBlockDao(),
+            pomodoroDao = database.pomodoroDao(),
+            tombstoneDao = tombstoneDao,
+            syncPreferences = syncPreferences,
+            themePreferences = themePreferences,
+            notificationPreferences = notificationPreferences,
+            timetablePreferences = timetablePreferences,
+            attachmentStore = attachmentStore,
+            getGlobalWidgetOpacityPercent = { widgetAppearancePreferences.getGlobalOpacityPercent() },
+            onApplyGlobalWidgetOpacityPercent = { opacity ->
+                widgetAppearancePreferences.setGlobalOpacityPercent(opacity)
+            },
+            withExclusiveLock = { block -> cloudSyncManager.withSyncLock(block) },
+            runInTransaction = { block -> database.withTransaction { block() } }
         )
 
         // 本地優先寫入後，即時重新整理桌面小工具並通知雲端同步協調器（有網同步，離線保留 PENDING_UPLOAD）
@@ -182,6 +213,7 @@ class MainActivity : ComponentActivity() {
                         syncPreferences = syncPreferences,
                         cloudSyncManager = cloudSyncManager,
                         googleDriveAuthHelper = googleDriveAuthHelper,
+                        localBackupManager = localBackupManager,
                         pendingWidgetDeepLink = pendingWidgetDeepLink,
                         onConsumeWidgetDeepLink = { widgetDeepLinkFlow.value = null }
                     )

@@ -123,6 +123,8 @@ data class SyncRunResult(
     val downloadedCount: Int = 0,
     val deletedCount: Int = 0,
     val conflictResolvedCount: Int = 0,
+    val uploadedImagesCount: Int = 0,
+    val downloadedImagesCount: Int = 0,
     val syncedAt: Long? = null,
     val message: String
 )

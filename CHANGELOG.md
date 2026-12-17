@@ -4,6 +4,25 @@
 
 ---
 
+## [1.29.0] - 2026-12-17
+### 新增與優化 (Added / Improved)
+- **本機離線 ZIP 備份還原、記事圖片附件增量同步與小工具全域透明度同步（`LocalBackupManager` / `NoteAttachmentFileStore` / `SyncDocumentMapper` / `CloudSyncManager` / `GoogleDriveRemoteDataSource`）**：
+  - **純 JVM 附件檔儲存與共用轉換器**：
+    - 新增 [NoteAttachmentFileStore.kt](app/src/main/java/com/example/notepad/data/local/NoteAttachmentFileStore.kt)（並開放 [NoteImageStorage.kt](app/src/main/java/com/example/notepad/data/local/NoteImageStorage.kt) `resolveImageDir`）：強制單層安全檔名檢核（阻擋 `..`、`/`、`\` 與路徑穿越）、單檔 `20 MB` 上限、暫存檔＋原子更名寫入與安全刪除。
+    - 抽離 [SyncDocumentMapper.kt](app/src/main/java/com/example/notepad/data/sync/SyncDocumentMapper.kt) 供雲端同步與本機備份共用全部實體與設定序列化邏輯（消除重複並精簡 `CloudSyncManager`）。
+  - **Google Drive 記事圖片附件增量同步與孤兒圖檔清理**：
+    - 擴充 [CloudRemoteDataSource.kt](app/src/main/java/com/example/notepad/data/sync/CloudRemoteDataSource.kt)（預設相容之二進位介面）、[SyncPreferences.kt](app/src/main/java/com/example/notepad/data/preferences/SyncPreferences.kt)（`resolveGoogleDriveAttachmentPrefix()`，以 `dayflow_att_` 搭配 `spaceKey` 區隔）與 [GoogleDriveRemoteDataSource.kt](app/src/main/java/com/example/notepad/data/sync/GoogleDriveRemoteDataSource.kt)：實作分頁列舉（`nextPageToken`）、以位元組安全 `okio.Buffer` 進行 `multipart/related` 上傳（避免 JPEG 經 UTF-8 轉碼損毀）、下載、刪除與「帳號＋檔名」隔離之 `fileId` 快取（404 自動驅逐）。
+    - 升級 [CloudSyncManager.kt](app/src/main/java/com/example/notepad/data/sync/CloudSyncManager.kt)（維持 Room v8 無需 Migration）：`NOTE` 文件改以 `imageFileNames`（安全單層檔名）同步，上傳快照前先補傳缺失圖檔、寫入資料庫前先下載缺失圖檔（避免破圖）；向下相容不含 `imageFileNames` 之舊版快照並於 `NO_OP` 自動補傳既有機上圖片；僅清理本機與本次同步明確移除且無其他存活記事引用的孤兒圖檔（避免誤刪共用圖檔或他機剛上傳中之圖片）。
+  - **小工具全域霧面透明度跨裝置同步**：
+    - 於 `SETTINGS_global` 納入 `widgetGlobalOpacityPercent`（單一小工具 `appWidgetId` 個別覆寫維持本機保存，舊版快照缺欄時保留既有本機值）；於 [AppNavigation.kt](app/src/main/java/com/example/notepad/ui/app/AppNavigation.kt)（全域調整與 `settingsUpdatedAt` 回填）、[WidgetAppearanceConfigureActivity.kt](app/src/main/java/com/example/notepad/widget/WidgetAppearanceConfigureActivity.kt)（套用至全部小工具時標記待同步）與 [MainActivity.kt](app/src/main/java/com/example/notepad/MainActivity.kt) 完成串接。
+  - **本機離線 ZIP 全機備份與還原（零新增第三方套件）**：
+    - 新增 [LocalBackupManager.kt](app/src/main/java/com/example/notepad/data/sync/LocalBackupManager.kt)（透過 `CloudSyncManager.withSyncLock` 互斥鎖與 Room `withTransaction` 保護）：透過 Android SAF 匯出 `DayFlow_Backup_YYYYMMDD_HHmm.zip`（含 R8 安全 Moshi `manifest.json`、沿用 `GoogleDriveSyncPayloadSerializer` 之 `snapshot.json` 與 `images/*`），略過本機遺失圖檔並於提示回報。
+    - 還原前先以串流邊界檢核防 ZIP-Slip、項目數（`600`）與解壓總量（`200 MB`）上限，並於 [CloudSyncDialog.kt](app/src/main/java/com/example/notepad/ui/components/CloudSyncDialog.kt) 新增 `BackupRestoreConfirmDialog` 顯示實際解析筆數，提供「**合併還原（推薦，LWW）**」與「**完整覆蓋還原（清空重寫、寫入 `SyncTombstone` 防雲端誤復原、二次確認警告）**」；還原後自動重排鬧鐘與每日摘要、清理未引用舊圖檔（含合併略過之較舊備份圖檔）並刷新五大桌面小工具。
+    - 於 [AppSettingsDialog.kt](app/src/main/java/com/example/notepad/ui/components/AppSettingsDialog.kt) 將第六分類升級為「`雲端同步與本機備份`」，新增「匯出備份」與「匯入還原」按鈕卡片。
+- **測試覆蓋擴充**：新增 [LocalBackupManagerTest.kt](app/src/test/java/com/example/notepad/data/sync/LocalBackupManagerTest.kt)（4 項）並擴充 [CloudSyncManagerTest.kt](app/src/test/java/com/example/notepad/data/sync/CloudSyncManagerTest.kt)（6 → 8 項）與 [GoogleDriveRemoteDataSourceTest.kt](app/src/test/java/com/example/notepad/data/sync/GoogleDriveRemoteDataSourceTest.kt)（2 → 3 項），全專案單元測試達 **28 個測試套件、153 項測試**（0 失敗、0 錯誤、0 Lint 錯誤，新增檔案無額外 Lint 警告）。
+
+---
+
 ## [1.28.1] - 2026-12-17
 ### 介面優化 (UI/UX Polish)
 - **五大桌面小工具背景升級為三層霧面磨砂玻璃質感（`widget_frosted_background` / `WidgetAppearance` / `WidgetOpacityControl`）**：

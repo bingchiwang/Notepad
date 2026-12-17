@@ -309,18 +309,19 @@ class TimetablePreferences(
     }
 
     /**
-     * 套用來自 Google 雲端硬碟之完整多學期課表快照並清除待同步標記
+     * 套用來自 Google 雲端硬碟或本機備份之完整多學期課表快照
      */
     suspend fun applyRemoteTimetableState(
         remoteState: TimetableState,
-        remoteUpdatedAt: Long
+        remoteUpdatedAt: Long,
+        syncPending: Boolean = false
     ) {
         val normalized = TimetableLogic.normalizeState(remoteState)
         val encoded = TimetableCodec.encodeStateToJson(normalized)
         dataStore.edit { preferences ->
             preferences[KEY_TIMETABLE_JSON] = encoded
             preferences[KEY_TIMETABLE_UPDATED_AT] = remoteUpdatedAt
-            preferences[KEY_TIMETABLE_SYNC_PENDING] = false
+            preferences[KEY_TIMETABLE_SYNC_PENDING] = syncPending
         }
     }
 

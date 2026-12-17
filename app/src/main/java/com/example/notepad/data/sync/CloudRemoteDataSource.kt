@@ -24,4 +24,41 @@ interface CloudRemoteDataSource {
         settings: SyncSettings,
         documents: List<CloudSyncDocument>
     )
+
+    /**
+     * 列出遠端已保存之二進位附件檔名集合；回傳 null 代表此遠端後端不支援附件同步
+     */
+    suspend fun listBinaryFiles(
+        accountId: String,
+        settings: SyncSettings
+    ): Set<String>? = null
+
+    /**
+     * 上傳單一二進位附件檔案至遠端專屬空間（若已存在則覆蓋）
+     */
+    suspend fun uploadBinaryFile(
+        accountId: String,
+        settings: SyncSettings,
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray
+    ) = Unit
+
+    /**
+     * 自遠端下載單一二進位附件位元組；若檔案不存在則回傳 null
+     */
+    suspend fun downloadBinaryFile(
+        accountId: String,
+        settings: SyncSettings,
+        fileName: String
+    ): ByteArray? = null
+
+    /**
+     * 刪除遠端不再被任何記事引用之二進位附件檔案（不存在時視為成功）
+     */
+    suspend fun deleteBinaryFile(
+        accountId: String,
+        settings: SyncSettings,
+        fileName: String
+    ) = Unit
 }

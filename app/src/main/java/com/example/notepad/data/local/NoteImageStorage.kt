@@ -20,7 +20,10 @@ object NoteImageStorage {
 
     private const val IMAGE_DIR_NAME = "note_images"
 
-    private fun resolveImageDir(context: Context): File {
+    /**
+     * 取得或建立 App 專屬之記事圖片附件目錄（`filesDir/note_images/`）
+     */
+    fun resolveImageDir(context: Context): File {
         val dir = File(context.applicationContext.filesDir, IMAGE_DIR_NAME)
         if (!dir.exists()) {
             dir.mkdirs()
