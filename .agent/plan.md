@@ -600,6 +600,16 @@
   - 課表週末開關、小工具時間欄折疊同步、`.ics` 自訂匯出、排程複製／範本／重疊警示、提醒獨立重複（含農曆每年）與 Room `v3 → v9` 遷移完整運作；`Snackbar` 復原、滑動手勢、記事批次多選與 `rememberSaveable` 生效
   - `./gradlew build compileDebugAndroidTestKotlin`（178 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_55_DependencySlimmingAndUxPolish: 完成兩項 P2 升級（依賴瘦身與品質、低成本外觀與待辦強化，`v1.36.0`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - **依賴瘦身與品質**：`app/build.gradle.kts` 升版 `1.36.0`（`13600`）並將 `compileOptions` 升級為 `JavaVersion.VERSION_17`；`libs.versions.toml` 將 `moshi-kotlin` 降為純 `moshi`（`1.15.2`），移除未用 `lifecycle-viewmodel-compose`／`lifecycle-viewmodel-navigation3`（含 `2.11.+` 動態版本）；刪除 10 張重複舊版 `ic_launcher*.png`（`74,943` bytes），將 5 張 `widget_preview_*.xml` 依原比例縮至 `200dp` 內；消除 `app/src/main` 全數 12 處 `!!`；將 `QuickNoteWidgetProvider` 遷移至 API 31+ `RemoteCollectionItems` 並刪除 `QuickNoteWidgetService.kt`、Manifest `<service>` 與 `proguard-rules.pro` 過時 `RemoteViewsService` 規則（消除 `runBlocking` 與雙重查詢）。
+  - **外觀與待辦強化**：`ThemePreferences`／`PersonalizationSettings` 新增 `dynamicColorEnabled`（預設 `false`，納入 `SyncDocumentMapper` 同步往返），`NotepadTheme` 預設串接並於 `AppSettingsDialog`／`AppNavigation` 暴露 Material You 動態色彩開關與自訂按鍵色覆蓋提示；新增純 JVM `ToDoFilterAndSortLogic.kt`，於 `TaskScreen.kt` 補上膠囊關鍵字搜尋列、標籤篩選晶片、優先級／到期日／建立時間排序切換（皆採 `rememberSaveable`）與無結果一鍵清除篩選。
+  - **測試與驗證**：`ThemePreferencesTest` 新增 1 項、新增 `P2ToDoFilterSortAndSyncTest.kt`（3 項）；全專案達 **37 套件、182 項單元測試** 0 失敗、0 Kotlin 編譯警告、0 Lint Error（Lint 警告 `331 → 323`，`.kt` 檔 0 筆，`IconXmlAndPng` 與 `VectorRaster` 歸零）、`compileDebugAndroidTestKotlin` 通過。
+- **驗收標準 (Acceptance Criteria):**
+  - 依賴與重複資源精簡、`!!` 與 `runBlocking` 歸零、記事小工具改為 `RemoteCollectionItems`、Material You 開關與待辦搜尋／標籤／排序正常運作
+  - `./gradlew build compileDebugAndroidTestKotlin`（182 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

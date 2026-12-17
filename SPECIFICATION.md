@@ -6,7 +6,7 @@
 - **開發語言與框架**：Kotlin 2.2.10、Jetpack Compose（Material Design 3）、Jetpack Navigation 3、Compose Material Adaptive
 - **SDK 支援範圍**：`minSdk = 31`（Android 12）、`compileSdk = 37`、`targetSdk = 37`
 - **架構設計模式**：輕量手動 DI 容器（`DayFlowApplication` / `AppContainer`）+ Facade Pattern（`LunarCalendarFacade`）+ Repository Pattern（`TaskRepository`、`NoteRepository`）+ DataStore Preferences + Offline-First Google Drive Cloud Sync（`CloudSyncManager` / `GoogleDriveRemoteDataSource`）
-- **目前應用版本**：`versionName = "1.35.0"`（`versionCode = 13500`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 9`
+- **目前應用版本**：`versionName = "1.36.0"`（`versionCode = 13600`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 9`
 
 ---
 
@@ -35,7 +35,7 @@
 ### 2.2 偏好設定持久化（DataStore Preferences）
 | 類別 | DataStore 檔名 | 儲存資料結構與預設狀態 | 功能說明 |
 | :--- | :--- | :--- | :--- |
-| `ThemePreferences` | `theme_preferences` | `PersonalizationSettings`（`themeMode = SYSTEM`, `buttonColorLong = null`, `calendarStyle = CLASSIC`, `calendarAccentColorLong = null`, `fontScale = MEDIUM`, `showTimetableTab = true`, `navTabOrder = MainNavTab.DEFAULT_ORDER`） | 支援淺／深／系統模式、自訂按鍵顏色、6 款月曆樣式／選色、全局字體大小倍率（`0.85x ~ 1.30x`）及主介面底部導覽列自訂（僅課表可移除／加回、全部 5 分頁皆可交換順序），跨頁面一致且重開 App 維持有效 |
+| `ThemePreferences` | `theme_preferences` | `PersonalizationSettings`（`themeMode = SYSTEM`, `buttonColorLong = null`, `calendarStyle = CLASSIC`, `calendarAccentColorLong = null`, `fontScale = MEDIUM`, `showTimetableTab = true`, `navTabOrder = MainNavTab.DEFAULT_ORDER`, `dynamicColorEnabled = false`） | 支援淺／深／系統模式、Android 12+ 系統桌布動態色彩（Material You）、自訂按鍵顏色、6 款月曆樣式／選色、全局字體大小倍率（`0.85x ~ 1.30x`）及主介面底部導覽列自訂（僅課表可移除／加回、全部 5 分頁皆可交換順序），跨頁面一致且重開 App 維持有效 |
 | `NotificationPreferences` | `notification_preferences` | `NotificationSettings`（`notificationsEnabled = true`, `dailyDigestEnabled = false`, `dailyDigestHour = 8`, `dailyDigestMinute = 30`, `quietHoursEnabled = false`, `quietHoursStart = 22:00`, `quietHoursEnd = 07:00`, `quietHoursBehavior = SILENT`） | 全域通知總開關、每日摘要排程時刻與勿擾時段設定；關閉總開關時取消所有待觸發鬧鐘與每日摘要排程，並納入雲端雙向同步 |
 | `NoteDraftPreferences` | `note_draft_preferences` | `NoteDraft`（`hasActiveDraft`, `editingNoteId`, `title`, `content`, `categoryId`, `color`, `isPinned`, `imagePaths`） | 即時保存尚未儲存之記事編輯內容與圖片附件清單，避免切換分頁或系統回收遺失草稿 |
 | `TimetablePreferences` | `timetable_preferences` | `TimetableState`（多學期 `semesters`、`activeSemesterId`；各學期獨立保存 1～15 列可動態增減與自訂 `TimetablePeriod`、預設 12 列及週一至週五 `TimetableCourse`、`updatedAt`, `syncPending`） | 保存多學期可動態增減（1～15 列 × 7 欄）每週課表之自訂節數／時間與各節課程（名稱、地點、備註、底色），向下相容舊單學期資料，支援離線優先、桌面課表小工具即時刷新與 Google 雲端硬碟雙向同步 |
@@ -67,7 +67,7 @@
 - **任務檢核與優先級**：
   - 強制檢核任務名稱不可為空白（UI 行內錯誤提示 + `TaskRepository.requireValidTitle` 前置防禦）。
   - 優先級分為 **高（`HIGH`, level=3）**、**中（`MEDIUM`, level=2）**、**低（`LOW`, level=1）**，提供選取器與高對比色彩徽章（`PrioritySelectorRow` / `PriorityBadge`），列表預設依未完成、高優先級與到期日排序。
-  - 進行中（`activeToDos`）與已完成（`completedToDos`）清單明確隔離，已完成任務不會繼續顯示於未完成列表。
+  - 進行中（`activeToDos`）與已完成（`completedToDos`）清單明確隔離，已完成任務不會繼續顯示於未完成列表；並透過 `ToDoFilterAndSortLogic` 支援頁內空白多關鍵字搜尋（標題／描述／標籤／子任務標題）、標籤篩選（依使用次數與名稱排序）與排序切換（優先級／到期日／建立時間，未設到期日與已完成置後），條件皆以 `rememberSaveable` 保留並提供無結果一鍵清除篩選。
   - `ToDo.dueDate`（截止日期）與 `Reminder.triggerAt`（通知排程）分離管理，新增與編輯待辦共用 `ToDoDueDateSection`（`ToDoDueDateLogic`）與獨立 `ToDoDatePickerDialog`：提供含中文星期與相對倒數／逾期狀態之可點擊日期摘要卡（附一鍵清除）、自動去重之快捷日期標籤列（今天／明天／後天／本週六／下週一／7 天後／自訂日期，正確高亮並支援再點取消），以及瀏覽月份與已選日期分離之寬敞月曆彈窗（支援左右滑動換月、點擊年月展開 3×4 月份／年份跳轉、點選日期立即套用）；另可透過 `linkedToDoId` 綁定提醒，於 `TaskDetailScreen` 內直接新增、編輯或經二次確認刪除關聯提醒。
   - 次日到期且未完成之任務同步於清單與月曆觸發橘紅呼吸虛線外框與跳動「`⚠️ 明日到期！`」徽章。
 - **任務拆解能力（Subtasks）**：
@@ -119,16 +119,16 @@
 - **WCAG 2.1 相對明度與對比度公式**：
   - 對任意 RGB 色彩通道進行伽瑪線性化後計算相對明度 $L = 0.2126 R + 0.7152 G + 0.0722 B$，並以 $CR = \frac{\max(L_1, L_2) + 0.05}{\min(L_1, L_2) + 0.05}$ 計算對比度。
   - 當前景文字與背景色之對比度 $CR < 4.5$ 時，`ColorContrastUtils.ensureReadableTextColor` 自動將文字切換為高對比深墨色（`#121316`）或純白色（`#FFFFFF`）；當按鍵底色與卡片表面對比度 $CR < 1.6$ 時，自動啟用細邊框保護（`needsSubtleBorder`）。
-- **主題設定與按鍵顏色自訂**：支援淺色／深色／跟隨系統模式，並可自訂全應用按鍵顏色（12 款色票或 `#RRGGBB` 色碼，亦可恢復主題預設）。
+- **主題設定、Material You 動態色彩與按鍵顏色自訂**：支援淺色／深色／跟隨系統模式、Android 12+ 系統桌布動態色彩開關（`dynamicColorEnabled`，未設自訂按鍵色時套用，已設自訂按鍵色時顯示覆蓋提示並同步套用至主頁與小工具設定頁），以及自訂全應用按鍵顏色（12 款色票或 `#RRGGBB` 色碼，亦可恢復主題預設）。
 - **月曆樣式自訂**：支援 `CalendarStyle` 6 款視覺風格（`CLASSIC`, `INK_WASH`, `FOREST_ZEN`, `OCEAN_NIGHT`, `SUNSET_WARM`, `HIGH_CONTRAST`）與可選自訂選日底色，透過 `CalendarThemeResolver` 自動保護日期數字、週末標頭、節慶與節氣文字之可讀性。
 - **字體大小**：透過 `AppFontScale` 提供 `0.85x`、`1.0x`、`1.15x`、`1.30x` 四段即時縮放倍率，於 `NotepadTheme` 注入 `LocalDensity.fontScale` 一致生效至全頁面。
 - **通知開關與同步狀態統整**：於同一設定中心內直接切換全域通知總開關並檢視／觸發雲端同步，所有個人化偏好皆持久化至 `ThemePreferences` 並納入 `CloudSyncManager` 跨裝置同步。
 
-### 3.8 快速記事桌面小工具（`QuickNoteWidgetProvider` / `QuickNoteWidgetService` / `QuickNoteWidgetConfigureActivity`）
-- **最近記事顯示**：透過 `RemoteViewsService`（`QuickNoteWidgetService`）讀取本機 Room `Note` 與 `Category` 清單，依 `isPinned DESC, updatedAt DESC` 排序並顯示最多 12 筆最近記事之釘選徽章、左側色條、分類標籤、更新時間與標題／摘要預覽；支援淺色與深色桌面主題切換（`values/` + `values-night/`）與 `horizontal|vertical` 縮放。
+### 3.8 快速記事桌面小工具（`QuickNoteWidgetProvider` / `QuickNoteWidgetConfigureActivity`）
+- **最近記事顯示**：全面採用 Android 12+（`minSdk = 31`）`RemoteViews.RemoteCollectionItems`，由 `QuickNoteWidgetProvider` 於單次協程查詢本機 Room `Note` 與 `Category`（無 `RemoteViewsService` 與 `runBlocking`），依 `isPinned DESC, updatedAt DESC` 排序並顯示最多 12 筆最近記事之釘選徽章、左側色條、分類標籤、更新時間與標題／摘要預覽；支援淺色與深色桌面主題切換（`values/` + `values-night/`）與 `horizontal|vertical` 縮放。
 - **一鍵新增與編輯導航**：透過 `QuickNoteWidgetContract` 建立明確指向 `MainActivity` 之深層連結，配合 `AppNavigation` 的 `LaunchedEffect(pendingWidgetDeepLink)` 與 `NoteEditorRoute(noteId, initialCategoryId)`：
   - 點擊小工具「+ 新增」按鈕或空狀態提示時，直接開啟空白記事編輯器，並於綁定特定分類時自動預帶 `initialCategoryId`。
-  - 點擊小工具內任一記事卡片時（以 `PendingIntent.FLAG_MUTABLE` Template 搭配 `FillInIntent` 實作），直接開啟該 `noteId` 對應之記事編輯畫面。
+  - 點擊小工具內任一記事卡片時（以 `PendingIntent.FLAG_IMMUTABLE` 直接綁定 `buildEditNoteIntent`），直接開啟該 `noteId` 對應之記事編輯畫面。
 - **可選擇顯示指定分類**：透過 `QuickNoteWidgetConfigureActivity`（`reconfigurable`）與 `QuickNoteWidgetPreferences` 為每個 `appWidgetId` 獨立保存 `WidgetCategoryFilter`（`All`、`Uncategorized`、`CategoryFilter(id)`）；若綁定分類已遭刪除，`QuickNoteWidgetLogic.resolveWidgetState` 自動退回顯示「全部記事」避免空白卡死。
 - **自動即時更新**：`NoteRepository.onLocalDataChanged` 與 `CloudSyncManager.onRemoteDataSynced` 皆連動 `QuickNoteWidgetUpdater.notifyDataChanged`，於本機變更或雲端拉取完成後立即重整所有桌面小工具實例。
 
@@ -151,7 +151,7 @@
   - 將該日建立的 `Note`（依 `createdAt` 歸屬當日）與該日到期的 `ToDo`（依 `dueDate` 歸屬當日）直接以附帶類型圖示（`ic_widget_cal_event_note` / `ic_widget_cal_event_todo` / `ic_widget_cal_event_todo_done`）之單行省略文字膠囊（`maxLines = 1, ellipsize = end`）呈現於日期格內，並以不同底色區分記事（暖琥珀底色）與待辦事項（湛藍底色／已完成翠綠底色）。
   - 每個日期格最多直接顯示 2 筆事項（`MAX_VISIBLE_EVENTS = 2`）；當同一天超過 2 筆事項時，自動計算剩餘筆數並顯示「`＋N 項`」標籤（例如共 5 筆時顯示前 2 筆及「`＋3 項`」）。
 - **五大桌面小工具擬真預覽版面與選單圖示（Widget Preview Layouts & Picker Icons）**：
-  - 於 `res/xml/*_widget_info.xml` 同時配置 Android 12+ 擬真即時預覽版面 `android:previewLayout`（`widget_preview_layout_quick_note`、`widget_preview_layout_todo`、`widget_preview_layout_today_schedule`、`widget_preview_layout_calendar`、`widget_preview_layout_timetable`，自動隨系統淺／深色切換並還原實際排版）及靜態備援預覽圖 `android:previewImage`（`widget_preview_*`）；並於 `AndroidManifest.xml` 配置貼近實際小工具外觀之迷你卡片選單圖示（`ic_widget_picker_*`）。
+  - 於 `res/xml/*_widget_info.xml` 同時配置 Android 12+ 擬真即時預覽版面 `android:previewLayout`（`widget_preview_layout_quick_note`、`widget_preview_layout_todo`、`widget_preview_layout_today_schedule`、`widget_preview_layout_calendar`、`widget_preview_layout_timetable`，自動隨系統淺／深色切換並還原實際排版）及靜態備援預覽圖 `android:previewImage`（`widget_preview_*`，向量寬高維持原比例縮放至 `200dp` 以內以消除 `VectorRaster` 警告）；並於 `AndroidManifest.xml` 配置貼近實際小工具外觀之迷你卡片選單圖示（`ic_widget_picker_*`）。
 - **點擊互動與深層連結**：
   - 點擊日期格或「`＋N 項`」：透過 `WidgetDeepLink.OpenCalendarDay(dateMillis, openQuickAdd = false)` 開啟 `CalendarRoute` 並跳轉至該日期，同時顯示該日記事清單、待辦清單與提醒清單。
   - 點擊格內記事膠囊：透過 `WidgetDeepLink.EditNote(noteId)` 直接開啟 `NoteEditorRoute` 編輯該篇記事。
@@ -169,7 +169,7 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **36 個測試類別、178 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **37 個測試類別、182 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -181,7 +181,7 @@
 8. `SubtaskAndTrashLogicTest`（4 項）：驗證 30 天回收桶到期計算與剩餘天數標籤、子任務增刪改排序進度與下期重置、`SubtaskCodec` R8 安全編解碼與小工具排除回收桶／顯示子任務進度。
 9. `ReminderSchedulerLogicTest`（8 項）：驗證過期時間攔截、通知總開關、開機／更新後重排篩選、系統廣播動作白名單、延後 15 分／1 小時／明早 09:00 時間計算、`buildSnoozedReminder` 狀態重置與無碰撞通知動作 requestCode。
 10. `NotificationExperienceLogicTest`（8 項）：驗證跨午夜與同日勿擾時段邊界、勿擾順延至結束時間計算、每日摘要下次排程時間與逾期／今日／行程彙整（含子步驟進度）、關聯待辦優先級與子步驟豐富內文及設定摘要格式化。
-11. `ThemePreferencesTest`（8 項）：驗證主題模式、按鍵色、月曆樣式、字體大小、主介面課表分頁顯示開關（僅課表可移除約束）與全部分頁位置交換／排序正規化持久化及重設預設值。
+11. `ThemePreferencesTest`（9 項）：驗證主題模式、Material You 動態色彩（預設關閉、持久化、`resetNavBarDefaults` 不誤重設、`resetPersonalizationDefaults` 重設）、按鍵色、月曆樣式、字體大小、主介面課表分頁顯示開關（僅課表可移除約束）與全部分頁位置交換／排序持久化及重設預設值。
 12. `NotificationPreferencesTest`（1 項）：驗證通知總開關 DataStore 持久化。
 13. `NoteDraftPreferencesTest`（1 項）：驗證未儲存記事草稿（含 `imagePaths`）保存、讀取與清除。
 14. `SyncConflictResolverTest`（8 項）：驗證 LWW 雙向合併與刪除墓碑衝突決策。
@@ -207,6 +207,7 @@
 34. `IcsCalendarExporterTest`（3 項）：驗證課表同日連堂合併（`groupId` 與忽略大小寫課名）、首個對應星期對齊、`RRULE` 週數夾限（`1..52`）、RFC 5545 跳脫／CRLF／75-octet UTF-8 安全折行、無結束時間預設 `+50` 分鐘回退、空學期處理與預設檔名淨化。
 35. `BackupRulesContractTest`（2 項）：驗證 `data_extraction_rules.xml`（`cloud-backup`／`device-transfer`）與 `backup_rules.xml` 維持一致的嚴格白名單、`disableIfNoEncryptionCapabilities="true"`，且不含 `file/.`／`sharedpref/.`／`root/.` 萬用規則與敏感／裝置專屬檔案。
 36. `P1TimetableScheduleAndReminderTest`（4 項）：驗證課表週末切換隱藏並保留既有課程與 JSON／雲端／小工具／課前提醒／ICS（`SA`／`SU`）連動、排程半開區間重疊偵測／複製前一天／3 組內建範本與時間區間檢核、提醒獨立重複規則（含月底／閏日與農曆每年及閏月／小月回退）以及 `SyncDocumentMapper` 重複欄位往返與舊版快照預設回退。
+37. `P2ToDoFilterSortAndSyncTest`（3 項）：驗證 `ToDoFilterAndSortLogic` 標籤萃取去重排序、多關鍵字跨欄位搜尋／標籤與優先級篩選／三種排序（優先級／到期日／建立時間，未設到期日與已完成置後）以及 `SyncDocumentMapper` `dynamicColorEnabled` 往返與舊版快照預設回退。
 
 ---
 

@@ -250,7 +250,8 @@ data class PersonalizationSettings(
     val calendarAccentColorLong: Long? = null,
     val fontScale: AppFontScale = AppFontScale.MEDIUM,
     val showTimetableTab: Boolean = true,
-    val navTabOrder: List<MainNavTab> = MainNavTab.DEFAULT_ORDER
+    val navTabOrder: List<MainNavTab> = MainNavTab.DEFAULT_ORDER,
+    val dynamicColorEnabled: Boolean = false
 ) {
     /** 經正規化與課表開關過濾後，實際顯示於主介面底部導覽列的分頁順序 */
     val visibleNavTabs: List<MainNavTab>
@@ -283,6 +284,7 @@ class ThemePreferences(
         private val KEY_FONT_SCALE = stringPreferencesKey("font_scale")
         private val KEY_SHOW_TIMETABLE_TAB = booleanPreferencesKey("show_timetable_tab")
         private val KEY_NAV_TAB_ORDER = stringPreferencesKey("nav_tab_order")
+        private val KEY_DYNAMIC_COLOR_ENABLED = booleanPreferencesKey("dynamic_color_enabled")
     }
 
     /**
@@ -303,7 +305,8 @@ class ThemePreferences(
             calendarAccentColorLong = preferences[KEY_CALENDAR_ACCENT_COLOR],
             fontScale = AppFontScale.fromString(preferences[KEY_FONT_SCALE]),
             showTimetableTab = preferences[KEY_SHOW_TIMETABLE_TAB] ?: true,
-            navTabOrder = MainNavTabLogic.decodeOrder(preferences[KEY_NAV_TAB_ORDER])
+            navTabOrder = MainNavTabLogic.decodeOrder(preferences[KEY_NAV_TAB_ORDER]),
+            dynamicColorEnabled = preferences[KEY_DYNAMIC_COLOR_ENABLED] ?: false
         )
     }
 
@@ -313,6 +316,15 @@ class ThemePreferences(
     suspend fun setThemeMode(themeMode: ThemeMode) {
         dataStore.edit { preferences ->
             preferences[KEY_THEME_MODE] = themeMode.name
+        }
+    }
+
+    /**
+     * 設定是否跟隨 Android 12+ 系統桌布動態色彩（Material You）
+     */
+    suspend fun setDynamicColorEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[KEY_DYNAMIC_COLOR_ENABLED] = enabled
         }
     }
 
@@ -408,6 +420,7 @@ class ThemePreferences(
             preferences[KEY_FONT_SCALE] = settings.fontScale.name
             preferences[KEY_SHOW_TIMETABLE_TAB] = settings.showTimetableTab
             preferences[KEY_NAV_TAB_ORDER] = MainNavTabLogic.encodeOrder(settings.navTabOrder)
+            preferences[KEY_DYNAMIC_COLOR_ENABLED] = settings.dynamicColorEnabled
         }
     }
 
@@ -422,6 +435,7 @@ class ThemePreferences(
             preferences[KEY_FONT_SCALE] = AppFontScale.MEDIUM.name
             preferences[KEY_SHOW_TIMETABLE_TAB] = true
             preferences[KEY_NAV_TAB_ORDER] = MainNavTabLogic.encodeOrder(MainNavTab.DEFAULT_ORDER)
+            preferences[KEY_DYNAMIC_COLOR_ENABLED] = false
         }
     }
 }

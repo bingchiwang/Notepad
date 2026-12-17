@@ -79,11 +79,19 @@ fun NoteMarkdownPreviewCard(
             ) {
                 val lines = content.split('\n')
                 lines.forEachIndexed { index, rawLine ->
+                    val h1Match = if (rawLine.isBlank()) null else MD_H1.matchEntire(rawLine)
+                    val h2Match = if (rawLine.isBlank() || h1Match != null) null else MD_H2.matchEntire(rawLine)
+                    val h3Match = if (rawLine.isBlank() || h1Match != null || h2Match != null) null else MD_H3.matchEntire(rawLine)
+                    val checkedMatch = if (rawLine.isBlank() || h1Match != null || h2Match != null || h3Match != null) null else MD_CHECKED.matchEntire(rawLine)
+                    val uncheckedMatch = if (rawLine.isBlank() || h1Match != null || h2Match != null || h3Match != null || checkedMatch != null) null else MD_UNCHECKED.matchEntire(rawLine)
+                    val checklistMatch = checkedMatch ?: uncheckedMatch
+                    val bulletMatch = if (rawLine.isBlank() || h1Match != null || h2Match != null || h3Match != null || checklistMatch != null) null else MD_BULLET.matchEntire(rawLine)
+                    val quoteMatch = if (rawLine.isBlank() || h1Match != null || h2Match != null || h3Match != null || checklistMatch != null || bulletMatch != null) null else MD_QUOTE.matchEntire(rawLine)
                     when {
                         rawLine.isBlank() -> Spacer(modifier = Modifier.height(4.dp))
 
-                        MD_H1.matches(rawLine) -> {
-                            val body = MD_H1.matchEntire(rawLine)!!.groupValues[1]
+                        h1Match != null -> {
+                            val body = h1Match.groupValues[1]
                             Text(
                                 text = parseInlineMarkdown(body, codeBg),
                                 style = MaterialTheme.typography.titleLarge,
@@ -92,8 +100,8 @@ fun NoteMarkdownPreviewCard(
                             )
                         }
 
-                        MD_H2.matches(rawLine) -> {
-                            val body = MD_H2.matchEntire(rawLine)!!.groupValues[1]
+                        h2Match != null -> {
+                            val body = h2Match.groupValues[1]
                             Text(
                                 text = parseInlineMarkdown(body, codeBg),
                                 style = MaterialTheme.typography.titleMedium,
@@ -102,8 +110,8 @@ fun NoteMarkdownPreviewCard(
                             )
                         }
 
-                        MD_H3.matches(rawLine) -> {
-                            val body = MD_H3.matchEntire(rawLine)!!.groupValues[1]
+                        h3Match != null -> {
+                            val body = h3Match.groupValues[1]
                             Text(
                                 text = parseInlineMarkdown(body, codeBg),
                                 style = MaterialTheme.typography.titleSmall,
@@ -112,13 +120,9 @@ fun NoteMarkdownPreviewCard(
                             )
                         }
 
-                        MD_CHECKED.matches(rawLine) || MD_UNCHECKED.matches(rawLine) -> {
-                            val isChecked = MD_CHECKED.matches(rawLine)
-                            val body = if (isChecked) {
-                                MD_CHECKED.matchEntire(rawLine)!!.groupValues[1]
-                            } else {
-                                MD_UNCHECKED.matchEntire(rawLine)!!.groupValues[1]
-                            }
+                        checklistMatch != null -> {
+                            val isChecked = checkedMatch != null
+                            val body = checklistMatch.groupValues[1]
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -143,8 +147,8 @@ fun NoteMarkdownPreviewCard(
                             }
                         }
 
-                        MD_BULLET.matches(rawLine) -> {
-                            val body = MD_BULLET.matchEntire(rawLine)!!.groupValues[1]
+                        bulletMatch != null -> {
+                            val body = bulletMatch.groupValues[1]
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.Top
@@ -158,8 +162,8 @@ fun NoteMarkdownPreviewCard(
                             }
                         }
 
-                        MD_QUOTE.matches(rawLine) -> {
-                            val body = MD_QUOTE.matchEntire(rawLine)!!.groupValues[1]
+                        quoteMatch != null -> {
+                            val body = quoteMatch.groupValues[1]
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

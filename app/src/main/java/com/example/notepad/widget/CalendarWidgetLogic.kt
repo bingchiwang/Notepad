@@ -232,9 +232,11 @@ object CalendarWidgetLogic {
         todos: List<ToDo>,
         dateNormalizer: (Long) -> Long
     ): Map<Long, List<CalendarDayEvent>> {
-        val groupedTodos = todos
-            .filter { it.dueDate != null }
-            .groupBy { dateNormalizer(it.dueDate!!) }
+        val groupedTodos = HashMap<Long, MutableList<ToDo>>()
+        todos.forEach { todo ->
+            val dueDate = todo.dueDate ?: return@forEach
+            groupedTodos.getOrPut(dateNormalizer(dueDate)) { mutableListOf() }.add(todo)
+        }
 
         val groupedNotes = notes
             .filterNot { it.isTrashed }

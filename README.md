@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-178%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-182%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -150,7 +150,7 @@
 | **偏好設定** | AndroidX DataStore Preferences `1.2.1` | 持久化儲存個人化主題、通知總開關、記事草稿與雲端同步設定 |
 | **雲端同步與備份** | Play Services Auth `21.3.0` + OkHttp `5.3.2` + Moshi `1.15.2` + `java.util.zip` | Google Drive REST v3（`appDataFolder`）本地優先雙向同步（含圖片附件增量同步與離線墓碑）與 SAF 本機 ZIP 離線備份還原 |
 | **系統提醒排程** | `AlarmManager` + `BroadcastReceiver` | 精確喚醒鬧鐘排程、開機／更新後 `BootCompletedReceiver` 自動復原、通知頻道管理與待辦完成連動取消 |
-| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、R8 Release、Android Lint 守門（`abortOnError = true`）、178 項單元測試、`compileDebugAndroidTestKotlin` 與報告上傳 |
+| **持續整合** | GitHub Actions (`.github/workflows/android.yml`) | 自動執行 JDK 17 編譯、R8 Release、Android Lint 守門（`abortOnError = true`）、182 項單元測試、`compileDebugAndroidTestKotlin` 與報告上傳 |
 
 ---
 
@@ -204,8 +204,7 @@ com.example.notepad/
 │   ├── QuickNoteWidgetContract.kt          # 跨小工具深度連結動作與 Intent 解析契約
 │   ├── QuickNoteWidgetLogic.kt             # 記事小工具分類篩選編解碼、排序與摘要格式化邏輯
 │   ├── QuickNoteWidgetPreferences.kt       # 依 appWidgetId 保存記事小工具分類篩選設定
-│   ├── QuickNoteWidgetProvider.kt          # 記事小工具 AppWidgetProvider 與即時重整協調器
-│   ├── QuickNoteWidgetService.kt           # 記事小工具 RemoteViewsService 與清單工廠
+│   ├── QuickNoteWidgetProvider.kt          # 記事小工具 AppWidgetProvider（RemoteCollectionItems）與即時重整協調器
 │   ├── QuickNoteWidgetConfigureActivity.kt # 記事小工具分類選擇與重新配置 Compose 介面
 │   ├── ToDoWidgetLogic.kt                  # 待辦小工具未完成過濾、優先級排序與截止日緊迫度邏輯
 │   ├── ToDoWidgetRowBinder.kt              # 待辦列元件 RemoteViews 共用繫結器（DRY）
@@ -254,7 +253,7 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **36 個單元測試套件、共 178 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與 Markdown 分享、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒與 RFC 5545 `.ics` 匯出、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v8` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算與五大桌面小工具邏輯（含背景透明度換算）：
+本專案包含 **37 個單元測試套件、共 182 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與 Markdown 分享、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒與 RFC 5545 `.ics` 匯出、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v8` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算與五大桌面小工具邏輯（含背景透明度換算）：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
@@ -269,7 +268,7 @@ com.example.notepad/
 | `TaskRepositoryTest` | 6 | 待辦空白名稱攔截、進行中/已完成分離、優先級排序、子任務勾選保留手動結案、重複任務自動建下期並重置子任務、離線刪除墓碑 |
 | `ReminderSchedulerLogicTest` | 8 | 過期時間攔截、未來時間允許、通知總開關、開機／更新後提醒重排篩選與延後 15m/1h/明早 9:00 計算及通知動作 requestCode 測試 |
 | `NotificationExperienceLogicTest` | 8 | 跨午夜與同日勿擾判斷、勿擾結束順延計算、每日摘要排程與逾期／今日／行程彙整、關聯待辦優先級與子步驟豐富內文及設定摘要測試 |
-| `ThemePreferencesTest` | 8 | 淺色/深色/系統模式、自訂按鍵色、月曆樣式、字體大小、主介面課表分頁顯示開關（僅課表可移除）與全分頁位置交換／排序持久化及重設 |
+| `ThemePreferencesTest` | 9 | 淺色/深色/系統模式、Material You 動態色彩、自訂按鍵色、月曆樣式、字體大小、主介面課表分頁顯示開關（僅課表可移除）與全分頁位置交換／排序持久化及重設 |
 | `NotificationPreferencesTest` | 1 | 全域通知總開關預設值與切換持久化驗證 |
 | `NoteDraftPreferencesTest` | 1 | 未保存記事草稿寫入、跨頁面讀取還原與儲存後清除驗證 |
 | `SyncConflictResolverTest` | 8 | 本機與雲端雙向新增、LWW 時間戳比對、本機/雲端刪除墓碑衝突與離線編輯復活決策 |
@@ -293,6 +292,7 @@ com.example.notepad/
 | `IcsCalendarExporterTest` | 3 | RFC 5545 `.ics` 課表匯出（連堂合併、首日對齊、跳脫／CRLF／75-octet 折行、預設時長與檔名淨化） |
 | `BackupRulesContractTest` | 2 | 系統自動備份與 D2D 移轉規則（`data_extraction_rules.xml` / `backup_rules.xml`）嚴格白名單與敏感／裝置專屬檔排除契約 |
 | `P1TimetableScheduleAndReminderTest` | 4 | 課表週末擴充（含編解碼／小工具／提醒／ICS）、排程重疊／複製／範本、提醒國曆與農曆每年重複及同步映射 |
+| `P2ToDoFilterSortAndSyncTest` | 3 | 待辦標籤萃取、多關鍵字搜尋、優先級／到期日／建立時間排序與 `dynamicColorEnabled` 同步往返 |
 | `ExampleUnitTest` | 1 | 基礎 JUnit 測試環境驗證 |
 
 ---
@@ -312,7 +312,7 @@ com.example.notepad/
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
 - **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v8 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_54`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_55`）之實作細節與驗收標準。
 
 ---
 
@@ -325,7 +325,7 @@ com.example.notepad/
 
 ### 常用 Gradle 指令
 ```bash
-# 1. 執行全部 178 項單元測試
+# 1. 執行全部 182 項單元測試
 ./gradlew testDebugUnitTest
 
 # 2. 建置 Debug APK

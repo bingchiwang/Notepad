@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 月曆小工具 Android 8-11 備援預覽圖（7 欄星期、週日紅字、5 週橫線區隔、今日藍框與雙色事件膠囊） -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="240dp"
-    android:height="180dp"
+    android:width="200dp"
+    android:height="150dp"
     android:viewportWidth="240"
     android:viewportHeight="180">
     <!-- 圓角卡片底板 -->

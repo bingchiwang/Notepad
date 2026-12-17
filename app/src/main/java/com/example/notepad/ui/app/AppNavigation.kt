@@ -710,6 +710,20 @@ fun AppNavigation(
                     themePreferences.setThemeMode(mode)
                 }
             },
+            onDynamicColorChanged = { enabled ->
+                val feedback = if (enabled) {
+                    if (personalization.buttonColorLong != null) {
+                        "已開啟系統桌布動態色彩（清除自訂按鍵色後生效）"
+                    } else {
+                        "已套用系統桌布動態色彩"
+                    }
+                } else {
+                    "已關閉系統桌布動態色彩"
+                }
+                updatePersonalization(feedback) {
+                    themePreferences.setDynamicColorEnabled(enabled)
+                }
+            },
             onButtonColorSelected = { colorLong ->
                 val feedback = if (colorLong == null) "已恢復預設按鍵顏色" else "已套用自訂按鍵顏色（文字對比已同步優化）"
                 updatePersonalization(feedback) {

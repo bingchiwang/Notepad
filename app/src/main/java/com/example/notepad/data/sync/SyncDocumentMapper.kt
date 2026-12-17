@@ -55,6 +55,7 @@ internal object SyncDocumentMapper {
         "fontScale" to personalization.fontScale.name,
         "showTimetableTab" to personalization.showTimetableTab,
         "navTabOrder" to MainNavTabLogic.encodeOrder(personalization.navTabOrder),
+        "dynamicColorEnabled" to personalization.dynamicColorEnabled,
         "notificationsEnabled" to notificationSettings.notificationsEnabled,
         "dailyDigestEnabled" to notificationSettings.dailyDigestEnabled,
         "dailyDigestHour" to notificationSettings.dailyDigestHour,
@@ -83,7 +84,9 @@ internal object SyncDocumentMapper {
                 ?: fallbackPersonalization.showTimetableTab,
             navTabOrder = (payload["navTabOrder"] as? String)
                 ?.let { MainNavTabLogic.decodeOrder(it) }
-                ?: fallbackPersonalization.navTabOrder
+                ?: fallbackPersonalization.navTabOrder,
+            dynamicColorEnabled = (payload["dynamicColorEnabled"] as? Boolean)
+                ?: fallbackPersonalization.dynamicColorEnabled
         )
         val notificationSettings = NotificationSettings(
             notificationsEnabled = (payload["notificationsEnabled"] as? Boolean)

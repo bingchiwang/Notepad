@@ -4,6 +4,23 @@
 
 ---
 
+## [1.36.0] - 2026-12-17
+### 新增與優化 (Added / Improved)
+- **依賴瘦身、Java 17 升級與品質強化（`libs.versions.toml` / `app/build.gradle.kts` / `QuickNoteWidgetProvider` / `res/`）**：
+  - 於 [gradle/libs.versions.toml](gradle/libs.versions.toml) 與 [app/build.gradle.kts](app/build.gradle.kts) 升版至 `versionName = "1.36.0"`（`versionCode = 13600`）；全專案 Moshi 皆採顯式 `JsonReader`／`JsonWriter` 且無 `ViewModel` 使用，將 `moshi-kotlin` 降為純 `moshi`（`1.15.2`，移除反射相依），移除未用 `lifecycle-viewmodel-compose` 與 `lifecycle-viewmodel-navigation3`（一併消除動態版本 `2.11.+`），並將 `compileOptions` 升級為 `JavaVersion.VERSION_17`（對齊 CI JDK 17；跨版 AGP／Kotlin／Compose BOM 升級暫留後續獨立評估）。
+  - 於 `minSdk = 31` 下移除 `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}` 中 10 張與 `mipmap-anydpi` Adaptive Icon XML 重複之舊版 `ic_launcher*.png`（共 `74,943` bytes），並將 5 張 `widget_preview_*.xml` 向量寬高依原比例縮放至 `200dp` 以內（`viewportWidth`／`viewportHeight` 不變），消除全部 `IconXmlAndPng`（`2 → 0`）與 `VectorRaster`（`5 → 0`）Lint 警告。
+  - 消除 `app/src/main` 全數 12 處非空斷言 `!!`（[AppSettingsDialog.kt](app/src/main/java/com/example/notepad/ui/components/AppSettingsDialog.kt) 2 處、[ItemDatePickerComponents.kt](app/src/main/java/com/example/notepad/ui/components/ItemDatePickerComponents.kt) 1 處、[NoteMarkdownPreview.kt](app/src/main/java/com/example/notepad/ui/components/NoteMarkdownPreview.kt) 7 處並消除重複 `matches`／`matchEntire` 運算、[NotesScreen.kt](app/src/main/java/com/example/notepad/ui/screens/NotesScreen.kt) 1 處、[CalendarWidgetLogic.kt](app/src/main/java/com/example/notepad/widget/CalendarWidgetLogic.kt) 1 處）。
+  - 將快速記事桌面小工具（[QuickNoteWidgetProvider.kt](app/src/main/java/com/example/notepad/widget/QuickNoteWidgetProvider.kt)）遷移至 Android 12+ `RemoteViews.RemoteCollectionItems` 並改採 `FLAG_IMMUTABLE` 直接 `PendingIntent` 開啟編輯；刪除 `QuickNoteWidgetService.kt`、移除 [AndroidManifest.xml](app/src/main/AndroidManifest.xml) `<service>` 宣告與 [app/proguard-rules.pro](app/proguard-rules.pro) 過時 `RemoteViewsService` 保留規則，統一五大桌面小工具架構並消除 `app/src/main` 最後 1 處 `runBlocking` 與雙重資料庫查詢。
+- **Material You 動態色彩開關（`ThemePreferences` / `Theme.kt` / `AppSettingsDialog` / `SyncDocumentMapper`）**：
+  - 於 [ThemePreferences.kt](app/src/main/java/com/example/notepad/data/preferences/ThemePreferences.kt) 為 `PersonalizationSettings` 新增 `dynamicColorEnabled: Boolean = false`（DataStore 持久化、`resetNavBarDefaults` 不誤重設、`resetPersonalizationDefaults` 還原 `false`），並於 [SyncDocumentMapper.kt](app/src/main/java/com/example/notepad/data/sync/SyncDocumentMapper.kt) 納入雲端同步與本機備份往返（向下相容缺欄舊快照）。
+  - 更新 [Theme.kt](app/src/main/java/com/example/notepad/ui/theme/Theme.kt) `NotepadTheme` 預設值為 `personalization.dynamicColorEnabled`（同步套用至 `MainActivity` 與 3 個小工具設定頁），並於 [AppSettingsDialog.kt](app/src/main/java/com/example/notepad/ui/components/AppSettingsDialog.kt)「主題與按鍵外觀」與 [AppNavigation.kt](app/src/main/java/com/example/notepad/ui/app/AppNavigation.kt) 串接開關與摘要／自訂按鍵色覆蓋提示。
+- **待辦頁搜尋、標籤篩選與排序強化（`ToDoFilterAndSortLogic` / `TaskScreen`）**：
+  - 新增純 JVM [ToDoFilterAndSortLogic.kt](app/src/main/java/com/example/notepad/data/local/entity/ToDoFilterAndSortLogic.kt)：提供 `extractAvailableTags`（去空白去重、依使用次數降冪與名稱升冪排序）及 `filterAndSort`（空白分隔多關鍵字跨標題／描述／標籤／子任務標題比對、優先級與標籤篩選、優先級／到期日／建立時間三種排序，已完成與未設到期日置後）。
+  - 於 [TaskScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TaskScreen.kt) 補上與記事頁一致之膠囊搜尋列、排序切換下拉選單、標籤篩選晶片列（皆以 `rememberSaveable` 保留，標籤消失自動清除）與無結果一鍵「清除篩選條件」。
+- **測試與品質驗證**：擴充 [ThemePreferencesTest.kt](app/src/test/java/com/example/notepad/data/preferences/ThemePreferencesTest.kt)（`+1` 項）並新增 [P2ToDoFilterSortAndSyncTest.kt](app/src/test/java/com/example/notepad/data/local/entity/P2ToDoFilterSortAndSyncTest.kt)（`3` 項）。全專案達 **37 個測試套件、182 項測試**（`0` 失敗、`0` 錯誤、`0` 略過）；`0` Kotlin 編譯警告；`0` Lint 錯誤、Lint 警告自 `331` 降至 `323`（`.kt` 檔 `0` 筆）；`compileDebugAndroidTestKotlin` 通過；維持 Room `v9` 不變動 Schema。
+
+---
+
 ## [1.35.0] - 2026-12-17
 ### 新增與優化 (Added / Improved)
 - **課表週末選開、小工具同步折疊與 `.ics` 匯出自訂（`TimetableModels` / `TimetablePreferences` / `TimetableScreen` / `TimetableWidget*` / `IcsCalendarExporter`）**：

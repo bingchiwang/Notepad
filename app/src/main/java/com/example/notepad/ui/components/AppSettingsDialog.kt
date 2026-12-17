@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.DarkMode
@@ -92,6 +93,7 @@ fun AppSettingsDialog(
     notificationSettings: NotificationSettings,
     syncUiState: CloudSyncUiState,
     onThemeModeSelected: (ThemeMode) -> Unit,
+    onDynamicColorChanged: (Boolean) -> Unit = {},
     onButtonColorSelected: (Long?) -> Unit,
     onCalendarStyleSelected: (CalendarStyle) -> Unit,
     onCalendarAccentColorSelected: (Long?) -> Unit,
@@ -223,7 +225,8 @@ fun AppSettingsDialog(
     val hasCustomNavBar = !personalization.showTimetableTab ||
         normalizedNavOrder != MainNavTab.DEFAULT_ORDER
 
-    val hasAnyCustomStyle = personalization.buttonColorLong != null ||
+    val hasAnyCustomStyle = personalization.dynamicColorEnabled ||
+        personalization.buttonColorLong != null ||
         personalization.calendarStyle != CalendarStyle.CLASSIC ||
         personalization.calendarAccentColorLong != null ||
         personalization.fontScale != AppFontScale.MEDIUM ||
@@ -237,6 +240,8 @@ fun AppSettingsDialog(
         append("・")
         if (personalization.buttonColorLong != null) {
             append("自訂按鍵色 (${ColorContrastUtils.formatHexColor(personalization.buttonColorLong)})")
+        } else if (personalization.dynamicColorEnabled) {
+            append("系統桌布動態色彩")
         } else {
             append("預設按鍵色")
         }
@@ -384,6 +389,60 @@ fun AppSettingsDialog(
                             }
                         }
 
+                        // 1A-2. 跟隨系統桌布動態色彩（Material You，Android 12+）
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onDynamicColorChanged(!personalization.dynamicColorEnabled) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = "系統桌布動態色彩",
+                                    tint = if (personalization.dynamicColorEnabled) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "跟隨系統桌布動態色彩",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = if (personalization.dynamicColorEnabled && personalization.buttonColorLong != null) {
+                                            "目前使用自訂按鍵色；下方恢復主題預設後將完整套用桌布配色"
+                                        } else {
+                                            "啟用 Material You，自動依手機桌布調整介面主色"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (personalization.dynamicColorEnabled && personalization.buttonColorLong != null) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Switch(
+                                    checked = personalization.dynamicColorEnabled,
+                                    onCheckedChange = onDynamicColorChanged
+                                )
+                            }
+                        }
+
                         // 1B. 自訂按鍵顏色（含對比度自動防重色與 Hex 輸入）
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -446,8 +505,9 @@ fun AppSettingsDialog(
                                         onClick = {
                                             val parsed = ColorContrastUtils.parseHexColorOrNull(hexColorInput)
                                             if (parsed == null) {
-                                                hexInputError = "格式需為 6 碼十六進位（例如 #FFEB3B）"
-                                                showFeedback(context, hexInputError!!)
+                                                val errorMessage = "格式需為 6 碼十六進位（例如 #FFEB3B）"
+                                                hexInputError = errorMessage
+                                                showFeedback(context, errorMessage)
                                             } else {
                                                 hexInputError = null
                                                 onButtonColorSelected(parsed)
@@ -646,20 +706,21 @@ fun AppSettingsDialog(
                                     }
                                 }
 
-                                val swapHint = if (selectedTabForSwap != null) {
-                                    "已選取「${selectedTabForSwap!!.label}」，點選另一分頁即可直接交換位置（再點一次取消）"
+                                val pendingSwapTab = selectedTabForSwap
+                                val swapHint = if (pendingSwapTab != null) {
+                                    "已選取「${pendingSwapTab.label}」，點選另一分頁即可直接交換位置（再點一次取消）"
                                 } else {
                                     "點選任兩個分頁可直接交換位置，或使用右側 ↑ ↓ 調整左右順序"
                                 }
                                 Text(
                                     text = swapHint,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (selectedTabForSwap != null) {
+                                    color = if (pendingSwapTab != null) {
                                         MaterialTheme.colorScheme.primary
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant
                                     },
-                                    fontWeight = if (selectedTabForSwap != null) FontWeight.SemiBold else FontWeight.Normal
+                                    fontWeight = if (pendingSwapTab != null) FontWeight.SemiBold else FontWeight.Normal
                                 )
 
                                 // 可見分頁排序清單（點擊任兩列互換，或使用 ↑ / ↓ 微調）

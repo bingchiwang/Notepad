@@ -129,7 +129,7 @@ internal fun buildPersonalizedThemeColors(
 fun NotepadTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     personalization: PersonalizationSettings = PersonalizationSettings(),
-    dynamicColor: Boolean = false,
+    dynamicColor: Boolean = personalization.dynamicColorEnabled,
     content: @Composable () -> Unit
 ) {
     val baseScheme = when {

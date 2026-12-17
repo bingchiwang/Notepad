@@ -241,4 +241,34 @@ class ThemePreferencesTest {
         assertEquals(MainNavTab.DEFAULT_ORDER, afterReset.navTabOrder)
         storeScope2.cancel()
     }
+
+    @Test
+    fun `dynamicColorEnabled defaults false, persists, applies, and resets to false`() = runTest {
+        val file = File(tempFolder.root, "dynamic_color_persist.preferences_pb")
+        val testDispatcher = UnconfinedTestDispatcher(testScheduler)
+        val storeScope1 = CoroutineScope(Job() + testDispatcher)
+        val prefs1 = ThemePreferences(
+            TestPreferenceDataStore.create(scope = storeScope1, produceFile = { file })
+        )
+
+        assertFalse(prefs1.personalizationFlow.first().dynamicColorEnabled)
+        prefs1.setDynamicColorEnabled(true)
+        storeScope1.cancel()
+
+        val storeScope2 = CoroutineScope(Job() + testDispatcher)
+        val prefs2 = ThemePreferences(
+            TestPreferenceDataStore.create(scope = storeScope2, produceFile = { file })
+        )
+        assertTrue(prefs2.personalizationFlow.first().dynamicColorEnabled)
+
+        prefs2.applyPersonalization(PersonalizationSettings(dynamicColorEnabled = false))
+        assertFalse(prefs2.personalizationFlow.first().dynamicColorEnabled)
+
+        prefs2.setDynamicColorEnabled(true)
+        prefs2.resetNavBarDefaults()
+        assertTrue(prefs2.personalizationFlow.first().dynamicColorEnabled)
+        prefs2.resetPersonalizationDefaults()
+        assertFalse(prefs2.personalizationFlow.first().dynamicColorEnabled)
+        storeScope2.cancel()
+    }
 }

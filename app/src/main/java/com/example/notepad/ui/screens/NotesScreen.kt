@@ -101,10 +101,10 @@ fun NotesScreen(
             val targetCategoryId = selectedCategoryFilter?.takeIf { it > 0 }
             noteRepository.searchNotes(searchQuery, targetCategoryId)
         } else {
-            when {
-                selectedCategoryFilter == null -> noteRepository.allNotes
-                selectedCategoryFilter == -1 -> noteRepository.getUncategorizedNotes()
-                else -> noteRepository.getNotesByCategory(selectedCategoryFilter!!)
+            when (val categoryId = selectedCategoryFilter) {
+                null -> noteRepository.allNotes
+                -1 -> noteRepository.getUncategorizedNotes()
+                else -> noteRepository.getNotesByCategory(categoryId)
             }
         }
     }

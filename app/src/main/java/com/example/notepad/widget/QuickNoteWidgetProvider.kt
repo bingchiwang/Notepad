@@ -6,10 +6,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
-import androidx.core.net.toUri
+import android.view.View
 import android.widget.RemoteViews
-import com.example.notepad.MainActivity
+import androidx.core.net.toUri
 import com.example.notepad.R
 import com.example.notepad.data.local.AppDatabase
 import kotlinx.coroutines.CoroutineScope
@@ -82,11 +81,10 @@ class QuickNoteWidgetProvider : AppWidgetProvider() {
                     context = context,
                     appWidgetId = appWidgetId,
                     filterLabel = resolved.filterLabel,
-                    prefillCategoryId = resolved.prefillCategoryId
+                    prefillCategoryId = resolved.prefillCategoryId,
+                    notes = resolved.notes
                 )
                 appWidgetManager.updateAppWidget(appWidgetId, views)
-                @Suppress("DEPRECATION")
-                appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_notes_list)
             }
         }
 
@@ -94,7 +92,8 @@ class QuickNoteWidgetProvider : AppWidgetProvider() {
             context: Context,
             appWidgetId: Int,
             filterLabel: String,
-            prefillCategoryId: Int?
+            prefillCategoryId: Int?,
+            notes: List<WidgetNoteItem>
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_quick_note)
             val opacityPercent = WidgetAppearancePreferences(context).getOpacityPercent(appWidgetId)
@@ -112,14 +111,25 @@ class QuickNoteWidgetProvider : AppWidgetProvider() {
                 "「$filterLabel」尚無記事"
             )
 
-            // 綁定列表清單服務（RemoteViewsService）與空狀態視圖
-            val adapterIntent = Intent(context, QuickNoteWidgetService::class.java).apply {
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
+            // Android 12+（minSdk = 31）改用 RemoteCollectionItems 直接填入列表並消除 RemoteViewsService／runBlocking
+            if (notes.isEmpty()) {
+                views.setViewVisibility(R.id.widget_notes_list, View.GONE)
+                views.setViewVisibility(R.id.widget_empty_view, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.widget_notes_list, View.VISIBLE)
+                views.setViewVisibility(R.id.widget_empty_view, View.GONE)
+
+                val collectionBuilder = RemoteViews.RemoteCollectionItems.Builder()
+                notes.forEach { item ->
+                    collectionBuilder.addItem(
+                        item.id.toLong(),
+                        bindNoteRow(context, item, opacityPercent)
+                    )
+                }
+                collectionBuilder.setHasStableIds(true)
+                collectionBuilder.setViewTypeCount(1)
+                views.setRemoteAdapter(R.id.widget_notes_list, collectionBuilder.build())
             }
-            @Suppress("DEPRECATION")
-            views.setRemoteAdapter(R.id.widget_notes_list, adapterIntent)
-            views.setEmptyView(R.id.widget_notes_list, R.id.widget_empty_view)
 
             // 點擊「新增」按鈕或空狀態視圖 -> 進入新增記事畫面（若顯示指定分類則預選該分類）
             val createIntent = QuickNoteWidgetContract.buildCreateNoteIntent(context, prefillCategoryId).apply {
@@ -148,20 +158,46 @@ class QuickNoteWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_category_chip, configPendingIntent)
 
-            // 設定 ListView 點擊項目模板（明確指定 MainActivity，符合 Android 12+/14+ PendingIntent 規範）
-            val editTemplateIntent = Intent(context, MainActivity::class.java).apply {
-                data = "notepad://widget/edit/$appWidgetId".toUri()
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            }
-            val editTemplatePendingIntent = PendingIntent.getActivity(
-                context,
-                30_000 + appWidgetId,
-                editTemplateIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-            )
-            views.setPendingIntentTemplate(R.id.widget_notes_list, editTemplatePendingIntent)
-
             return views
+        }
+
+        private fun bindNoteRow(
+            context: Context,
+            item: WidgetNoteItem,
+            opacityPercent: Int
+        ): RemoteViews {
+            return RemoteViews(context.packageName, R.layout.widget_quick_note_item).apply {
+                WidgetAppearanceHelper.applyCardBackgroundOpacity(
+                    context = context,
+                    views = this,
+                    viewId = R.id.widget_item_root,
+                    opacityPercent = opacityPercent
+                )
+                setInt(R.id.widget_item_color_bar, "setBackgroundColor", item.accentColor.toInt())
+                setViewVisibility(R.id.widget_item_pin, if (item.isPinned) View.VISIBLE else View.GONE)
+                setTextViewText(R.id.widget_item_title, item.title)
+
+                if (!item.categoryName.isNullOrBlank()) {
+                    setViewVisibility(R.id.widget_item_category, View.VISIBLE)
+                    setTextViewText(R.id.widget_item_category, item.categoryName)
+                } else {
+                    setViewVisibility(R.id.widget_item_category, View.GONE)
+                }
+
+                setTextViewText(R.id.widget_item_time, item.formattedTime)
+                setTextViewText(R.id.widget_item_content, item.contentPreview)
+
+                val editIntent = QuickNoteWidgetContract.buildEditNoteIntent(context, item.id).apply {
+                    data = "notepad://widget/edit/${item.id}".toUri()
+                }
+                val editPendingIntent = PendingIntent.getActivity(
+                    context,
+                    30_000 + item.id,
+                    editIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                setOnClickPendingIntent(R.id.widget_item_root, editPendingIntent)
+            }
         }
     }
 }

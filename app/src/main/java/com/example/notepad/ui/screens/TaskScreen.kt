@@ -18,7 +18,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,6 +50,8 @@ import com.example.notepad.data.local.entity.Reminder
 import com.example.notepad.data.local.entity.ReminderRecurrenceLogic
 import com.example.notepad.data.local.entity.SubtaskLogic
 import com.example.notepad.data.local.entity.ToDo
+import com.example.notepad.data.local.entity.ToDoFilterAndSortLogic
+import com.example.notepad.data.local.entity.ToDoSortOrder
 import com.example.notepad.data.repository.TaskRepository
 import com.example.notepad.reminder.ReminderActionLogic
 import com.example.notepad.reminder.ReminderScheduler
@@ -88,6 +93,21 @@ fun TaskScreen(
     val selectedPriorityFilter = selectedPriorityName?.let { name ->
         Priority.entries.firstOrNull { it.name == name }
     }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedTagFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedSortOrderName by rememberSaveable { mutableStateOf(ToDoSortOrder.PRIORITY.name) }
+    val selectedSortOrder = ToDoSortOrder.fromName(selectedSortOrderName)
+    var showSortMenu by remember { mutableStateOf(false) }
+    val availableTags = remember(toDos) { ToDoFilterAndSortLogic.extractAvailableTags(toDos) }
+    LaunchedEffect(availableTags, selectedTagFilter) {
+        val currentTag = selectedTagFilter
+        if (currentTag != null && currentTag !in availableTags) {
+            selectedTagFilter = null
+        }
+    }
+    val hasActiveToDoFilter = searchQuery.isNotBlank() ||
+        selectedPriorityFilter != null ||
+        selectedTagFilter != null
     val snackbarHostState = remember { SnackbarHostState() }
 
     fun handleToggleToDoCompletion(toDo: ToDo, checked: Boolean) {
@@ -173,18 +193,28 @@ fun TaskScreen(
         }
     }
 
-    val filteredToDos = remember(activeToDos, completedToDos, toDos, todoFilterMode, selectedPriorityFilter) {
+    val filteredToDos = remember(
+        activeToDos,
+        completedToDos,
+        toDos,
+        todoFilterMode,
+        selectedPriorityFilter,
+        selectedTagFilter,
+        searchQuery,
+        selectedSortOrder
+    ) {
         val statusFiltered = when (todoFilterMode) {
             1 -> activeToDos
             2 -> completedToDos
             else -> toDos
         }
-        val priority = selectedPriorityFilter
-        if (priority != null) {
-            statusFiltered.filter { it.priority == priority }
-        } else {
-            statusFiltered
-        }
+        ToDoFilterAndSortLogic.filterAndSort(
+            toDos = statusFiltered,
+            searchQuery = searchQuery,
+            priorityFilter = selectedPriorityFilter,
+            tagFilter = selectedTagFilter,
+            sortOrder = selectedSortOrder
+        )
     }
 
     Scaffold(
@@ -234,31 +264,122 @@ fun TaskScreen(
 
             // === Track 0: To-Dos ===
             if (selectedTrack == 0) {
-                // 完成狀態篩選（進行中與已完成分離）
-                LazyRow(
+                // 頁內關鍵字搜尋列（與記事頁一致之膠囊樣式，支援空白多關鍵字）
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("搜尋待辦標題、描述、標籤或子任務...") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "搜尋待辦",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "清除搜尋")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // 完成狀態篩選（進行中與已完成分離）與排序切換選單
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    item {
-                        FilterChip(
-                            selected = todoFilterMode == 1,
-                            onClick = { todoFilterMode = 1 },
-                            label = { Text("進行中 (${activeToDos.size})") }
-                        )
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item {
+                            FilterChip(
+                                selected = todoFilterMode == 1,
+                                onClick = { todoFilterMode = 1 },
+                                label = { Text("進行中 (${activeToDos.size})") }
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = todoFilterMode == 2,
+                                onClick = { todoFilterMode = 2 },
+                                label = { Text("已完成 (${completedToDos.size})") }
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = todoFilterMode == 0,
+                                onClick = { todoFilterMode = 0 },
+                                label = { Text("全部 (${toDos.size})") }
+                            )
+                        }
                     }
-                    item {
-                        FilterChip(
-                            selected = todoFilterMode == 2,
-                            onClick = { todoFilterMode = 2 },
-                            label = { Text("已完成 (${completedToDos.size})") }
+
+                    Box {
+                        AssistChip(
+                            onClick = { showSortMenu = true },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Sort,
+                                    contentDescription = "切換排序方式",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = selectedSortOrder.label,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
                         )
-                    }
-                    item {
-                        FilterChip(
-                            selected = todoFilterMode == 0,
-                            onClick = { todoFilterMode = 0 },
-                            label = { Text("全部 (${toDos.size})") }
-                        )
+                        DropdownMenu(
+                            expanded = showSortMenu,
+                            onDismissRequest = { showSortMenu = false }
+                        ) {
+                            ToDoSortOrder.entries.forEach { order ->
+                                val isSelected = order == selectedSortOrder
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = "依${order.label}排序",
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            }
+                                        )
+                                    },
+                                    trailingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = "已選取",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onClick = {
+                                        selectedSortOrderName = order.name
+                                        showSortMenu = false
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -303,6 +424,38 @@ fun TaskScreen(
                     }
                 }
 
+                // 標籤篩選晶片（有標籤資料時顯示）
+                if (availableTags.isNotEmpty()) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        item {
+                            Text(
+                                text = "標籤：",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = selectedTagFilter == null,
+                                onClick = { selectedTagFilter = null },
+                                label = { Text("不限", style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                        items(availableTags, key = { it }) { tag ->
+                            val isSelected = selectedTagFilter == tag
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { selectedTagFilter = if (isSelected) null else tag },
+                                label = { Text(tag, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
+                }
+
                 if (filteredToDos.isEmpty()) {
                     Box(
                         modifier = Modifier
@@ -310,19 +463,33 @@ fun TaskScreen(
                             .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        AppEmptyStateCard(
-                            icon = Icons.AutoMirrored.Filled.List,
-                            title = when (todoFilterMode) {
-                                1 -> "目前沒有進行中的待做事項"
-                                2 -> "尚未有任何已完成的任務"
-                                else -> "目前尚無任何待做事項"
-                            },
-                            subtitle = when (todoFilterMode) {
-                                1 -> "太棒了！點擊右下角「+ 新增待辦」可隨時建立新任務或例行重複事項。"
-                                2 -> "完成待辦任務並打勾後，將自動歸檔顯示於此處。"
-                                else -> "點擊右下角「+ 新增待辦」開始規劃您要完成的事項。"
-                            }
-                        )
+                        if (hasActiveToDoFilter) {
+                            AppEmptyStateCard(
+                                icon = Icons.Default.Search,
+                                title = "找不到符合條件的待辦事項",
+                                subtitle = "請嘗試調整搜尋關鍵字、優先級或標籤篩選條件。",
+                                actionLabel = "清除篩選條件",
+                                onActionClick = {
+                                    searchQuery = ""
+                                    selectedPriorityName = null
+                                    selectedTagFilter = null
+                                }
+                            )
+                        } else {
+                            AppEmptyStateCard(
+                                icon = Icons.AutoMirrored.Filled.List,
+                                title = when (todoFilterMode) {
+                                    1 -> "目前沒有進行中的待做事項"
+                                    2 -> "尚未有任何已完成的任務"
+                                    else -> "目前尚無任何待做事項"
+                                },
+                                subtitle = when (todoFilterMode) {
+                                    1 -> "太棒了！點擊右下角「+ 新增待辦」可隨時建立新任務或例行重複事項。"
+                                    2 -> "完成待辦任務並打勾後，將自動歸檔顯示於此處。"
+                                    else -> "點擊右下角「+ 新增待辦」開始規劃您要完成的事項。"
+                                }
+                            )
+                        }
                     }
                 } else {
                     LazyColumn(

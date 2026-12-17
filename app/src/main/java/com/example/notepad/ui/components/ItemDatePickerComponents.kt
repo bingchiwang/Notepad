@@ -579,7 +579,8 @@ internal fun ToDoDueDateSection(
                 )
             }
             item(key = "custom_date_picker") {
-                val isCustomSelected = normalizedSelected != null && matchingPreset == null
+                val customSelectedMillis = normalizedSelected?.takeIf { matchingPreset == null }
+                val isCustomSelected = customSelectedMillis != null
                 FilterChip(
                     selected = isCustomSelected,
                     onClick = { showDatePickerDialog = true },
@@ -592,8 +593,8 @@ internal fun ToDoDueDateSection(
                     },
                     label = {
                         Text(
-                            text = if (isCustomSelected) {
-                                "自訂 ${ToDoDueDateLogic.formatShortMonthDay(normalizedSelected!!)}"
+                            text = if (customSelectedMillis != null) {
+                                "自訂 ${ToDoDueDateLogic.formatShortMonthDay(customSelectedMillis)}"
                             } else {
                                 "自訂日期"
                             },

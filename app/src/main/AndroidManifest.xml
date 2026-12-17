@@ -158,11 +158,6 @@
                 android:resource="@xml/quick_note_widget_info" />
         </receiver>
 
-        <service
-            android:name=".widget.QuickNoteWidgetService"
-            android:exported="false"
-            android:permission="android.permission.BIND_REMOTEVIEWS" />
-
         <receiver
             android:name=".widget.ToDoWidgetProvider"
             android:exported="true"
