@@ -48,7 +48,9 @@ object TimetableReminderLogic {
         2 to "週二",
         3 to "週三",
         4 to "週四",
-        5 to "週五"
+        5 to "週五",
+        6 to "週六",
+        7 to "週日"
     )
 
     /**
@@ -93,6 +95,8 @@ object TimetableReminderLogic {
                 Calendar.WEDNESDAY -> 3
                 Calendar.THURSDAY -> 4
                 Calendar.FRIDAY -> 5
+                Calendar.SATURDAY -> if (semester.includeWeekend) 6 else null
+                Calendar.SUNDAY -> if (semester.includeWeekend) 7 else null
                 else -> null
             } ?: continue
 

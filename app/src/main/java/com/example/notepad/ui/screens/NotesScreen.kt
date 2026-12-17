@@ -1,10 +1,12 @@
 package com.example.notepad.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -13,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteForever
@@ -26,9 +29,11 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +57,7 @@ import com.example.notepad.ui.components.ConfirmDeleteDialog
 import com.example.notepad.ui.components.DateFormatter
 import com.example.notepad.ui.components.LocalNoteThumbnail
 import com.example.notepad.ui.components.PRESET_COLORS
+import com.example.notepad.ui.components.SwipeActionContainer
 import com.example.notepad.ui.components.VoiceInputHelper
 import com.example.notepad.ui.components.showFeedback
 import kotlinx.coroutines.launch
@@ -74,10 +80,13 @@ fun NotesScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
-    var searchQuery by remember { mutableStateOf("") }
-    // null = 全部, -1 = 未分類, -2 = 回收桶, >0 = 特定分類 ID
-    var selectedCategoryFilter by remember { mutableStateOf<Int?>(null) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    // null = 全部, -1 = 未分類, -2 = 回收桶, >0 = 特定分類 ID（旋轉／重建保留）
+    var selectedCategoryFilter by rememberSaveable { mutableStateOf<Int?>(null) }
     val isTrashMode = selectedCategoryFilter == -2
+    val snackbarHostState = remember { SnackbarHostState() }
+    var selectedNoteIds by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    val isSelectionMode = selectedNoteIds.isNotEmpty() && !isTrashMode
 
     val categories by noteRepository.allCategories.collectAsState(initial = emptyList())
     val categoryMap = remember(categories) { categories.associateBy { it.id } }
@@ -121,9 +130,63 @@ fun NotesScreen(
     }
 
     var showCategoryManagerDialog by remember { mutableStateOf(false) }
+    var showBatchMoveDialog by remember { mutableStateOf(false) }
+    var showBatchTrashConfirm by remember { mutableStateOf(false) }
     var deletingNote by remember { mutableStateOf<Note?>(null) }
     var permanentlyDeletingNote by remember { mutableStateOf<Note?>(null) }
     var showEmptyTrashConfirm by remember { mutableStateOf(false) }
+
+    val selectedNotes = remember(displayedNotes, selectedNoteIds) {
+        val idSet = selectedNoteIds.toSet()
+        displayedNotes.filter { it.id in idSet }
+    }
+
+    LaunchedEffect(isTrashMode) {
+        if (isTrashMode && selectedNoteIds.isNotEmpty()) {
+            selectedNoteIds = emptyList()
+        }
+    }
+
+    BackHandler(enabled = isSelectionMode) {
+        selectedNoteIds = emptyList()
+    }
+
+    fun toggleNoteSelection(noteId: Int) {
+        selectedNoteIds = if (noteId in selectedNoteIds) {
+            selectedNoteIds - noteId
+        } else {
+            selectedNoteIds + noteId
+        }
+    }
+
+    fun showTrashUndoSnackbar(trashed: List<Note>) {
+        if (trashed.isEmpty()) return
+        coroutineScope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val message = if (trashed.size == 1) {
+                "已移至回收桶（${NoteTrashLogic.RETENTION_DAYS} 天內可還原）"
+            } else {
+                "已將 ${trashed.size} 篇記事移至回收桶"
+            }
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = "復原",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                runCatching {
+                    trashed.forEach { noteRepository.restoreNoteFromTrash(it) }
+                }.onSuccess {
+                    showFeedback(
+                        context,
+                        if (trashed.size == 1) "已從回收桶還原記事" else "已還原 ${trashed.size} 篇記事"
+                    )
+                }.onFailure { error ->
+                    showFeedback(context, "還原失敗: ${error.localizedMessage ?: "發生錯誤"}")
+                }
+            }
+        }
+    }
 
     // 記事列表頁一鍵「語音快記」：說完直接帶入新記事編輯器
     val voiceQuickNoteLauncher = rememberLauncherForActivityResult(
@@ -138,8 +201,9 @@ fun NotesScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            if (!isTrashMode) {
+            if (!isTrashMode && !isSelectionMode) {
                 Column(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -177,6 +241,99 @@ fun NotesScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // === 批次多選操作列（長按任一記事開啟）或全文搜尋列 ===
+            if (isSelectionMode) {
+                val allSelected = displayedNotes.isNotEmpty() && selectedNotes.size == displayedNotes.size
+                val allPinned = selectedNotes.isNotEmpty() && selectedNotes.all { it.isPinned }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { selectedNoteIds = emptyList() }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "取消多選",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                            Text(
+                                text = "已選 ${selectedNotes.size} 篇",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = {
+                                    selectedNoteIds = if (allSelected) {
+                                        emptyList()
+                                    } else {
+                                        displayedNotes.map { it.id }
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.SelectAll,
+                                    contentDescription = if (allSelected) "取消全選" else "全選",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    val targets = selectedNotes.toList()
+                                    val targetPin = !allPinned
+                                    coroutineScope.launch {
+                                        runCatching {
+                                            targets.filter { it.isPinned != targetPin }.forEach {
+                                                noteRepository.toggleNotePinned(it)
+                                            }
+                                        }.onSuccess {
+                                            selectedNoteIds = emptyList()
+                                            showFeedback(
+                                                context,
+                                                if (targetPin) "已批次釘選 ${targets.size} 篇記事" else "已取消 ${targets.size} 篇記事釘選"
+                                            )
+                                        }.onFailure { error ->
+                                            showFeedback(context, "批次操作失敗: ${error.localizedMessage ?: "發生錯誤"}")
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = if (allPinned) Icons.Outlined.PushPin else Icons.Default.PushPin,
+                                    contentDescription = if (allPinned) "批次取消釘選" else "批次釘選",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                            IconButton(onClick = { showBatchMoveDialog = true }) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.DriveFileMove,
+                                    contentDescription = "批次移動分類",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                            IconButton(onClick = { showBatchTrashConfirm = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = "批次移至回收桶",
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
             // === 4.3 全文搜尋列（現代膠囊搜尋框，搜尋標題與內文） ===
             OutlinedTextField(
                 value = searchQuery,
@@ -207,6 +364,7 @@ fun NotesScreen(
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
+            }
 
             // === 4.3 分類篩選晶片與分類管理入口 ===
             LazyRow(
@@ -456,26 +614,51 @@ fun NotesScreen(
                                 onPermanentDelete = { permanentlyDeletingNote = note }
                             )
                         } else {
-                            NoteCard(
-                                note = note,
-                                categoryName = category?.name,
-                                categoryColor = category?.color?.let { Color(it) },
-                                onClick = { onNoteClick(note.id) },
-                                onTogglePin = {
-                                    coroutineScope.launch {
-                                        try {
-                                            noteRepository.toggleNotePinned(note)
-                                            showFeedback(
-                                                context,
-                                                if (!note.isPinned) "已釘選至列表前方" else "已取消釘選"
-                                            )
-                                        } catch (e: Exception) {
-                                            showFeedback(context, "操作失敗: ${e.localizedMessage ?: "發生錯誤"}")
-                                        }
+                            val isSelected = note.id in selectedNoteIds
+                            fun handleTogglePin() {
+                                coroutineScope.launch {
+                                    try {
+                                        noteRepository.toggleNotePinned(note)
+                                        showFeedback(
+                                            context,
+                                            if (!note.isPinned) "已釘選至列表前方" else "已取消釘選"
+                                        )
+                                    } catch (e: Exception) {
+                                        showFeedback(context, "操作失敗: ${e.localizedMessage ?: "發生錯誤"}")
                                     }
-                                },
-                                onDelete = { deletingNote = note }
-                            )
+                                }
+                            }
+                            SwipeActionContainer(
+                                startToEndLabel = if (note.isPinned) "取消釘選" else "釘選",
+                                startToEndIcon = if (note.isPinned) Icons.Outlined.PushPin else Icons.Default.PushPin,
+                                startToEndContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                startToEndContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                endToStartLabel = "回收桶",
+                                endToStartIcon = Icons.Default.DeleteOutline,
+                                endToStartContainerColor = MaterialTheme.colorScheme.errorContainer,
+                                endToStartContentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                enabled = !isSelectionMode,
+                                onStartToEnd = ::handleTogglePin,
+                                onEndToStart = { deletingNote = note }
+                            ) {
+                                NoteCard(
+                                    note = note,
+                                    categoryName = category?.name,
+                                    categoryColor = category?.color?.let { Color(it) },
+                                    isSelected = isSelected,
+                                    isSelectionMode = isSelectionMode,
+                                    onClick = {
+                                        if (isSelectionMode) {
+                                            toggleNoteSelection(note.id)
+                                        } else {
+                                            onNoteClick(note.id)
+                                        }
+                                    },
+                                    onLongClick = { toggleNoteSelection(note.id) },
+                                    onTogglePin = ::handleTogglePin,
+                                    onDelete = { deletingNote = note }
+                                )
+                            }
                         }
                     }
 
@@ -502,14 +685,129 @@ fun NotesScreen(
                         if (activeDraft.hasActiveDraft && activeDraft.editingNoteId == noteToDelete.id) {
                             noteDraftPreferences.clearDraft()
                         }
-                        showFeedback(context, "已移至回收桶（${NoteTrashLogic.RETENTION_DAYS} 天內可還原）")
                         deletingNote = null
+                        showTrashUndoSnackbar(listOf(noteToDelete))
                     } catch (e: Exception) {
                         showFeedback(context, "移至回收桶失敗: ${e.localizedMessage ?: "發生錯誤"}")
                     }
                 }
             },
             onDismiss = { deletingNote = null }
+        )
+    }
+
+    // === 批次移至回收桶二次確認對話框 ===
+    if (showBatchTrashConfirm && selectedNotes.isNotEmpty()) {
+        val targets = selectedNotes.toList()
+        ConfirmDeleteDialog(
+            itemName = "所選 ${targets.size} 篇記事",
+            title = "批次移至回收桶",
+            message = "確定要將所選 ${targets.size} 篇記事移至回收桶嗎？記事將於回收桶保留 ${NoteTrashLogic.RETENTION_DAYS} 天，期間隨時可還原。",
+            confirmText = "移至回收桶",
+            onConfirm = {
+                coroutineScope.launch {
+                    runCatching {
+                        targets.forEach { target ->
+                            noteRepository.moveNoteToTrash(target)
+                            if (activeDraft.hasActiveDraft && activeDraft.editingNoteId == target.id) {
+                                noteDraftPreferences.clearDraft()
+                            }
+                        }
+                    }.onSuccess {
+                        showBatchTrashConfirm = false
+                        selectedNoteIds = emptyList()
+                        showTrashUndoSnackbar(targets)
+                    }.onFailure { error ->
+                        showFeedback(context, "批次移至回收桶失敗: ${error.localizedMessage ?: "發生錯誤"}")
+                    }
+                }
+            },
+            onDismiss = { showBatchTrashConfirm = false }
+        )
+    }
+
+    // === 批次移動分類對話框 ===
+    if (showBatchMoveDialog && selectedNotes.isNotEmpty()) {
+        val targets = selectedNotes.toList()
+        AlertDialog(
+            onDismissRequest = { showBatchMoveDialog = false },
+            title = { Text("移動 ${targets.size} 篇記事至分類", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                showBatchMoveDialog = false
+                                coroutineScope.launch {
+                                    runCatching {
+                                        targets.forEach { noteRepository.updateNote(it.copy(categoryId = null)) }
+                                    }.onSuccess {
+                                        selectedNoteIds = emptyList()
+                                        showFeedback(context, "已將 ${targets.size} 篇記事移至「未分類」")
+                                    }.onFailure { error ->
+                                        showFeedback(context, "移動分類失敗: ${error.localizedMessage ?: "發生錯誤"}")
+                                    }
+                                }
+                            },
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    ) {
+                        Text(
+                            text = "未分類",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        )
+                    }
+                    categories.forEach { category ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    showBatchMoveDialog = false
+                                    coroutineScope.launch {
+                                        runCatching {
+                                            targets.forEach {
+                                                noteRepository.updateNote(it.copy(categoryId = category.id))
+                                            }
+                                        }.onSuccess {
+                                            selectedNoteIds = emptyList()
+                                            showFeedback(context, "已將 ${targets.size} 篇記事移至「${category.name}」")
+                                        }.onFailure { error ->
+                                            showFeedback(context, "移動分類失敗: ${error.localizedMessage ?: "發生錯誤"}")
+                                        }
+                                    }
+                                },
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(Color(category.color))
+                                )
+                                Text(text = category.name, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showBatchMoveDialog = false }) {
+                    Text("取消")
+                }
+            }
         )
     }
 
@@ -710,27 +1008,38 @@ fun NoteCard(
     onClick: () -> Unit,
     onTogglePin: () -> Unit,
     onDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isSelected: Boolean = false,
+    isSelectionMode: Boolean = false,
+    onLongClick: (() -> Unit)? = null
 ) {
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clip(RoundedCornerShape(16.dp))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(
-            width = if (note.isPinned) 1.2.dp else 1.dp,
-            color = if (note.isPinned) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+            width = when {
+                isSelected -> 2.dp
+                note.isPinned -> 1.2.dp
+                else -> 1.dp
+            },
+            color = when {
+                isSelected -> MaterialTheme.colorScheme.primary
+                note.isPinned -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
             }
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (note.isPinned) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-            } else {
-                MaterialTheme.colorScheme.surface
+            containerColor = when {
+                isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                note.isPinned -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                else -> MaterialTheme.colorScheme.surface
             }
         )
     ) {
@@ -785,28 +1094,36 @@ fun NoteCard(
                         )
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = onTogglePin,
+                    if (isSelectionMode) {
+                        Checkbox(
+                            checked = isSelected,
+                            onCheckedChange = { onClick() },
                             modifier = Modifier.size(30.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (note.isPinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
-                                contentDescription = if (note.isPinned) "取消釘選" else "釘選記事",
-                                tint = if (note.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = onDelete,
-                            modifier = Modifier.size(30.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteOutline,
-                                contentDescription = "刪除記事",
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(19.dp)
-                            )
+                        )
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = onTogglePin,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (note.isPinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
+                                    contentDescription = if (note.isPinned) "取消釘選" else "釘選記事",
+                                    tint = if (note.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = onDelete,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = "刪除記事",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
                     }
                 }

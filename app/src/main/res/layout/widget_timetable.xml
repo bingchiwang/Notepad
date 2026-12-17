@@ -99,6 +99,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/widget_tt_header_time"
             android:layout_width="36dp"
             android:layout_height="wrap_content"
             android:gravity="center"
@@ -172,6 +173,34 @@
             android:textColor="@color/widget_text_secondary"
             android:textSize="10sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_tt_header_sat"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingVertical="2dp"
+            android:text="六"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/widget_tt_header_sun"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingVertical="2dp"
+            android:text="日"
+            android:textColor="@color/widget_text_secondary"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
     </LinearLayout>
 
     <!-- 今日模式星期切換列（預設隱藏，切換至今日模式時顯示） -->

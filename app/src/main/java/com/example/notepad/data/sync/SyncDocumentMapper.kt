@@ -8,6 +8,7 @@ import com.example.notepad.data.local.entity.PomodoroRecord
 import com.example.notepad.data.local.entity.Priority
 import com.example.notepad.data.local.entity.RecurrenceType
 import com.example.notepad.data.local.entity.Reminder
+import com.example.notepad.data.local.entity.ReminderRecurrenceType
 import com.example.notepad.data.local.entity.SubtaskCodec
 import com.example.notepad.data.local.entity.SyncEntityType
 import com.example.notepad.data.local.entity.SyncStatus
@@ -293,7 +294,11 @@ internal object SyncDocumentMapper {
             "color" to reminder.color,
             "isFired" to reminder.isFired,
             "createdAt" to reminder.createdAt,
-            "linkedToDoSyncId" to linkedToDoSyncId
+            "linkedToDoSyncId" to linkedToDoSyncId,
+            "recurrenceType" to reminder.recurrenceType.code,
+            "lunarMonth" to reminder.lunarMonth,
+            "lunarDay" to reminder.lunarDay,
+            "lunarIsLeapMonth" to reminder.lunarIsLeapMonth
         )
     )
 
@@ -306,6 +311,8 @@ internal object SyncDocumentMapper {
     ): Reminder? {
         val triggerAt = (document.payload["triggerAt"] as? Number)?.toLong() ?: return null
         val linkedSyncId = document.payload["linkedToDoSyncId"] as? String
+        val recurrenceCode = (document.payload["recurrenceType"] as? Number)?.toInt()
+            ?: ReminderRecurrenceType.NONE.code
         val effectiveUpdatedAt = overrideUpdatedAt ?: document.updatedAt
         return Reminder(
             id = existingId,
@@ -317,6 +324,10 @@ internal object SyncDocumentMapper {
             isFired = (document.payload["isFired"] as? Boolean) ?: false,
             createdAt = (document.payload["createdAt"] as? Number)?.toLong() ?: document.updatedAt,
             linkedToDoId = linkedSyncId?.let { todoSyncIdToId[it] },
+            recurrenceType = ReminderRecurrenceType.fromCode(recurrenceCode),
+            lunarMonth = (document.payload["lunarMonth"] as? Number)?.toInt(),
+            lunarDay = (document.payload["lunarDay"] as? Number)?.toInt(),
+            lunarIsLeapMonth = (document.payload["lunarIsLeapMonth"] as? Boolean) ?: false,
             syncId = document.syncId,
             updatedAt = effectiveUpdatedAt,
             syncStatus = syncStatus

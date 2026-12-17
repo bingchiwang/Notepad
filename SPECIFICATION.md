@@ -6,30 +6,31 @@
 - **開發語言與框架**：Kotlin 2.2.10、Jetpack Compose（Material Design 3）、Jetpack Navigation 3、Compose Material Adaptive
 - **SDK 支援範圍**：`minSdk = 31`（Android 12）、`compileSdk = 37`、`targetSdk = 37`
 - **架構設計模式**：輕量手動 DI 容器（`DayFlowApplication` / `AppContainer`）+ Facade Pattern（`LunarCalendarFacade`）+ Repository Pattern（`TaskRepository`、`NoteRepository`）+ DataStore Preferences + Offline-First Google Drive Cloud Sync（`CloudSyncManager` / `GoogleDriveRemoteDataSource`）
-- **目前應用版本**：`versionName = "1.34.0"`（`versionCode = 13400`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 8`
+- **目前應用版本**：`versionName = "1.35.0"`（`versionCode = 13500`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 9`
 
 ---
 
 ## 2. 系統模組架構與資料模型
 
-### 2.1 本機資料庫結構（Room Database v8 - `AppDatabase`）
+### 2.1 本機資料庫結構（Room Database v9 - `AppDatabase`）
 | 資料表名稱 | 實體類別 | 主要欄位 | 索引與關聯規則 |
 | :--- | :--- | :--- | :--- |
 | `notes` | `Note` | `id` (PK), `title`, `content`, `isPinned`, `categoryId`, `color`, `createdAt`, `updatedAt`, `deletedAt`, `imagePaths`, `syncId`, `syncStatus` | 外鍵參照 `categories(id)`，`onDelete = ForeignKey.SET_NULL`；`deletedAt` 非空表示位於回收桶（30 天自動清除）；`imagePaths` 透過 `DatabaseConverters` 儲存本機壓縮圖檔路徑 JSON；索引 `index_notes_categoryId`、唯一索引 `syncId` |
 | `categories` | `Category` | `id` (PK), `name`, `color`, `createdAt`, `syncId`, `updatedAt`, `syncStatus` | `index_categories_name` 與 `syncId` 唯一索引（`unique = true`） |
 | `todos` | `ToDo` | `id` (PK), `title`, `description`, `isCompleted`, `dueDate`, `tag`, `color`, `createdAt`, `priority`, `recurrenceType`, `recurrenceDayOfWeek`, `recurrenceDayOfMonth`, `nextOccurrenceGenerated`, `subtasks`, `syncId`, `updatedAt`, `syncStatus` | `priority`、`recurrenceType` 與 `subtasks`（R8 安全顯式 JSON 編解碼）透過 `DatabaseConverters` 轉換；唯一索引 `syncId` |
-| `reminders` | `Reminder` | `id` (PK), `title`, `message`, `triggerAt`, `tag`, `color`, `isFired`, `createdAt`, `linkedToDoId`, `syncId`, `updatedAt`, `syncStatus` | `linkedToDoId` 用於待辦完成時連動取消未觸發通知；唯一索引 `syncId` |
+| `reminders` | `Reminder` | `id` (PK), `title`, `message`, `triggerAt`, `tag`, `color`, `isFired`, `createdAt`, `linkedToDoId`, `recurrenceType`, `lunarMonth`, `lunarDay`, `lunarIsLeapMonth`, `syncId`, `updatedAt`, `syncStatus` | `linkedToDoId` 用於待辦完成時連動取消未觸發通知；`recurrenceType` 支援 `NONE`／`DAILY`／`WEEKLY`／`MONTHLY`／`YEARLY`／`LUNAR_YEARLY` 並搭配農曆錨點欄位；唯一索引 `syncId` |
 | `time_blocks` | `TimeBlock` | `id` (PK), `date`, `startTime`, `endTime`, `title`, `description`, `isCompleted`, `tag`, `color`, `syncId`, `updatedAt`, `syncStatus` | 依日期儲存每日時間規劃區塊；唯一索引 `syncId` |
 | `pomodoro_records` | `PomodoroRecord` | `id` (PK), `timestamp`, `durationMinutes`, `taskTitle`, `date`, `syncId`, `updatedAt`, `syncStatus` | 記錄每日專注完成次數與歷史紀錄；唯一索引 `syncId` |
 | `sync_tombstones` | `SyncTombstone` | `id` (PK), `entityType`, `syncId`, `deletedAt` | 複合唯一索引 `(entityType, syncId)`，記錄離線刪除動作供連網後推播刪除與衝突比對 |
 
-* **資料庫無損版本遷移（`MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6`、`MIGRATION_6_7` & `MIGRATION_7_8`）**：
+* **資料庫無損版本遷移（`MIGRATION_3_4`、`MIGRATION_4_5`、`MIGRATION_5_6`、`MIGRATION_6_7`、`MIGRATION_7_8` & `MIGRATION_8_9`）**：
   * `MIGRATION_3_4`：自 v3 無損升級至 v4，建立 `notes`、`categories` 資料表與 `todos.priority`、`reminders.linkedToDoId` 欄位。
   * `MIGRATION_4_5`：自 v4 無損升級至 v5，為上述 6 張資料表補齊 `syncId`（為舊資料自動產生唯一識別字串）、`updatedAt`、`syncStatus` 欄位與唯一索引，並建立 `sync_tombstones` 離線刪除墓碑表。
   * `MIGRATION_5_6`：自 v5 無損升級至 v6，為 `todos` 補齊自動化重複任務欄位（`recurrenceType`、`recurrenceDayOfWeek`、`recurrenceDayOfMonth`、`nextOccurrenceGenerated`）。
   * `MIGRATION_6_7`：自 v6 無損升級至 v7，為 `notes` 新增回收桶軟刪除時間戳欄位 `deletedAt`，並為 `todos` 新增子任務拆解 JSON 欄位 `subtasks`。
   * `MIGRATION_7_8`：自 v7 無損升級至 v8，為 `notes` 新增圖片附件路徑清單 JSON 欄位 `imagePaths`。
-  * **Schema 匯出與防破壞性重置**：`AppDatabase` 啟用 `exportSchema = true`（由 KSP 匯出至 `app/schemas/com.example.notepad.data.local.AppDatabase/8.json` 並納入版控），並已移除 `fallbackToDestructiveMigration(dropAllTables = true)`，改由 `ALL_MIGRATIONS`（`3→4→5→6→7→8`）嚴格驗證升級。
+  * `MIGRATION_8_9`：自 v8 無損升級至 v9，為 `reminders` 新增獨立重複規則與農曆錨點欄位（`recurrenceType`、`lunarMonth`、`lunarDay`、`lunarIsLeapMonth`）。
+  * **Schema 匯出與防破壞性重置**：`AppDatabase` 啟用 `exportSchema = true`（由 KSP 匯出至 `app/schemas/com.example.notepad.data.local.AppDatabase/9.json` 並納入版控），並已移除 `fallbackToDestructiveMigration(dropAllTables = true)`，改由 `ALL_MIGRATIONS`（`3→4→5→6→7→8→9`）嚴格驗證升級。
 
 ### 2.2 偏好設定持久化（DataStore Preferences）
 | 類別 | DataStore 檔名 | 儲存資料結構與預設狀態 | 功能說明 |
@@ -78,7 +79,7 @@
   - 無論從主應用待辦列表、任務詳情頁、農曆萬年曆或桌面小工具勾選完成當期重複任務，皆經由 `TaskRepository.completeToDoWithRecurrence` 自動建立下一期待辦項目（自動沿用子任務步驟並全數重置為未完成）並標記 `nextOccurrenceGenerated = true` 防止重複產生。
 
 ### 3.3 提醒通知排程、每日摘要、勿擾時段與通知列快捷互動（`ReminderScheduler` / `ReminderReceiver` / `ReminderActionReceiver` / `DailyDigestReceiver` / `NotificationChannelManager` / `NotificationExperienceLogic` / `BootCompletedReceiver`）
-- 支援自選任意未來年份與月份的多日提醒（`AddMultiDayReminderDialog`）及日期時間編輯（`EditReminderDialog`）。
+- 支援自選任意未來年份與月份的多日提醒（`AddMultiDayReminderDialog`）及日期時間編輯（`EditReminderDialog`），並透過 `ReminderRecurrenceLogic` 支援提醒獨立重複規則（`NONE` 不重複、`DAILY` 每天、`WEEKLY` 每週、`MONTHLY` 每月含月底截斷、`YEARLY` 每年含 2/29 截斷、`LUNAR_YEARLY` 農曆每年重用離線 `LunarCalendarFacade`，具閏月→平月與三十→二十九回退）；觸發後由 `ReminderReceiver` 推進並重排同一提醒，`SyncDocumentMapper` 同步往返並向下相容舊版快照預設值，`ReminderCard` 顯示重複規則徽章。
 - 嚴格攔截過去時間（`triggerAt > System.currentTimeMillis()`），不安排已過期的系統鬧鐘。
 - 整合通知設定（`NotificationPreferences`）：關閉總開關時立即取消待觸發鬧鐘與每日摘要排程，廣播端不再發出通知；重新開啟時自動補排尚未過期之未來提醒與每日摘要。
 - 當關聯之待辦任務完成時，透過 `ReminderScheduler.updateToDoCompletionAndSyncReminders` 自動取消所有尚未觸發之關聯提醒排程、清除通知列卡片並標記已處理。
@@ -90,9 +91,9 @@
 - 完整處理 Android 12+（`minSdk = 31`）三大通知頻道與權限：Android 13+ 動態申請 `POST_NOTIFICATIONS`，於 `AppSettingsDialog` 結合 `ON_RESUME` 即時檢查系統通知與 Android 12+ 精準鬧鐘（`canScheduleExactAlarms`）狀態，並提供系統音效頻道直達與一鍵發送測試通知。
 
 ### 3.4 多學期每週課表（1～15 列動態增減與編輯模式鎖定）、離線農曆萬年曆、每日排程與番茄鐘
-- **多學期可動態增減列數每週課表（`TimetableScreen` / `TimetablePreferences` / `TimetableLogic` / `TimetableCodec`）**：位於底部導覽「待辦」與「月曆」之間，支援**多學期課表管理**（不刪除當學期即可新增下學期或多個學期課表，自動建議下學期名稱並可選沿用目前節數／時間，支援即時切換、重新命名與二次確認刪除且至少保留 1 學期）；介面預設為**唯讀檢視模式**（直接點擊節數、時間或空白格不會誤改，點擊既有課程僅顯示唯讀詳情視窗），須按下頂部「`編輯`」鍵解鎖後（切換為「`✓ 完成`」）方開放編輯節數／時間、課程與 1～15 列動態增減；採固定表頭一屏完整顯示 7 欄（第 1 欄「節數」、第 2 欄「時間」、第 3–7 欄「星期一～星期五」，自動淡色標註今日星期；「時間」欄支援於檢視與編輯模式下透過頂部時鐘鈕或點擊「時間 ‹／節數 ›」表頭折疊展開以擴寬課程格，折疊狀態採本機 DataStore 持久化且不影響雲端同步與小工具）搭配 **1～15 列（預設 12 列）** 垂直捲動（編輯模式且未達上限時於最上方與各列之間提供「＋插入」列，保留既有節數／時間並將後續課程連同 `groupId` 自動下移一格）；課程編輯支援**一門課一次選擇多節課（同日與跨星期自由多選）**、編輯自動帶出同門課全部節次（透過 `groupId` 綁定並向下相容舊資料）同步修改／增減、覆蓋衝突即時警示、單格或整門課二次確認清除與課程彩色邊框上色（中性底色搭配 `2.dp` 課程主題色邊框與淺／深色主題自動高對比文字），並透過 `SyncEntityType.TIMETABLE` 將全部學期與切換狀態納入 Google 雲端硬碟雙向同步及即時刷新桌面課表小工具；學期下拉選單另提供「匯出課表 (.ics)」，透過 `IcsCalendarExporter`（純 JVM RFC 5545，自動合併同日連堂、支援 `TZID`／`RRULE` 預設 18 週、CRLF 與 75-octet UTF-8 折行）與 SAF `CreateDocument("text/calendar")` 零權限匯出。
+- **多學期可動態增減列數每週課表（`TimetableScreen` / `TimetablePreferences` / `TimetableLogic` / `TimetableCodec`）**：位於底部導覽「待辦」與「月曆」之間，支援**多學期課表管理**（不刪除當學期即可新增下學期或多個學期課表，自動建議下學期名稱並可選沿用目前節數／時間，支援即時切換、重新命名與二次確認刪除且至少保留 1 學期）；介面預設為**唯讀檢視模式**（直接點擊節數、時間或空白格不會誤改，點擊既有課程僅顯示唯讀詳情視窗），須按下頂部「`編輯`」鍵解鎖後（切換為「`✓ 完成`」）方開放編輯節數／時間、課程與 1～15 列動態增減；採固定表頭一屏完整顯示 7 欄（第 1 欄「節數」、第 2 欄「時間」、第 3–7 欄「星期一～星期五」，自動淡色標註今日星期；「時間」欄支援於檢視與編輯模式下透過頂部時鐘鈕或點擊「時間 ‹／節數 ›」表頭折疊展開以擴寬課程格，折疊狀態採本機 DataStore 持久化且即時同步桌面課表小工具整週模式，不觸發雲端同步；各學期另可於學期選單切換 `includeWeekend` 開啟週六／週日欄，關閉時保留既有週末課程不誤刪）搭配 **1～15 列（預設 12 列）** 垂直捲動（編輯模式且未達上限時於最上方與各列之間提供「＋插入」列，保留既有節數／時間並將後續課程連同 `groupId` 自動下移一格）；課程編輯支援**一門課一次選擇多節課（同日與跨星期自由多選）**、編輯自動帶出同門課全部節次（透過 `groupId` 綁定並向下相容舊資料）同步修改／增減、覆蓋衝突即時警示、單格或整門課二次確認清除與課程彩色邊框上色（中性底色搭配 `2.dp` 課程主題色邊框與淺／深色主題自動高對比文字），並透過 `SyncEntityType.TIMETABLE` 將全部學期與切換狀態納入 Google 雲端硬碟雙向同步及即時刷新桌面課表小工具；學期下拉選單另提供「匯出課表 (.ics)」，先透過 `ExportTimetableIcsDialog` 自訂開學起始日（含今天／下週一預設）與重複週數（`1..52`，預設 `18` 週，附日期區間預覽），再透過 `IcsCalendarExporter`（純 JVM RFC 5545，自動合併同日連堂、支援 `TZID`／`RRULE` `MO`–`SU`、CRLF 與 75-octet UTF-8 折行）與 SAF `CreateDocument("text/calendar")` 零權限匯出。
 - **離線農曆萬年曆（`LunarCalendarFacade` / `LunarCalendarEngine` / `SolarTermAstronomy` / `CalendarScreen`）**：支援 1900–2100 年全表校驗之農曆日、閏月（「閏X月」標示）、干支生肖、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）與台灣節慶演算，並連動當日記事、待辦與提醒項目。
-- **每日時間規畫與內嵌番茄鐘（`ScheduleScreen` / `PomodoroScreen` / `PomodoroController` / `PomodoroTimerService` / `WeeklyStatsLogic`）**：於「時間規畫表」內整合「`⏰ 時間規畫`」與「`🍅 番茄鐘`」雙分頁，以日期切換檢視時間區塊、計算當日完成率進度條，並可一鍵將排程或待辦任務帶入番茄鐘。番茄鐘以 `SharedPreferences` 持久化 `endAtWallMillis` 與 `sessionId`（切頁、旋轉、背景與 Doze 不漂移不重置，且透過 `lastCompletedSessionId` 冪等防重），搭配 `foregroundServiceType="specialUse"` 前景服務（系統原生倒數 Chronometer 通知與暫停／繼續／停止動作）、`AlarmManager.RTC_WAKEUP` 喚醒、開機／啟動補結算與 `OpenPomodoroTab` 通知深層連結；支援自訂專注（`1..120` 分）／短休（`1..60` 分）／長休（`1..60` 分）時長與獨立音效／震動開關（4 組專用通知頻道＋`VibratorManager`），完成後自動寫入 `PomodoroRecord` 並依實際 `durationMinutes` 加總今日專注時長，另提供「近 7 日專注與完成」迷你長條圖與近 7 日完成／待完成待辦統計卡。
+- **每日時間規畫與內嵌番茄鐘（`ScheduleScreen` / `PomodoroScreen` / `PomodoroController` / `PomodoroTimerService` / `WeeklyStatsLogic`）**：於「時間規畫表」內整合「`⏰ 時間規畫`」與「`🍅 番茄鐘`」雙分頁，以日期切換檢視時間區塊、計算當日完成率進度條，支援 `SchedulePlanningLogic`「複製前一天」與「套用範本」（標準工作日／專注讀書日／輕鬆週末日，採附加寫入不覆蓋既有行程）及半開區間 `[start, end)` 時段重疊警示（`TimeBlockCard`「時段重疊」徽章與編輯對話框非阻擋警示橫幅，並阻擋結束時間早於或等於開始時間），並可一鍵將排程或待辦任務帶入番茄鐘。番茄鐘以 `SharedPreferences` 持久化 `endAtWallMillis` 與 `sessionId`（切頁、旋轉、背景與 Doze 不漂移不重置，且透過 `lastCompletedSessionId` 冪等防重），搭配 `foregroundServiceType="specialUse"` 前景服務（系統原生倒數 Chronometer 通知與暫停／繼續／停止動作）、`AlarmManager.RTC_WAKEUP` 喚醒、開機／啟動補結算與 `OpenPomodoroTab` 通知深層連結；支援自訂專注（`1..120` 分）／短休（`1..60` 分）／長休（`1..60` 分）時長與獨立音效／震動開關（4 組專用通知頻道＋`VibratorManager`），完成後自動寫入 `PomodoroRecord` 並依實際 `durationMinutes` 加總今日專注時長，另提供「近 7 日專注與完成」迷你長條圖與近 7 日完成／待完成待辦統計卡。
 - **課表課前自動提醒（`TimetableReminderLogic` / `TimetableReminderScheduler` / `TimetableReminderReceiver`）**：於課表頁頂部提供鈴鐺設定按鈕（預設關閉，可選 `5 / 10 / 15 / 30` 分鐘前並即時預覽下一堂排程），採單一滾動 `AlarmManager.RTC_WAKEUP`（觸發後自動排定下一堂）並合併同日連續多節同課（僅於首節前提醒一次）；沿用全域通知總開關（關閉即取消）與勿擾時段（勿擾期間以靜音頻道送達），並隨課表異動、雲端同步、備份還原與裝置重開機自動重排，點擊通知直達課表分頁。
 - **記事編輯進階功能、跨模組全域搜尋與系統入口（`NoteEditorLogic` / `NoteMarkdownPreviewCard` / `GlobalSearchLogic` / `shortcuts.xml`）**：記事編輯器支援 500ms 合併快照復原／重做（上限 50 層）、即時字數／行數／核取進度／閱讀時間統計、Markdown 標題／粗體／斜體快捷鍵與互動核取閱讀預覽，以及「純文字／Markdown」系統分享；頂部工具列新增跨模組全域搜尋（支援空白多關鍵字、排除回收桶、比對待辦子任務與去重多節課程）；`MainActivity` 支援接收系統分享 `ACTION_SEND`（純文字與單張圖片）與靜態 App Shortcuts（新增記事、語音快記、新增待辦）。
 
@@ -100,7 +101,7 @@
 - **導航架構（`AppNavigation` / `MainNavTabLogic`）**：採用 Jetpack Navigation 3 與 `NavigationSuiteScaffold`，預設提供 5 項底部導覽（`記事`、`待辦`、`課表`、`月曆`、`時間規畫表`；番茄鐘內嵌於「時間規畫表」內部切換分頁），並支援於設定中心「主介面導覽列」自由決定是否顯示或移除「`課表`」分頁（其餘四項核心分頁不可移除；隱藏期間保留原課表資料與桌面小工具，且若正停留於課表頁會自動安全切換至首個可見分頁）以及將全部分頁（含課表）以「點選兩項互換」或 `↑`／`↓` 調整順序；頂部工具列統一呈現「圓角向量圖示徽章＋粗體頁面標題」及三項職責明確的快捷按鈕（雲端同步狀態與待同步徽章、一鍵循環切換淺／深／系統外觀模式、設定中心含通知關閉紅點提示）。
 - **現代化設計系統與共用元件（`Color.kt` / `Theme.kt` / `Type.kt` / `NotepadComponents.kt`）**：採用專屬「靛藍主色 × 柔和冷灰畫布 × 立體微邊框卡片」淺／深色系統與繁體中文優化字級行高；提供共用膠囊分段切換列（`AppSegmentedTabBar`）、空狀態卡片（`AppEmptyStateCard`）、膠囊搜尋列與時間規畫表「回到今天」快捷鍵，全面提升視覺層次與操作效率。
 - **系統欄、挖孔防護與預測性返回**：外層容器套用 `statusBarsPadding()`、`navigationBarsPadding()`、`displayCutoutPadding()`，編輯器套用 `imePadding()`，防止手機系統導覽列、狀態欄、鏡頭挖孔或鍵盤遮擋介面；`AndroidManifest.xml` 啟用 `android:enableOnBackInvokedCallback="true"`（搭配 `tools:targetApi="33"`）支援 Android 14+ 系統預測性返回手勢。
-- **操作反饋與二次確認**：所有新增、更新、刪除、狀態勾選、設定變更與雲端同步結果皆透過 `showFeedback` 提供清楚即時反饋；所有刪除操作皆經由 `ConfirmDeleteDialog` 二次確認防護。
+- **操作反饋、手勢互動與二次確認**：所有新增、更新、刪除、狀態勾選、設定變更與雲端同步結果皆透過 `showFeedback` 提供清楚即時反饋，並於記事單筆／批次移至回收桶、待辦完成切換（含撤銷剛衍生的下期重複任務與提示已取消之關聯提醒）與排程區塊完成切換提供 `SnackbarHost`「復原」操作；共用 `SwipeActionContainer`（封裝 M3 `SwipeToDismissBox` 並於觸發後自動回彈）掛載於記事卡（右滑釘選、左滑移至回收桶確認）與待辦卡（右滑切換完成、左滑刪除確認）；`NotesScreen` 支援長按（`combinedClickable`）批次多選（`BackHandler` 退出，提供全選／清除、批次釘選、批次移分類與批次移至回收桶）；所有刪除操作皆維持經由 `ConfirmDeleteDialog` 二次確認防護；各主要畫面與 `AppSettingsDialog` 關鍵 UI 狀態皆改採 `rememberSaveable` 保留。
 
 ### 3.6 Google 雲端硬碟雙向同步與衝突解決（`CloudSyncManager` / `GoogleDriveRemoteDataSource` / `SyncConflictResolver`）
 1. **本地優先寫入（Local-First）**：新增、修改或刪除記事、分類、待辦、提醒、時間規劃、番茄鐘與偏好設定時，一律優先寫入本機 Room 資料庫或 DataStore，確保零網路延遲與離線可用性。
@@ -168,7 +169,7 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **35 個測試類別、174 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **36 個測試類別、178 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -199,12 +200,13 @@
 27. `WidgetOpacityLogicTest`（3 項）：驗證桌面小工具不透明度 `0..100` 正規化與 `5%` 刻度對齊、外層與內層卡片 Alpha 分層換算、霧面磨砂紋理與高光邊框包絡曲線（`0%`/`100%` 歸零、端點淡入淡出、中段達峰值）、ARGB 替換與繁體中文等級摘要格式化。
 28. `LocalBackupManagerTest`（4 項）：驗證本機 ZIP 備份匯出與預覽（含略過遺失圖檔）、合併還原（LWW 與清除較舊未採用備份圖檔）、完整覆蓋還原（外鍵重建、寫入刪除墓碑、課表／設定與舊圖檔清理），以及防 ZIP-Slip、錯誤 `manifest` 與毀損檔拒絕還原且不改動本機資料。
 29. `PomodoroTimerLogicTest`（4 項）：驗證番茄鐘牆上時間開始／暫停／恢復／重設／跳過轉換、系統時間回撥夾限與無條件進位秒數、跨午夜歸日與 `sessionId` 冪等防重結算、自訂時長邊界與 `OpenPomodoroTab` 深層連結解析。
-30. `AppDatabaseSchemaAndMigrationTest`（3 項）：驗證 KSP 匯出之 `8.json`（`version = 8`、`identityHash`）與 `ALL_MIGRATIONS` 連續鏈（`3→8`），以真實 SQLite 執行 `MIGRATION_3_4`～`MIGRATION_7_8` 確認舊資料保留／預設值回填並逐表比對欄位、索引與外鍵，以及驗證全新 `8.json` 建表 SQL（另於 `androidTest` 提供 `AppDatabaseMigrationTest` 供裝置端原生 `onValidateSchema` 驗證）。
+30. `AppDatabaseSchemaAndMigrationTest`（3 項）：驗證 KSP 匯出之 `9.json`（`version = 9`、`identityHash`）與 `ALL_MIGRATIONS` 連續鏈（`3→9`），以真實 SQLite 執行 `MIGRATION_3_4`～`MIGRATION_8_9` 確認舊資料保留／預設值回填並逐表比對欄位、索引與外鍵，以及驗證全新 `9.json` 建表 SQL（另於 `androidTest` 提供 `AppDatabaseMigrationTest` 供裝置端原生 `onValidateSchema` 驗證）。
 31. `NoteEditorLogicTest`（3 項）：驗證記事 Undo／Redo 連續輸入合併與強制快照／分支清除、即時字數／行數／核取進度統計、Markdown 包裹與行首切換、預覽核取切換及純文字／Markdown 分享輸出。
 32. `GlobalSearchLogicTest`（2 項）：驗證跨五大模組全域搜尋（排除回收桶、命中待辦子任務、依 `groupId` 去重多節課程、多關鍵字與範圍篩選）及語音快記捷徑深層連結解析。
 33. `TimetableReminderAndStatsLogicTest`（2 項）：驗證課表起始時間解析（含全形冒號）、連堂同課去重與跨週末排程，以及近 7 日專注時長與待辦完成統計彙總。
 34. `IcsCalendarExporterTest`（3 項）：驗證課表同日連堂合併（`groupId` 與忽略大小寫課名）、首個對應星期對齊、`RRULE` 週數夾限（`1..52`）、RFC 5545 跳脫／CRLF／75-octet UTF-8 安全折行、無結束時間預設 `+50` 分鐘回退、空學期處理與預設檔名淨化。
 35. `BackupRulesContractTest`（2 項）：驗證 `data_extraction_rules.xml`（`cloud-backup`／`device-transfer`）與 `backup_rules.xml` 維持一致的嚴格白名單、`disableIfNoEncryptionCapabilities="true"`，且不含 `file/.`／`sharedpref/.`／`root/.` 萬用規則與敏感／裝置專屬檔案。
+36. `P1TimetableScheduleAndReminderTest`（4 項）：驗證課表週末切換隱藏並保留既有課程與 JSON／雲端／小工具／課前提醒／ICS（`SA`／`SU`）連動、排程半開區間重疊偵測／複製前一天／3 組內建範本與時間區間檢核、提醒獨立重複規則（含月底／閏日與農曆每年及閏月／小月回退）以及 `SyncDocumentMapper` 重複欄位往返與舊版快照預設回退。
 
 ---
 

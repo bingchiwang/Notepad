@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,9 +22,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.example.notepad.data.local.entity.SchedulePlanningLogic
 import com.example.notepad.data.local.entity.TimeBlock
 import com.example.notepad.data.repository.TaskRepository
 import com.example.notepad.ui.components.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -41,9 +44,9 @@ fun ScheduleScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
-    // 0: ⏰ 時間規畫, 1: 🍅 番茄鐘
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var pomodoroTaskTitle by remember { mutableStateOf(initialPomodoroTaskTitle ?: "自由專注") }
+    // 0: ⏰ 時間規畫, 1: 🍅 番茄鐘（旋轉／重建保留）
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var pomodoroTaskTitle by rememberSaveable { mutableStateOf(initialPomodoroTaskTitle ?: "自由專注") }
 
     LaunchedEffect(initialTab) {
         val targetTab = initialTab ?: return@LaunchedEffect
@@ -66,8 +69,9 @@ fun ScheduleScreen(
             set(Calendar.MILLISECOND, 0)
         }.timeInMillis
     }
-    var selectedDateMillis by remember { mutableLongStateOf(todayStartMillis) }
+    var selectedDateMillis by rememberSaveable { mutableLongStateOf(todayStartMillis) }
     val isViewingToday = selectedDateMillis == todayStartMillis
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val selectedCal = remember(selectedDateMillis) {
         Calendar.getInstance().apply { timeInMillis = selectedDateMillis }
@@ -88,12 +92,16 @@ fun ScheduleScreen(
 
     val timeBlocks by taskRepository.getTimeBlocksByDate(selectedDateMillis)
         .collectAsState(initial = emptyList())
+    val overlappingBlockIds = remember(timeBlocks) {
+        SchedulePlanningLogic.findOverlappingIds(timeBlocks)
+    }
 
     val totalCount = timeBlocks.size
     val completedCount = timeBlocks.count { it.isCompleted }
     val progress = if (totalCount > 0) completedCount.toFloat() / totalCount.toFloat() else 0f
 
     var showAddDialog by remember { mutableStateOf(false) }
+    var showTemplateDialog by remember { mutableStateOf(false) }
     var editingBlock by remember { mutableStateOf<TimeBlock?>(null) }
     var deletingBlock by remember { mutableStateOf<TimeBlock?>(null) }
 
@@ -133,6 +141,7 @@ fun ScheduleScreen(
                     .fillMaxWidth()
                     .weight(1f),
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                 floatingActionButton = {
                     ExtendedFloatingActionButton(
                         onClick = { showAddDialog = true },
@@ -247,6 +256,61 @@ fun ScheduleScreen(
                                             .clip(RoundedCornerShape(4.dp))
                                     )
                                 }
+
+                                // 快速排程列：複製前一天／套用內建範本（附加至當日，不覆蓋既有行程）
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                try {
+                                                    val prevDateMillis = Calendar.getInstance().apply {
+                                                        timeInMillis = selectedDateMillis
+                                                        add(Calendar.DAY_OF_YEAR, -1)
+                                                    }.timeInMillis
+                                                    val prevBlocks = taskRepository.getTimeBlocksByDate(prevDateMillis).first()
+                                                    if (prevBlocks.isEmpty()) {
+                                                        showFeedback(context, "前一天尚未安排任何行程可複製")
+                                                    } else {
+                                                        val copied = SchedulePlanningLogic.buildCopiedBlocksForDate(
+                                                            sourceBlocks = prevBlocks,
+                                                            targetDateMillis = selectedDateMillis
+                                                        )
+                                                        copied.forEach { taskRepository.insertTimeBlock(it) }
+                                                        showFeedback(context, "已複製前一天共 ${copied.size} 筆行程")
+                                                    }
+                                                } catch (e: Exception) {
+                                                    showFeedback(context, "複製行程失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.ContentCopy,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("複製前一天", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { showTemplateDialog = true },
+                                        modifier = Modifier.weight(1f),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.AutoAwesomeMotion,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("套用範本", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
                             }
                         }
                     }
@@ -264,14 +328,22 @@ fun ScheduleScreen(
                         items(timeBlocks, key = { it.id }) { block ->
                             TimeBlockCard(
                                 timeBlock = block,
+                                isOverlapping = block.id in overlappingBlockIds,
                                 onCheckedChange = { checked ->
                                     coroutineScope.launch {
                                         try {
-                                            taskRepository.updateTimeBlock(block.copy(isCompleted = checked))
-                                            showFeedback(
-                                                context,
-                                                if (checked) "已完成行程「${block.title}」" else "已將「${block.title}」標記為未完成"
+                                            val updated = block.copy(isCompleted = checked)
+                                            taskRepository.updateTimeBlock(updated)
+                                            snackbarHostState.currentSnackbarData?.dismiss()
+                                            val result = snackbarHostState.showSnackbar(
+                                                message = if (checked) "已完成行程「${block.title}」" else "已將「${block.title}」標記為未完成",
+                                                actionLabel = "復原",
+                                                duration = SnackbarDuration.Short
                                             )
+                                            if (result == SnackbarResult.ActionPerformed) {
+                                                taskRepository.updateTimeBlock(block)
+                                                showFeedback(context, "已復原行程狀態")
+                                            }
                                         } catch (e: Exception) {
                                             showFeedback(context, "狀態更新失敗: ${e.localizedMessage ?: "發生錯誤"}")
                                         }
@@ -300,10 +372,74 @@ fun ScheduleScreen(
         }
     }
 
+    // --- Dialog: Apply Schedule Template ---
+    if (showTemplateDialog) {
+        AlertDialog(
+            onDismissRequest = { showTemplateDialog = false },
+            title = { Text("套用每日時間規劃範本", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "範本行程將附加至 ${year}年${month}月${day}日（不覆蓋既有行程）：",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    SchedulePlanningLogic.BUILT_IN_TEMPLATES.forEach { template ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    showTemplateDialog = false
+                                    coroutineScope.launch {
+                                        try {
+                                            val created = SchedulePlanningLogic.buildBlocksFromTemplate(
+                                                template = template,
+                                                targetDateMillis = selectedDateMillis
+                                            )
+                                            created.forEach { taskRepository.insertTimeBlock(it) }
+                                            showFeedback(context, "已套用「${template.name}」（新增 ${created.size} 筆行程）")
+                                        } catch (e: Exception) {
+                                            showFeedback(context, "套用範本失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                                        }
+                                    }
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = template.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = template.summary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTemplateDialog = false }) {
+                    Text("關閉")
+                }
+            }
+        )
+    }
+
     // --- Add Time Block Dialog ---
     if (showAddDialog) {
         AddTimeBlockDialog(
             dateMillis = selectedDateMillis,
+            existingBlocks = timeBlocks,
             onDismiss = { showAddDialog = false },
             onSave = { newBlock ->
                 coroutineScope.launch {
@@ -323,6 +459,7 @@ fun ScheduleScreen(
     editingBlock?.let { blockToEdit ->
         EditTimeBlockDialog(
             timeBlock = blockToEdit,
+            existingBlocks = timeBlocks,
             onDismiss = { editingBlock = null },
             onSave = { updated ->
                 coroutineScope.launch {
@@ -365,6 +502,7 @@ fun TimeBlockCard(
     onDelete: () -> Unit,
     onStartPomodoro: () -> Unit,
     modifier: Modifier = Modifier,
+    isOverlapping: Boolean = false,
     onEdit: (() -> Unit)? = null
 ) {
     Card(
@@ -421,6 +559,20 @@ fun TimeBlockCard(
                         text = timeBlock.tag,
                         tagColor = Color(timeBlock.color)
                     )
+                    if (isOverlapping) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.errorContainer
+                        ) {
+                            Text(
+                                text = "時段重疊",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
 
                 Text(

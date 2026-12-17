@@ -59,10 +59,11 @@ class TimetableWidgetProvider : AppWidgetProvider() {
                     ACTION_PREV_DAY,
                     ACTION_NEXT_DAY -> {
                         val delta = if (action == ACTION_PREV_DAY) -1 else 1
+                        val timetableState = TimetablePreferences(appContext).getTimetableOnce()
                         val currentDay = widgetPrefs.getSelectedDayOverride(appWidgetId)
-                            ?: TimetableLogic.currentWeekdayIndex()
+                            ?: TimetableLogic.currentWeekdayIndex(includeWeekend = timetableState.includeWeekend)
                             ?: 1
-                        val nextDay = TimetableWidgetLogic.shiftWeekday(currentDay, delta)
+                        val nextDay = TimetableWidgetLogic.shiftWeekday(currentDay, delta, timetableState.dayCount)
                         widgetPrefs.setMode(appWidgetId, TimetableWidgetMode.TODAY)
                         widgetPrefs.setSelectedDayOverride(appWidgetId, nextDay)
                     }
@@ -113,7 +114,9 @@ class TimetableWidgetProvider : AppWidgetProvider() {
             R.id.widget_tt_header_tue,
             R.id.widget_tt_header_wed,
             R.id.widget_tt_header_thu,
-            R.id.widget_tt_header_fri
+            R.id.widget_tt_header_fri,
+            R.id.widget_tt_header_sat,
+            R.id.widget_tt_header_sun
         )
 
         private val WEEK_ROW_CELL_IDS = intArrayOf(
@@ -121,7 +124,9 @@ class TimetableWidgetProvider : AppWidgetProvider() {
             R.id.widget_tt_cell_tue,
             R.id.widget_tt_cell_wed,
             R.id.widget_tt_cell_thu,
-            R.id.widget_tt_cell_fri
+            R.id.widget_tt_cell_fri,
+            R.id.widget_tt_cell_sat,
+            R.id.widget_tt_cell_sun
         )
 
         /**
@@ -134,7 +139,9 @@ class TimetableWidgetProvider : AppWidgetProvider() {
         ) {
             if (appWidgetIds.isEmpty()) return
 
-            val timetableState = TimetablePreferences(context).getTimetableOnce()
+            val timetablePrefs = TimetablePreferences(context)
+            val timetableState = timetablePrefs.getTimetableOnce()
+            val isTimeColumnCollapsed = timetablePrefs.getTimeColumnCollapsedOnce()
             val widgetPrefs = TimetableWidgetPreferences(context)
 
             appWidgetIds.forEach { appWidgetId ->
@@ -148,7 +155,8 @@ class TimetableWidgetProvider : AppWidgetProvider() {
                 val views = buildWidgetRemoteViews(
                     context = context,
                     appWidgetId = appWidgetId,
-                    resolved = resolved
+                    resolved = resolved,
+                    isTimeColumnCollapsed = isTimeColumnCollapsed
                 )
                 appWidgetManager.updateAppWidget(appWidgetId, views)
             }
@@ -157,7 +165,8 @@ class TimetableWidgetProvider : AppWidgetProvider() {
         private fun buildWidgetRemoteViews(
             context: Context,
             appWidgetId: Int,
-            resolved: ResolvedTimetableWidgetState
+            resolved: ResolvedTimetableWidgetState,
+            isTimeColumnCollapsed: Boolean
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_timetable)
             val opacityPercent = WidgetAppearancePreferences(context).getOpacityPercent(appWidgetId)
@@ -190,15 +199,24 @@ class TimetableWidgetProvider : AppWidgetProvider() {
                 buildBroadcastPendingIntent(context, appWidgetId, ACTION_TOGGLE_MODE, 1)
             )
 
-            // 切換表頭顯示：整週 7 欄表頭 vs 今日星期切換列
+            // 切換表頭顯示：整週表頭 vs 今日星期切換列
             if (resolved.mode == TimetableWidgetMode.WEEK) {
                 views.setViewVisibility(R.id.widget_tt_week_header, View.VISIBLE)
                 views.setViewVisibility(R.id.widget_tt_day_nav_bar, View.GONE)
+                views.setViewVisibility(
+                    R.id.widget_tt_header_time,
+                    if (isTimeColumnCollapsed) View.GONE else View.VISIBLE
+                )
 
                 val chipTextColor = ContextCompat.getColor(context, R.color.widget_chip_text)
                 val normalHeaderColor = ContextCompat.getColor(context, R.color.widget_text_secondary)
                 WEEK_HEADER_DAY_IDS.forEachIndexed { idx, viewId ->
                     val dayOfWeek = idx + 1
+                    if (dayOfWeek > resolved.dayCount) {
+                        views.setViewVisibility(viewId, View.GONE)
+                        return@forEachIndexed
+                    }
+                    views.setViewVisibility(viewId, View.VISIBLE)
                     val isToday = resolved.todayWeekday == dayOfWeek
                     if (isToday) {
                         views.setInt(viewId, "setBackgroundResource", R.drawable.widget_chip_bg)
@@ -232,9 +250,19 @@ class TimetableWidgetProvider : AppWidgetProvider() {
                 resolved.weekRows.forEach { row ->
                     val rowViews = RemoteViews(context.packageName, R.layout.widget_timetable_week_row)
                     rowViews.setTextViewText(R.id.widget_tt_row_period, row.periodLabel)
+                    rowViews.setViewVisibility(
+                        R.id.widget_tt_row_time,
+                        if (isTimeColumnCollapsed) View.GONE else View.VISIBLE
+                    )
                     rowViews.setTextViewText(R.id.widget_tt_row_time, row.timeDisplay)
 
                     WEEK_ROW_CELL_IDS.forEachIndexed { dayIdx, cellViewId ->
+                        val dayOfWeek = dayIdx + 1
+                        if (dayOfWeek > resolved.dayCount) {
+                            rowViews.setViewVisibility(cellViewId, View.GONE)
+                            return@forEachIndexed
+                        }
+                        rowViews.setViewVisibility(cellViewId, View.VISIBLE)
                         val cell = row.cells.getOrNull(dayIdx)
                         if (cell != null) {
                             rowViews.setTextViewText(cellViewId, cell.displayText)

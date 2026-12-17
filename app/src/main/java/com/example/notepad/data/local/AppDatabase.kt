@@ -23,7 +23,7 @@ import com.example.notepad.data.local.entity.TimeBlock
 import com.example.notepad.data.local.entity.ToDo
 
 /**
- * 應用程式核心 Room 資料庫（v8：新增記事圖片附件 `imagePaths`、記事回收桶 `deletedAt` 與待辦子任務拆解 `subtasks` 欄位）
+ * 應用程式核心 Room 資料庫（v9：為 `reminders` 新增獨立重複週期與農曆錨點欄位）
  */
 @Database(
     entities = [
@@ -35,7 +35,7 @@ import com.example.notepad.data.local.entity.ToDo
         Category::class,
         SyncTombstone::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 @TypeConverters(DatabaseConverters::class)
@@ -195,14 +195,27 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /**
-         * 全部已驗證之無損資料庫遷移清單（`v3 → v4 → v5 → v6 → v7 → v8`）
+         * v8 升級至 v9 之結構遷移：為提醒 (`reminders`) 新增獨立重複週期與農曆每年錨點欄位。
+         */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `reminders` ADD COLUMN `recurrenceType` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `reminders` ADD COLUMN `lunarMonth` INTEGER")
+                db.execSQL("ALTER TABLE `reminders` ADD COLUMN `lunarDay` INTEGER")
+                db.execSQL("ALTER TABLE `reminders` ADD COLUMN `lunarIsLeapMonth` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /**
+         * 全部已驗證之無損資料庫遷移清單（`v3 → v4 → v5 → v6 → v7 → v8 → v9`）
          */
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
             MIGRATION_3_4,
             MIGRATION_4_5,
             MIGRATION_5_6,
             MIGRATION_6_7,
-            MIGRATION_7_8
+            MIGRATION_7_8,
+            MIGRATION_8_9
         )
 
         fun getDatabase(context: Context): AppDatabase {

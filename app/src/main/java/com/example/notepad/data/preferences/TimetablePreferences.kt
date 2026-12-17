@@ -73,6 +73,13 @@ class TimetablePreferences(
     }
 
     /**
+     * 單次讀取課表「時間」欄折疊狀態（供桌面課表小工具同步整週欄寬使用）
+     */
+    suspend fun getTimeColumnCollapsedOnce(): Boolean {
+        return isTimeColumnCollapsedFlow.first()
+    }
+
+    /**
      * 單次讀取目前多學期課表狀態
      */
     suspend fun getTimetableOnce(): TimetableState {
@@ -155,6 +162,22 @@ class TimetablePreferences(
             next
         }
         return deleted
+    }
+
+    /**
+     * 切換目前學期是否顯示週六／週日欄位（關閉時保留既有週末課程）
+     */
+    suspend fun setIncludeWeekend(
+        includeWeekend: Boolean,
+        updatedAt: Long = System.currentTimeMillis()
+    ) {
+        mutateState(updatedAt) { current ->
+            TimetableLogic.setIncludeWeekend(
+                state = current,
+                includeWeekend = includeWeekend,
+                nowMillis = updatedAt
+            )
+        }
     }
 
     /**

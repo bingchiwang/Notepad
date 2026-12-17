@@ -16,7 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.example.notepad.calendar.LunarCalendarFacade
 import com.example.notepad.data.local.entity.Reminder
+import com.example.notepad.data.local.entity.ReminderRecurrenceLogic
+import com.example.notepad.data.local.entity.ReminderRecurrenceType
+import com.example.notepad.data.local.entity.SchedulePlanningLogic
 import com.example.notepad.data.local.entity.TimeBlock
 import com.example.notepad.data.local.entity.ToDo
 import java.text.SimpleDateFormat
@@ -42,6 +46,8 @@ fun AddMultiDayReminderDialog(
     var tag by remember { mutableStateOf("提醒") }
     var selectedColor by remember { mutableLongStateOf(PRESET_COLORS[2].colorLong) } // Amber
     var selectedLinkedToDoId by remember { mutableStateOf(initialLinkedToDoId) }
+    var recurrenceType by remember { mutableStateOf(ReminderRecurrenceType.NONE) }
+    val lunarFacade = remember { LunarCalendarFacade() }
     var validationError by remember { mutableStateOf<String?>(null) }
 
     var hour by remember { mutableIntStateOf(9) }
@@ -423,6 +429,13 @@ fun AddMultiDayReminderDialog(
                     )
                 }
 
+                ReminderRecurrenceSelector(
+                    selectedType = recurrenceType,
+                    anchorDateMillis = selectedDaysMillis.minOrNull(),
+                    lunarFacade = lunarFacade,
+                    onSelect = { recurrenceType = it }
+                )
+
                 validationError?.let { errorMsg ->
                     Text(
                         text = "❌ $errorMsg",
@@ -471,13 +484,20 @@ fun AddMultiDayReminderDialog(
                             }
 
                             val reminders = futureTriggers.map { triggerAt ->
+                                val lunar = if (recurrenceType == ReminderRecurrenceType.LUNAR_YEARLY) {
+                                    lunarFacade.getLunarDate(Date(triggerAt))
+                                } else null
                                 Reminder(
                                     title = title.trim(),
                                     message = message.trim(),
                                     triggerAt = triggerAt,
                                     tag = tag.trim().ifEmpty { "提醒" },
                                     color = selectedColor,
-                                    linkedToDoId = selectedLinkedToDoId
+                                    linkedToDoId = selectedLinkedToDoId,
+                                    recurrenceType = recurrenceType,
+                                    lunarMonth = lunar?.month,
+                                    lunarDay = lunar?.day,
+                                    lunarIsLeapMonth = lunar?.isLeapMonth ?: false
                                 )
                             }
                             onSave(reminders)
@@ -505,6 +525,8 @@ fun EditReminderDialog(
     var message by remember { mutableStateOf(reminder.message) }
     var tag by remember { mutableStateOf(reminder.tag) }
     var selectedColor by remember { mutableLongStateOf(reminder.color) }
+    var recurrenceType by remember { mutableStateOf(reminder.recurrenceType) }
+    val lunarFacade = remember { LunarCalendarFacade() }
     var validationError by remember { mutableStateOf<String?>(null) }
 
     val initialCal = remember(reminder.triggerAt) {
@@ -613,6 +635,19 @@ fun EditReminderDialog(
                     )
                 }
 
+                val previewAnchorMillis = remember(year, month, day) {
+                    Calendar.getInstance().apply {
+                        clear()
+                        set(year, month - 1, day, 12, 0, 0)
+                    }.timeInMillis
+                }
+                ReminderRecurrenceSelector(
+                    selectedType = recurrenceType,
+                    anchorDateMillis = previewAnchorMillis,
+                    lunarFacade = lunarFacade,
+                    onSelect = { recurrenceType = it }
+                )
+
                 OutlinedTextField(
                     value = tag,
                     onValueChange = { tag = it },
@@ -667,6 +702,9 @@ fun EditReminderDialog(
                                 validationError = "提醒時間已過期，請設定未來的日期與時間（不安排過去通知）"
                                 return@Button
                             }
+                            val lunar = if (recurrenceType == ReminderRecurrenceType.LUNAR_YEARLY) {
+                                lunarFacade.getLunarDate(triggerCal.time)
+                            } else null
                             onSave(
                                 reminder.copy(
                                     title = title.trim(),
@@ -674,7 +712,11 @@ fun EditReminderDialog(
                                     triggerAt = triggerCal.timeInMillis,
                                     tag = tag.trim().ifEmpty { "提醒" },
                                     color = selectedColor,
-                                    isFired = false
+                                    isFired = false,
+                                    recurrenceType = recurrenceType,
+                                    lunarMonth = lunar?.month,
+                                    lunarDay = lunar?.day,
+                                    lunarIsLeapMonth = lunar?.isLeapMonth ?: false
                                 )
                             )
                         }
@@ -693,6 +735,7 @@ fun EditReminderDialog(
 @Composable
 fun EditTimeBlockDialog(
     timeBlock: TimeBlock,
+    existingBlocks: List<TimeBlock> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (TimeBlock) -> Unit
 ) {
@@ -703,6 +746,15 @@ fun EditTimeBlockDialog(
     var tag by remember { mutableStateOf(timeBlock.tag) }
     var selectedColor by remember { mutableLongStateOf(timeBlock.color) }
     var showTitleError by remember { mutableStateOf(false) }
+    var timeRangeError by remember { mutableStateOf<String?>(null) }
+    val overlappingBlocks = remember(startTime, endTime, existingBlocks, timeBlock.id) {
+        SchedulePlanningLogic.findOverlappingBlocks(
+            candidateStart = startTime,
+            candidateEnd = endTime,
+            existingBlocks = existingBlocks,
+            excludeBlockId = timeBlock.id
+        )
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
@@ -744,19 +796,26 @@ fun EditTimeBlockDialog(
                 ) {
                     OutlinedTextField(
                         value = startTime,
-                        onValueChange = { startTime = it },
+                        onValueChange = {
+                            startTime = it
+                            timeRangeError = null
+                        },
                         label = { Text("開始時間") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = endTime,
-                        onValueChange = { endTime = it },
+                        onValueChange = {
+                            endTime = it
+                            timeRangeError = null
+                        },
                         label = { Text("結束時間") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                 }
+                TimeBlockOverlapBanner(timeRangeError = timeRangeError, overlappingBlocks = overlappingBlocks)
 
                 OutlinedTextField(
                     value = tag,
@@ -799,19 +858,25 @@ fun EditTimeBlockDialog(
                         colors = AppButtonThemeDefaults.filledColors(),
                         border = AppButtonThemeDefaults.filledBorder(),
                         onClick = {
-                            if (title.isBlank()) {
-                                showTitleError = true
-                            } else {
-                                onSave(
-                                    timeBlock.copy(
-                                        title = title.trim(),
-                                        startTime = startTime.trim(),
-                                        endTime = endTime.trim(),
-                                        description = description.trim(),
-                                        tag = tag.trim().ifEmpty { "工作" },
-                                        color = selectedColor
+                            val cleanStart = startTime.trim()
+                            val cleanEnd = endTime.trim()
+                            when {
+                                title.isBlank() -> showTitleError = true
+                                !SchedulePlanningLogic.isValidTimeRange(cleanStart, cleanEnd) -> {
+                                    timeRangeError = "請輸入有效 HH:mm 且結束時間須晚於開始時間"
+                                }
+                                else -> {
+                                    onSave(
+                                        timeBlock.copy(
+                                            title = title.trim(),
+                                            startTime = cleanStart,
+                                            endTime = cleanEnd,
+                                            description = description.trim(),
+                                            tag = tag.trim().ifEmpty { "工作" },
+                                            color = selectedColor
+                                        )
                                     )
-                                )
+                                }
                             }
                         }
                     ) {
@@ -831,6 +896,7 @@ fun AddTimeBlockDialog(
     dateMillis: Long,
     initialTitle: String = "",
     dialogTitle: String = "安排每日時間區塊",
+    existingBlocks: List<TimeBlock> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (TimeBlock) -> Unit
 ) {
@@ -841,6 +907,14 @@ fun AddTimeBlockDialog(
     var description by remember { mutableStateOf("") }
     var selectedColor by remember { mutableLongStateOf(PRESET_COLORS[1].colorLong) }
     var showTitleError by remember { mutableStateOf(false) }
+    var timeRangeError by remember { mutableStateOf<String?>(null) }
+    val overlappingBlocks = remember(startTime, endTime, existingBlocks) {
+        SchedulePlanningLogic.findOverlappingBlocks(
+            candidateStart = startTime.trim().ifEmpty { "09:00" },
+            candidateEnd = endTime.trim().ifEmpty { "10:00" },
+            existingBlocks = existingBlocks
+        )
+    }
 
     val quickTags = listOf("工作", "學習", "會議", "運動", "閱讀", "休息", "生活")
 
@@ -891,7 +965,10 @@ fun AddTimeBlockDialog(
                 ) {
                     OutlinedTextField(
                         value = startTime,
-                        onValueChange = { startTime = it },
+                        onValueChange = {
+                            startTime = it
+                            timeRangeError = null
+                        },
                         label = { Text("開始時間") },
                         placeholder = { Text("09:00") },
                         singleLine = true,
@@ -899,13 +976,17 @@ fun AddTimeBlockDialog(
                     )
                     OutlinedTextField(
                         value = endTime,
-                        onValueChange = { endTime = it },
+                        onValueChange = {
+                            endTime = it
+                            timeRangeError = null
+                        },
                         label = { Text("結束時間") },
                         placeholder = { Text("10:00") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                 }
+                TimeBlockOverlapBanner(timeRangeError = timeRangeError, overlappingBlocks = overlappingBlocks)
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
@@ -957,20 +1038,26 @@ fun AddTimeBlockDialog(
                         colors = AppButtonThemeDefaults.filledColors(),
                         border = AppButtonThemeDefaults.filledBorder(),
                         onClick = {
-                            if (title.isBlank()) {
-                                showTitleError = true
-                            } else {
-                                onSave(
-                                    TimeBlock(
-                                        date = dateMillis,
-                                        startTime = startTime.trim().ifEmpty { "09:00" },
-                                        endTime = endTime.trim().ifEmpty { "10:00" },
-                                        title = title.trim(),
-                                        description = description.trim(),
-                                        tag = tag.trim().ifEmpty { "日程" },
-                                        color = selectedColor
+                            val cleanStart = startTime.trim().ifEmpty { "09:00" }
+                            val cleanEnd = endTime.trim().ifEmpty { "10:00" }
+                            when {
+                                title.isBlank() -> showTitleError = true
+                                !SchedulePlanningLogic.isValidTimeRange(cleanStart, cleanEnd) -> {
+                                    timeRangeError = "請輸入有效 HH:mm 且結束時間須晚於開始時間"
+                                }
+                                else -> {
+                                    onSave(
+                                        TimeBlock(
+                                            date = dateMillis,
+                                            startTime = cleanStart,
+                                            endTime = cleanEnd,
+                                            title = title.trim(),
+                                            description = description.trim(),
+                                            tag = tag.trim().ifEmpty { "日程" },
+                                            color = selectedColor
+                                        )
                                     )
-                                )
+                                }
                             }
                         }
                     ) {
@@ -978,6 +1065,80 @@ fun AddTimeBlockDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * 提醒重複週期選擇區塊（支援不重複、每天、每週、每月、每年與農曆每年預覽）
+ */
+@Composable
+private fun ReminderRecurrenceSelector(
+    selectedType: ReminderRecurrenceType,
+    anchorDateMillis: Long?,
+    lunarFacade: LunarCalendarFacade,
+    onSelect: (ReminderRecurrenceType) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = "重複週期：",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(ReminderRecurrenceType.entries) { type ->
+                FilterChip(
+                    selected = selectedType == type,
+                    onClick = { onSelect(type) },
+                    label = { Text(type.label, style = MaterialTheme.typography.labelSmall) }
+                )
+            }
+        }
+        if (selectedType == ReminderRecurrenceType.LUNAR_YEARLY && anchorDateMillis != null) {
+            val lunarLabel = remember(anchorDateMillis) {
+                ReminderRecurrenceLogic.formatLunarMonthDay(lunarFacade.getLunarDate(Date(anchorDateMillis)))
+            }
+            Text(
+                text = "將於每年農曆「$lunarLabel」提醒（閏月若當年無則改平月，三十遇小月改廿九）",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+/**
+ * 時間規劃起訖驗證錯誤與時段重疊警示橫幅（重疊僅提示，不強制阻擋並行行程）
+ */
+@Composable
+private fun TimeBlockOverlapBanner(
+    timeRangeError: String?,
+    overlappingBlocks: List<TimeBlock>
+) {
+    if (timeRangeError != null) {
+        Text(
+            text = "❌ $timeRangeError",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error,
+            fontWeight = FontWeight.SemiBold
+        )
+    } else if (overlappingBlocks.isNotEmpty()) {
+        val summary = overlappingBlocks.take(2).joinToString("、") {
+            "${it.title}（${it.startTime}-${it.endTime}）"
+        }
+        val extra = if (overlappingBlocks.size > 2) " 等 ${overlappingBlocks.size} 筆" else ""
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "⚠️ 與既有行程重疊：$summary$extra（仍可儲存）",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            )
         }
     }
 }

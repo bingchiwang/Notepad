@@ -26,7 +26,7 @@ class TimetableWidgetPreferences(context: Context) {
 
     fun getSelectedDayOverride(appWidgetId: Int): Int? {
         val value = prefs.getInt(keyDayOverride(appWidgetId), DAY_OVERRIDE_AUTO)
-        return value.takeIf { it in 1..5 }
+        return value.takeIf { it in 1..7 }
     }
 
     fun setSelectedDayOverride(appWidgetId: Int, dayOfWeek: Int?) {
@@ -34,7 +34,7 @@ class TimetableWidgetPreferences(context: Context) {
             if (dayOfWeek == null) {
                 remove(keyDayOverride(appWidgetId))
             } else {
-                putInt(keyDayOverride(appWidgetId), dayOfWeek.coerceIn(1, 5))
+                putInt(keyDayOverride(appWidgetId), dayOfWeek.coerceIn(1, 7))
             }
         }
     }

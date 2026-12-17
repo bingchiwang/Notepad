@@ -69,9 +69,9 @@ class AppDatabaseSchemaAndMigrationTest {
     }
 
     @Test
-    fun `exported v8 schema exists with identityHash and ALL_MIGRATIONS forms contiguous chain 3 to 8`() {
-        // Room @Database 為 BINARY retention，改由 KSP 實際匯出之 8.json（版本與 identityHash）驗證 exportSchema = true
-        val schemaJson = locateSchemaFile(8).readText(Charsets.UTF_8)
+    fun `exported v9 schema exists with identityHash and ALL_MIGRATIONS forms contiguous chain 3 to 9`() {
+        // Room @Database 為 BINARY retention，改由 KSP 實際匯出之 9.json（版本與 identityHash）驗證 exportSchema = true
+        val schemaJson = locateSchemaFile(9).readText(Charsets.UTF_8)
         var version = 0
         var identityHash = ""
         JsonReader.of(Buffer().writeUtf8(schemaJson)).use { reader ->
@@ -93,19 +93,19 @@ class AppDatabaseSchemaAndMigrationTest {
             }
             reader.endObject()
         }
-        assertEquals(8, version)
-        assertTrue("8.json 應包含非空 identityHash", identityHash.isNotBlank())
+        assertEquals(9, version)
+        assertTrue("9.json 應包含非空 identityHash", identityHash.isNotBlank())
 
         val chain = AppDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
         assertEquals(
-            listOf(3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8),
+            listOf(3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9),
             chain
         )
     }
 
     @Test
-    fun `migrate 3 through 8 preserves data backfills defaults and matches exported v8 schema`() {
-        val schemaJson = locateSchemaFile(8).readText(Charsets.UTF_8)
+    fun `migrate 3 through 9 preserves data backfills defaults and matches exported v9 schema`() {
+        val schemaJson = locateSchemaFile(9).readText(Charsets.UTF_8)
         val expectedTables = parseSchemaTables(schemaJson)
         assertEquals(
             setOf("todos", "reminders", "time_blocks", "pomodoro_records", "categories", "notes", "sync_tombstones"),
@@ -186,11 +186,12 @@ class AppDatabaseSchemaAndMigrationTest {
                 stmt.execute("INSERT INTO `notes` (`id`,`title`,`content`,`isPinned`,`categoryId`,`color`,`createdAt`,`updatedAt`) VALUES (1,'舊記事','內文',1,1,222,4001,4002)")
             }
 
-            // 4 -> 5 -> 6 -> 7 -> 8
+            // 4 -> 5 -> 6 -> 7 -> 8 -> 9
             AppDatabase.MIGRATION_4_5.migrate(supportDb)
             AppDatabase.MIGRATION_5_6.migrate(supportDb)
             AppDatabase.MIGRATION_6_7.migrate(supportDb)
             AppDatabase.MIGRATION_7_8.migrate(supportDb)
+            AppDatabase.MIGRATION_8_9.migrate(supportDb)
 
             // 驗證舊資料完整保留與各版本預設值／回填正確
             conn.createStatement().executeQuery("SELECT title, priority, syncId, updatedAt, syncStatus, recurrenceType, nextOccurrenceGenerated, subtasks FROM todos WHERE id = 1").use { rs ->
@@ -218,7 +219,16 @@ class AppDatabaseSchemaAndMigrationTest {
                 assertEquals(3000L, rs.getLong("updatedAt"))
             }
 
-            // 逐表比對遷移後之欄位、索引與外鍵是否與 KSP 匯出之 8.json 完全一致
+            conn.createStatement().executeQuery("SELECT title, recurrenceType, lunarMonth, lunarDay, lunarIsLeapMonth FROM reminders WHERE id = 1").use { rs ->
+                assertTrue(rs.next())
+                assertEquals("舊提醒", rs.getString("title"))
+                assertEquals(0, rs.getInt("recurrenceType"))
+                assertNull(rs.getObject("lunarMonth"))
+                assertNull(rs.getObject("lunarDay"))
+                assertEquals(0, rs.getInt("lunarIsLeapMonth"))
+            }
+
+            // 逐表比對遷移後之欄位、索引與外鍵是否與 KSP 匯出之 9.json 完全一致
             expectedTables.forEach { (tableName, expected) ->
                 val actualColumns = linkedMapOf<String, SchemaColumn>()
                 conn.createStatement().executeQuery("PRAGMA table_info(`$tableName`)").use { rs ->
@@ -263,8 +273,8 @@ class AppDatabaseSchemaAndMigrationTest {
     }
 
     @Test
-    fun `fresh creation from exported v8 schema SQL succeeds cleanly`() {
-        val expectedTables = parseSchemaTables(locateSchemaFile(8).readText(Charsets.UTF_8))
+    fun `fresh creation from exported v9 schema SQL succeeds cleanly`() {
+        val expectedTables = parseSchemaTables(locateSchemaFile(9).readText(Charsets.UTF_8))
         DriverManager.getConnection("jdbc:sqlite::memory:").use { conn ->
             conn.createStatement().use { stmt ->
                 expectedTables.values.forEach { table ->

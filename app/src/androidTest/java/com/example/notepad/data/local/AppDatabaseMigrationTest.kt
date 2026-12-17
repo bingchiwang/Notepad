@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AppDatabaseMigrationTest {
 
-    private val testDbName = "migration-test-v3-to-v8.db"
+    private val testDbName = "migration-test-v3-to-v9.db"
 
     @After
     fun tearDown() {
@@ -28,10 +28,10 @@ class AppDatabaseMigrationTest {
 
     @Test
     fun exportedSchemaAssetExistsInAndroidTest() {
-        val assetPath = "com.example.notepad.data.local.AppDatabase/8.json"
+        val assetPath = "com.example.notepad.data.local.AppDatabase/9.json"
         InstrumentationRegistry.getInstrumentation().context.assets.open(assetPath).use { stream ->
             val text = stream.bufferedReader().readText()
-            assertTrue(text.contains("\"version\": 8"))
+            assertTrue(text.contains("\"version\": 9"))
         }
     }
 

@@ -115,4 +115,38 @@
         android:paddingVertical="2dp"
         android:textSize="8.5sp"
         android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_tt_cell_sat"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginHorizontal="1dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:lineSpacingExtra="-1dp"
+        android:maxLines="3"
+        android:minHeight="36dp"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="2dp"
+        android:textSize="8.5sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/widget_tt_cell_sun"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginHorizontal="1dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:lineSpacingExtra="-1dp"
+        android:maxLines="3"
+        android:minHeight="36dp"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="2dp"
+        android:textSize="8.5sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 </LinearLayout>

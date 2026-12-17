@@ -24,6 +24,10 @@ data class Reminder(
     val isFired: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val linkedToDoId: Int? = null,
+    val recurrenceType: ReminderRecurrenceType = ReminderRecurrenceType.NONE,
+    val lunarMonth: Int? = null,
+    val lunarDay: Int? = null,
+    val lunarIsLeapMonth: Boolean = false,
     val syncId: String = UUID.randomUUID().toString(),
     val updatedAt: Long = System.currentTimeMillis(),
     val syncStatus: SyncStatus = SyncStatus.PENDING_UPLOAD

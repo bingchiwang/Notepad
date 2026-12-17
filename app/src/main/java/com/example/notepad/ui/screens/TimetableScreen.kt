@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +54,7 @@ import com.example.notepad.reminder.TimetableReminderSettings
 import com.example.notepad.ui.components.AppButtonThemeDefaults
 import com.example.notepad.ui.components.ConfirmDeleteDialog
 import com.example.notepad.ui.components.showFeedback
+import com.example.notepad.widget.TimetableWidgetUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,6 +66,12 @@ private data class PendingCourseRemoval(
     val courseName: String,
     val slots: Set<TimetableSlot>,
     val confirmLabel: String
+)
+
+private data class PendingIcsExport(
+    val semester: TimetableSemester,
+    val startDateMillis: Long,
+    val weekCount: Int
 )
 
 /**
@@ -92,33 +101,42 @@ fun TimetableScreen(
         label = "timetable_time_column_width"
     )
     val activeSemester = timetableState.activeSemester
-    val todayWeekday = remember { TimetableLogic.currentWeekdayIndex() }
+    val visibleCourseCount = timetableState.visibleCourses.size
+    val todayWeekday = remember(activeSemester.includeWeekend) {
+        TimetableLogic.currentWeekdayIndex(includeWeekend = activeSemester.includeWeekend)
+    }
     val periodCount = timetableState.periods.size
     val canAddRow = periodCount < TimetableLogic.MAX_PERIOD_COUNT
     val canRemoveRow = periodCount > TimetableLogic.MIN_PERIOD_COUNT
 
-    // 預設鎖定為檢視模式，需按下「編輯」鍵才能更動課表內容
-    var isEditMode by remember { mutableStateOf(false) }
+    // 預設鎖定為檢視模式，需按下「編輯」鍵才能更動課表內容（旋轉／重建保留）
+    var isEditMode by rememberSaveable { mutableStateOf(false) }
 
     var showSemesterMenu by remember { mutableStateOf(false) }
     var showAddSemesterDialog by remember { mutableStateOf(false) }
     var renamingSemester by remember { mutableStateOf<TimetableSemester?>(null) }
     var pendingDeleteSemester by remember { mutableStateOf<TimetableSemester?>(null) }
-    var pendingExportSemester by remember { mutableStateOf<TimetableSemester?>(null) }
+    var exportDialogSemester by remember { mutableStateOf<TimetableSemester?>(null) }
+    var pendingExportConfig by remember { mutableStateOf<PendingIcsExport?>(null) }
 
     val exportIcsLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(IcsCalendarExporter.MIME_TYPE)
     ) { targetUri ->
-        val semesterToExport = pendingExportSemester ?: activeSemester
-        pendingExportSemester = null
+        val config = pendingExportConfig ?: PendingIcsExport(
+            semester = activeSemester,
+            startDateMillis = System.currentTimeMillis(),
+            weekCount = IcsCalendarExporter.DEFAULT_WEEK_COUNT
+        )
+        val semesterToExport = config.semester
+        pendingExportConfig = null
         if (targetUri == null) return@rememberLauncherForActivityResult
         coroutineScope.launch {
             runCatching {
-                val nowMillis = System.currentTimeMillis()
                 val eventCount = IcsCalendarExporter.mergeContiguousCourses(semesterToExport).size
                 val icsContent = IcsCalendarExporter.exportTimetableToIcs(
                     semester = semesterToExport,
-                    startDateMillis = nowMillis
+                    startDateMillis = config.startDateMillis,
+                    weekCount = config.weekCount
                 )
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(targetUri)?.use { output ->
@@ -130,7 +148,7 @@ fun TimetableScreen(
             }.onSuccess { eventCount ->
                 showFeedback(
                     context,
-                    "已匯出「${semesterToExport.name}」課表（共 $eventCount 筆每週行程，重複 ${IcsCalendarExporter.DEFAULT_WEEK_COUNT} 週）"
+                    "已匯出「${semesterToExport.name}」課表（共 $eventCount 筆每週行程，重複 ${config.weekCount} 週）"
                 )
             }.onFailure { error ->
                 showFeedback(context, "匯出課表失敗: ${error.localizedMessage ?: "發生錯誤"}")
@@ -164,6 +182,8 @@ fun TimetableScreen(
         coroutineScope.launch {
             runCatching { timetablePreferences.setTimeColumnCollapsed(nextCollapsed) }
                 .onSuccess {
+                    // 僅刷新桌面課表小工具同步整週欄寬，不觸發雲端同步
+                    TimetableWidgetUpdater.notifyDataChanged(context)
                     showFeedback(context, if (nextCollapsed) "已折疊時間欄" else "已展開時間欄")
                 }
                 .onFailure { error ->
@@ -376,8 +396,11 @@ fun TimetableScreen(
                                                 MaterialTheme.colorScheme.onSurface
                                             }
                                         )
+                                        val semCourseCount = semester.courses.values.count {
+                                            it.dayOfWeek in 1..semester.dayCount
+                                        }
                                         Text(
-                                            text = "(${semester.courses.size}堂)",
+                                            text = "(${semCourseCount}堂)",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -452,6 +475,55 @@ fun TimetableScreen(
                         )
 
                         DropdownMenuItem(
+                            text = { Text("顯示週六／週日") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.CalendarMonth,
+                                    contentDescription = null,
+                                    tint = if (activeSemester.includeWeekend) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            trailingIcon = {
+                                if (activeSemester.includeWeekend) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = "已開啟",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            },
+                            onClick = {
+                                val nextWeekend = !activeSemester.includeWeekend
+                                val weekendCourseCount = activeSemester.courses.values.count {
+                                    it.dayOfWeek > TimetableLogic.DAY_COUNT
+                                }
+                                showSemesterMenu = false
+                                coroutineScope.launch {
+                                    runCatching { timetablePreferences.setIncludeWeekend(nextWeekend) }
+                                        .onSuccess {
+                                            onTimetableChanged()
+                                            val msg = when {
+                                                nextWeekend -> "已開啟「${activeSemester.name}」週六／週日欄位"
+                                                weekendCourseCount > 0 ->
+                                                    "已隱藏週六／週日（原有 $weekendCourseCount 堂週末課已保留，重新開啟即可顯示）"
+                                                else -> "已隱藏週六／週日欄位"
+                                            }
+                                            showFeedback(context, msg)
+                                        }
+                                        .onFailure { error ->
+                                            showFeedback(context, "切換週末欄位失敗: ${error.localizedMessage ?: "發生錯誤"}")
+                                        }
+                                }
+                            }
+                        )
+
+                        DropdownMenuItem(
                             text = { Text("匯出課表 (.ics)") },
                             leadingIcon = {
                                 Icon(
@@ -463,17 +535,14 @@ fun TimetableScreen(
                             onClick = {
                                 showSemesterMenu = false
                                 when {
-                                    activeSemester.courses.isEmpty() -> {
+                                    timetableState.visibleCourses.isEmpty() -> {
                                         showFeedback(context, "目前學期尚無課程可匯出")
                                     }
                                     IcsCalendarExporter.mergeContiguousCourses(activeSemester).isEmpty() -> {
                                         showFeedback(context, "目前學期課程皆無可解析的上課時間，無法匯出")
                                     }
                                     else -> {
-                                        pendingExportSemester = activeSemester
-                                        exportIcsLauncher.launch(
-                                            IcsCalendarExporter.buildDefaultFileName(activeSemester.name)
-                                        )
+                                        exportDialogSemester = activeSemester
                                     }
                                 }
                             }
@@ -510,7 +579,7 @@ fun TimetableScreen(
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
                     ) {
                         Text(
-                            text = "已排 ${timetableState.courses.size} 堂",
+                            text = "已排 $visibleCourseCount 堂",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -627,7 +696,7 @@ fun TimetableScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "編輯中・${periodCount}/${TimetableLogic.MAX_PERIOD_COUNT} 列・已排 ${timetableState.courses.size} 堂",
+                            text = "編輯中・${periodCount}/${TimetableLogic.MAX_PERIOD_COUNT} 列・已排 $visibleCourseCount 堂",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -755,9 +824,10 @@ fun TimetableScreen(
             shadowElevation = 1.dp
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // 固定表頭列：節數 | 時間（可折疊）| 週一 | 週二 | 週三 | 週四 | 週五
+                // 固定表頭列：節數 | 時間（可折疊）| 週一..週五（或週一..週日）
                 TimetableHeaderRow(
                     todayWeekday = todayWeekday,
+                    dayCount = timetableState.dayCount,
                     isTimeColumnCollapsed = isTimeColumnCollapsed,
                     timeColumnWidth = timeColumnWidth,
                     borderColor = gridBorderColor,
@@ -864,6 +934,27 @@ fun TimetableScreen(
                 }
             }
         }
+    }
+
+    // --- 對話框：自訂 .ics 匯出起始日與重複週數 ---
+    exportDialogSemester?.let { targetSemester ->
+        val mergedCount = remember(targetSemester) {
+            IcsCalendarExporter.mergeContiguousCourses(targetSemester).size
+        }
+        ExportTimetableIcsDialog(
+            semester = targetSemester,
+            eventCount = mergedCount,
+            onDismiss = { exportDialogSemester = null },
+            onConfirm = { startMillis, weeks ->
+                exportDialogSemester = null
+                pendingExportConfig = PendingIcsExport(
+                    semester = targetSemester,
+                    startDateMillis = startMillis,
+                    weekCount = weeks
+                )
+                exportIcsLauncher.launch(IcsCalendarExporter.buildDefaultFileName(targetSemester.name))
+            }
+        )
     }
 
     // --- 唯讀對話框（檢視模式點擊課程格僅顯示詳情，不可直接編輯） ---

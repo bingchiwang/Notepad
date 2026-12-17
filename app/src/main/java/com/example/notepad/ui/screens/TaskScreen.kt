@@ -19,8 +19,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +44,7 @@ import com.example.notepad.calendar.LunarCalendarFacade
 import com.example.notepad.data.local.entity.Priority
 import com.example.notepad.data.local.entity.RecurringTaskLogic
 import com.example.notepad.data.local.entity.Reminder
+import com.example.notepad.data.local.entity.ReminderRecurrenceLogic
 import com.example.notepad.data.local.entity.SubtaskLogic
 import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.data.repository.TaskRepository
@@ -75,12 +79,54 @@ fun TaskScreen(
     val completedToDos by taskRepository.completedToDos.collectAsState(initial = emptyList())
     val reminders by taskRepository.allReminders.collectAsState(initial = emptyList())
 
-    // 0: 📋 待做事件, 1: 🔔 提醒事項
-    var selectedTrack by remember { mutableIntStateOf(0) }
+    // 0: 📋 待做事件, 1: 🔔 提醒事項（旋轉／重建保留）
+    var selectedTrack by rememberSaveable { mutableIntStateOf(0) }
 
     // 1: 進行中（預設，確保已完成任務不顯示為未完成）, 2: 已完成, 0: 全部
-    var todoFilterMode by remember { mutableIntStateOf(1) }
-    var selectedPriorityFilter by remember { mutableStateOf<Priority?>(null) }
+    var todoFilterMode by rememberSaveable { mutableIntStateOf(1) }
+    var selectedPriorityName by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedPriorityFilter = selectedPriorityName?.let { name ->
+        Priority.entries.firstOrNull { it.name == name }
+    }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    fun handleToggleToDoCompletion(toDo: ToDo, checked: Boolean) {
+        coroutineScope.launch {
+            try {
+                val outcome = ReminderScheduler.updateToDoCompletionAndSyncReminders(
+                    context = context,
+                    taskRepository = taskRepository,
+                    toDo = toDo,
+                    isCompleted = checked
+                )
+                val feedback = ReminderScheduler.formatCompletionFeedback(
+                    title = toDo.title,
+                    isCompleted = checked,
+                    outcome = outcome
+                )
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val result = snackbarHostState.showSnackbar(
+                    message = feedback,
+                    actionLabel = "復原",
+                    duration = SnackbarDuration.Short
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    outcome.nextRecurringToDo?.let { generated ->
+                        taskRepository.deleteToDo(generated)
+                    }
+                    taskRepository.updateToDo(toDo.copy(isCompleted = !checked))
+                    val undoMsg = if (outcome.cancelledReminderCount > 0) {
+                        "已復原待辦狀態（原已取消 ${outcome.cancelledReminderCount} 個關聯提醒，如需請重新設定）"
+                    } else {
+                        "已復原待辦狀態"
+                    }
+                    showFeedback(context, undoMsg)
+                }
+            } catch (e: Exception) {
+                showFeedback(context, "狀態更新失敗: ${e.localizedMessage ?: "發生錯誤"}")
+            }
+        }
+    }
 
     var showAddToDoDialog by remember { mutableStateOf(false) }
     var showAddReminderDialog by remember { mutableStateOf(false) }
@@ -144,6 +190,7 @@ fun TaskScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = {
@@ -231,7 +278,7 @@ fun TaskScreen(
                     item {
                         FilterChip(
                             selected = selectedPriorityFilter == null,
-                            onClick = { selectedPriorityFilter = null },
+                            onClick = { selectedPriorityName = null },
                             label = { Text("不限", style = MaterialTheme.typography.labelSmall) }
                         )
                     }
@@ -239,7 +286,7 @@ fun TaskScreen(
                         FilterChip(
                             selected = selectedPriorityFilter == priority,
                             onClick = {
-                                selectedPriorityFilter = if (selectedPriorityFilter == priority) null else priority
+                                selectedPriorityName = if (selectedPriorityFilter == priority) null else priority.name
                             },
                             label = {
                                 Text(
@@ -293,50 +340,44 @@ fun TaskScreen(
                                 dayOfMonth = toDo.recurrenceDayOfMonth
                             )
 
-                            DeadlineAlertCard(
-                                title = toDo.title,
-                                description = toDo.description,
-                                tag = toDo.tag,
-                                tagColor = Color(toDo.color),
-                                isDueTomorrow = isDueTomorrow,
-                                priority = toDo.priority,
-                                isCompleted = toDo.isCompleted,
-                                dueDateText = dueDateString,
-                                recurrenceText = recurrenceLabel.takeIf { it.isNotEmpty() },
-                                subtasks = toDo.subtasks,
-                                onToggleSubtask = { subtaskId ->
-                                    coroutineScope.launch {
-                                        try {
-                                            taskRepository.toggleSubtask(toDo, subtaskId)
-                                        } catch (e: Exception) {
-                                            showFeedback(context, "子任務更新失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                            SwipeActionContainer(
+                                startToEndLabel = if (toDo.isCompleted) "恢復進行中" else "標記完成",
+                                startToEndIcon = Icons.Default.CheckCircle,
+                                startToEndContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                startToEndContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                endToStartLabel = "刪除",
+                                endToStartIcon = Icons.Default.DeleteOutline,
+                                endToStartContainerColor = MaterialTheme.colorScheme.errorContainer,
+                                endToStartContentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                onStartToEnd = { handleToggleToDoCompletion(toDo, !toDo.isCompleted) },
+                                onEndToStart = { deletingToDo = toDo }
+                            ) {
+                                DeadlineAlertCard(
+                                    title = toDo.title,
+                                    description = toDo.description,
+                                    tag = toDo.tag,
+                                    tagColor = Color(toDo.color),
+                                    isDueTomorrow = isDueTomorrow,
+                                    priority = toDo.priority,
+                                    isCompleted = toDo.isCompleted,
+                                    dueDateText = dueDateString,
+                                    recurrenceText = recurrenceLabel.takeIf { it.isNotEmpty() },
+                                    subtasks = toDo.subtasks,
+                                    onToggleSubtask = { subtaskId ->
+                                        coroutineScope.launch {
+                                            try {
+                                                taskRepository.toggleSubtask(toDo, subtaskId)
+                                            } catch (e: Exception) {
+                                                showFeedback(context, "子任務更新失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                                            }
                                         }
-                                    }
-                                },
-                                onClick = { onTaskClick(toDo.id) },
-                                onCheckedChange = { checked ->
-                                    coroutineScope.launch {
-                                        try {
-                                            val outcome = ReminderScheduler.updateToDoCompletionAndSyncReminders(
-                                                context = context,
-                                                taskRepository = taskRepository,
-                                                toDo = toDo,
-                                                isCompleted = checked
-                                            )
-                                            val feedback = ReminderScheduler.formatCompletionFeedback(
-                                                title = toDo.title,
-                                                isCompleted = checked,
-                                                outcome = outcome
-                                            )
-                                            showFeedback(context, feedback)
-                                        } catch (e: Exception) {
-                                            showFeedback(context, "狀態更新失敗: ${e.localizedMessage ?: "發生錯誤"}")
-                                        }
-                                    }
-                                },
-                                onEdit = { editingToDo = toDo },
-                                onDelete = { deletingToDo = toDo }
-                            )
+                                    },
+                                    onClick = { onTaskClick(toDo.id) },
+                                    onCheckedChange = { checked -> handleToggleToDoCompletion(toDo, checked) },
+                                    onEdit = { editingToDo = toDo },
+                                    onDelete = { deletingToDo = toDo }
+                                )
+                            }
                         }
 
                         item {
@@ -393,6 +434,10 @@ fun TaskScreen(
                         items(reminders, key = { it.id }) { reminder ->
                             val triggerTimeStr = DateFormatter.formatDateTime(reminder.triggerAt)
 
+                            val reminderRecurrence = remember(reminder) {
+                                ReminderRecurrenceLogic.formatRuleLabel(reminder, calendarFacade::getLunarDate)
+                                    .takeIf { it.isNotEmpty() }
+                            }
                             ReminderCard(
                                 title = reminder.title,
                                 message = reminder.message,
@@ -400,6 +445,7 @@ fun TaskScreen(
                                 tag = reminder.tag,
                                 tagColor = Color(reminder.color),
                                 isFired = reminder.isFired,
+                                recurrenceText = reminderRecurrence,
                                 onSnooze = { option ->
                                     coroutineScope.launch {
                                         try {
@@ -964,6 +1010,9 @@ fun TaskDetailScreen(
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         linkedReminders.forEach { rem ->
+                            val linkedRecurrence = remember(rem) {
+                                ReminderRecurrenceLogic.formatRuleLabel(rem).takeIf { it.isNotEmpty() }
+                            }
                             ReminderCard(
                                 title = rem.title,
                                 message = rem.message,
@@ -971,6 +1020,7 @@ fun TaskDetailScreen(
                                 tag = rem.tag,
                                 tagColor = Color(rem.color),
                                 isFired = rem.isFired,
+                                recurrenceText = linkedRecurrence,
                                 onSnooze = { option ->
                                     coroutineScope.launch {
                                         try {

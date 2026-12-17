@@ -65,8 +65,13 @@ data class TimetableSemester(
     val name: String = TimetableLogic.DEFAULT_SEMESTER_NAME,
     val periods: List<TimetablePeriod> = TimetableLogic.defaultPeriods(),
     val courses: Map<String, TimetableCourse> = emptyMap(),
-    val createdAt: Long = 0L
-)
+    val createdAt: Long = 0L,
+    val includeWeekend: Boolean = false
+) {
+    /** 本學期實際顯示之天數（5 = 週一至週五，7 = 含週六、週日） */
+    val dayCount: Int
+        get() = if (includeWeekend) TimetableLogic.MAX_DAY_COUNT else TimetableLogic.DAY_COUNT
+}
 
 /**
  * 支援多學期切換與動態列數（1～15 列 × 7 欄）之每週課表完整狀態
@@ -89,9 +94,25 @@ data class TimetableState(
     val periods: List<TimetablePeriod>
         get() = activeSemester.periods
 
-    /** 目前學期之週一至週五課程對應表 */
+    /** 目前學期是否顯示週六／週日欄位 */
+    val includeWeekend: Boolean
+        get() = activeSemester.includeWeekend
+
+    /** 目前學期顯示天數（5 或 7） */
+    val dayCount: Int
+        get() = activeSemester.dayCount
+
+    /** 目前學期之週一至週日課程對應表（含隱藏中的週末課程，避免切換開關誤刪） */
     val courses: Map<String, TimetableCourse>
         get() = activeSemester.courses
+
+    /** 目前學期實際可見之課程（依 [includeWeekend] 過濾 1..5 或 1..7） */
+    val visibleCourses: Map<String, TimetableCourse>
+        get() = if (includeWeekend) {
+            activeSemester.courses
+        } else {
+            activeSemester.courses.filterValues { it.dayOfWeek in 1..TimetableLogic.DAY_COUNT }
+        }
 
     /**
      * 取得目前學期指定節次與星期的課程內容（無課程時回傳 null）
@@ -124,8 +145,11 @@ object TimetableLogic {
     /** 向下相容常數別名（預設節數 12） */
     const val PERIOD_COUNT = DEFAULT_PERIOD_COUNT
 
-    /** 固定星期一至星期五 5 欄（加上第一欄節數與第二欄時間共 7 欄） */
+    /** 預設星期一至星期五 5 欄（加上節數與時間共 7 欄） */
     const val DAY_COUNT = 5
+
+    /** 開啟週末後最多 7 欄（星期一至星期日） */
+    const val MAX_DAY_COUNT = 7
 
     /** 課程預設色（經典藍） */
     const val DEFAULT_COURSE_COLOR = 0xFF2196F3L
@@ -133,6 +157,10 @@ object TimetableLogic {
     val WEEKDAY_SHORT_LABELS: List<String> = listOf("週一", "週二", "週三", "週四", "週五")
     val WEEKDAY_SINGLE_CHAR_LABELS: List<String> = listOf("一", "二", "三", "四", "五")
     val WEEKDAY_FULL_LABELS: List<String> = listOf("星期一", "星期二", "星期三", "星期四", "星期五")
+
+    val ALL_DAY_SHORT_LABELS: List<String> = WEEKDAY_SHORT_LABELS + listOf("週六", "週日")
+    val ALL_DAY_SINGLE_CHAR_LABELS: List<String> = WEEKDAY_SINGLE_CHAR_LABELS + listOf("六", "日")
+    val ALL_DAY_FULL_LABELS: List<String> = WEEKDAY_FULL_LABELS + listOf("星期六", "星期日")
 
     private val DEFAULT_PERIOD_TIMES: List<String> = listOf(
         "08:10-09:00",
@@ -181,18 +209,20 @@ object TimetableLogic {
         name: String = DEFAULT_SEMESTER_NAME,
         periods: List<TimetablePeriod> = defaultPeriods(DEFAULT_PERIOD_COUNT),
         courses: Map<String, TimetableCourse> = emptyMap(),
-        createdAt: Long = 0L
+        createdAt: Long = 0L,
+        includeWeekend: Boolean = false
     ): TimetableSemester {
         val normalized = normalizePeriods(periods)
         val validCourses = courses.filterValues { course ->
-            isValidCoordinate(course.periodIndex, course.dayOfWeek, normalized.size)
+            isValidCoordinate(course.periodIndex, course.dayOfWeek, normalized.size, includeWeekend = true)
         }
         return TimetableSemester(
             id = id.trim().ifEmpty { DEFAULT_SEMESTER_ID },
             name = name.trim().ifEmpty { DEFAULT_SEMESTER_NAME },
             periods = normalized,
             courses = validCourses,
-            createdAt = createdAt
+            createdAt = createdAt,
+            includeWeekend = includeWeekend
         )
     }
 
@@ -221,7 +251,8 @@ object TimetableLogic {
                     name = semester.name,
                     periods = semester.periods,
                     courses = semester.courses,
-                    createdAt = semester.createdAt
+                    createdAt = semester.createdAt,
+                    includeWeekend = semester.includeWeekend
                 )
             }
             .ifEmpty { listOf(defaultSemester()) }
@@ -291,7 +322,8 @@ object TimetableLogic {
             name = validName,
             periods = initialPeriods,
             courses = emptyMap(),
-            createdAt = nowMillis
+            createdAt = nowMillis,
+            includeWeekend = if (copyPeriodsFromActive) normalized.activeSemester.includeWeekend else false
         )
         return normalized.copy(
             semesters = normalized.semesters + created,
@@ -374,20 +406,35 @@ object TimetableLogic {
     }
 
     /**
+     * 切換目前學期是否顯示週六／週日欄位（關閉時保留既有的週末課程資料，重新開啟即可還原顯示）
+     */
+    fun setIncludeWeekend(
+        state: TimetableState,
+        includeWeekend: Boolean,
+        nowMillis: Long = System.currentTimeMillis()
+    ): TimetableState {
+        return updateActiveSemester(state, nowMillis) { active ->
+            if (active.includeWeekend == includeWeekend) active else active.copy(includeWeekend = includeWeekend)
+        }
+    }
+
+    /**
      * 產生課程格唯一定位鍵值
      */
     fun cellKey(periodIndex: Int, dayOfWeek: Int): String = "${periodIndex}_${dayOfWeek}"
 
     /**
-     * 檢核座標是否位於合法課表範圍內（預設上限 15 列 × 週一至週五）
+     * 檢核座標是否位於合法課表範圍內（預設上限 15 列 × 週一至週五；`includeWeekend = true` 開放週六／週日 `1..7`）
      */
     fun isValidCoordinate(
         periodIndex: Int,
         dayOfWeek: Int,
-        periodCount: Int = MAX_PERIOD_COUNT
+        periodCount: Int = MAX_PERIOD_COUNT,
+        includeWeekend: Boolean = false
     ): Boolean {
         val safeCount = periodCount.coerceIn(MIN_PERIOD_COUNT, MAX_PERIOD_COUNT)
-        return periodIndex in 0 until safeCount && dayOfWeek in 1..DAY_COUNT
+        val maxDay = if (includeWeekend) MAX_DAY_COUNT else DAY_COUNT
+        return periodIndex in 0 until safeCount && dayOfWeek in 1..maxDay
     }
 
     /**
@@ -481,7 +528,7 @@ object TimetableLogic {
                 } else {
                     course
                 }
-                if (isValidCoordinate(target.periodIndex, target.dayOfWeek, updatedPeriods.size)) {
+                if (isValidCoordinate(target.periodIndex, target.dayOfWeek, updatedPeriods.size, includeWeekend = true)) {
                     shiftedCourses[target.key] = target
                 }
             }
@@ -516,7 +563,7 @@ object TimetableLogic {
                     }
                     course.periodIndex > periodIndex -> {
                         val shifted = course.copy(periodIndex = course.periodIndex - 1)
-                        if (isValidCoordinate(shifted.periodIndex, shifted.dayOfWeek, remainingPeriods.size)) {
+                        if (isValidCoordinate(shifted.periodIndex, shifted.dayOfWeek, remainingPeriods.size, includeWeekend = true)) {
                             shiftedCourses[shifted.key] = shifted
                         }
                     }
@@ -585,7 +632,7 @@ object TimetableLogic {
     ): TimetableState {
         return updateActiveSemester(state, nowMillis) { active ->
             val periodCount = normalizePeriods(active.periods).size
-            require(isValidCoordinate(periodIndex, dayOfWeek, periodCount)) {
+            require(isValidCoordinate(periodIndex, dayOfWeek, periodCount, includeWeekend = active.includeWeekend)) {
                 "無效的課表座標（節次=$periodIndex, 星期=$dayOfWeek, 總列數=$periodCount）"
             }
             val validName = requireValidCourseName(courseName)
@@ -613,7 +660,7 @@ object TimetableLogic {
         val periodCount = normalizePeriods(state.periods).size
         val matched = state.courses.values
             .filter { candidate ->
-                isValidCoordinate(candidate.periodIndex, candidate.dayOfWeek, periodCount) &&
+                isValidCoordinate(candidate.periodIndex, candidate.dayOfWeek, periodCount, includeWeekend = true) &&
                     if (anchorCourse.groupId.isNotBlank()) {
                         candidate.groupId == anchorCourse.groupId
                     } else {
@@ -626,7 +673,7 @@ object TimetableLogic {
             }
             .map { it.slot }
             .toMutableSet()
-        if (isValidCoordinate(anchorCourse.periodIndex, anchorCourse.dayOfWeek, periodCount)) {
+        if (isValidCoordinate(anchorCourse.periodIndex, anchorCourse.dayOfWeek, periodCount, includeWeekend = true)) {
             matched.add(anchorCourse.slot)
         }
         return matched
@@ -665,7 +712,7 @@ object TimetableLogic {
         return updateActiveSemester(state, nowMillis) { active ->
             val periodCount = normalizePeriods(active.periods).size
             val validSelected = selectedSlots.filter {
-                isValidCoordinate(it.periodIndex, it.dayOfWeek, periodCount)
+                isValidCoordinate(it.periodIndex, it.dayOfWeek, periodCount, includeWeekend = active.includeWeekend)
             }
             require(validSelected.isNotEmpty()) { "請至少選擇一節上課時段" }
             val validName = requireValidCourseName(courseName)
@@ -744,7 +791,7 @@ object TimetableLogic {
     ): TimetableState {
         return updateActiveSemester(state, nowMillis) { active ->
             val periodCount = normalizePeriods(active.periods).size
-            if (!isValidCoordinate(periodIndex, dayOfWeek, periodCount)) return@updateActiveSemester active
+            if (!isValidCoordinate(periodIndex, dayOfWeek, periodCount, includeWeekend = true)) return@updateActiveSemester active
             val key = cellKey(periodIndex, dayOfWeek)
             if (key !in active.courses) return@updateActiveSemester active
             active.copy(courses = active.courses - key)
@@ -796,31 +843,36 @@ object TimetableLogic {
     }
 
     /**
-     * 取得今日在課表中的星期索引（1 = 星期一 .. 5 = 星期五；週末回傳 null）
+     * 取得今日在課表中的星期索引（1 = 星期一 .. 7 = 星期日；`includeWeekend = false` 時週末回傳 null）
      */
-    fun currentWeekdayIndex(calendar: Calendar = Calendar.getInstance()): Int? {
+    fun currentWeekdayIndex(
+        calendar: Calendar = Calendar.getInstance(),
+        includeWeekend: Boolean = false
+    ): Int? {
         return when (calendar.get(Calendar.DAY_OF_WEEK)) {
             Calendar.MONDAY -> 1
             Calendar.TUESDAY -> 2
             Calendar.WEDNESDAY -> 3
             Calendar.THURSDAY -> 4
             Calendar.FRIDAY -> 5
+            Calendar.SATURDAY -> if (includeWeekend) 6 else null
+            Calendar.SUNDAY -> if (includeWeekend) 7 else null
             else -> null
         }
     }
 
     /**
-     * 依星期索引（1..5）取得完整中文名稱
+     * 依星期索引（1..7）取得完整中文名稱
      */
     fun weekdayFullLabel(dayOfWeek: Int): String {
-        return WEEKDAY_FULL_LABELS.getOrElse(dayOfWeek - 1) { "星期一" }
+        return ALL_DAY_FULL_LABELS.getOrElse(dayOfWeek - 1) { "星期一" }
     }
 
     /**
-     * 依星期索引（1..5）取得精簡中文名稱（週一..週五）
+     * 依星期索引（1..7）取得精簡中文名稱（週一..週日）
      */
     fun weekdayShortLabel(dayOfWeek: Int): String {
-        return WEEKDAY_SHORT_LABELS.getOrElse(dayOfWeek - 1) { "週一" }
+        return ALL_DAY_SHORT_LABELS.getOrElse(dayOfWeek - 1) { "週一" }
     }
 
     private fun updateActiveSemester(
@@ -866,6 +918,9 @@ object TimetableCodec {
                 writer.name("id").value(semester.id)
                 writer.name("name").value(semester.name)
                 writer.name("createdAt").value(semester.createdAt)
+                if (semester.includeWeekend) {
+                    writer.name("includeWeekend").value(true)
+                }
                 writePeriodsAndCourses(writer, semester.periods, semester.courses)
                 writer.endObject()
             }
@@ -974,6 +1029,7 @@ object TimetableCodec {
                     "id" to semester.id,
                     "name" to semester.name,
                     "createdAt" to semester.createdAt,
+                    "includeWeekend" to semester.includeWeekend,
                     "periods" to periodsToPayloadList(semester.periods),
                     "courses" to coursesToPayloadList(semester.periods, semester.courses)
                 )
@@ -998,6 +1054,7 @@ object TimetableCodec {
                 val name = (map["name"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
                     ?: TimetableLogic.DEFAULT_SEMESTER_NAME
                 val createdAt = (map["createdAt"] as? Number)?.toLong() ?: 0L
+                val includeWeekend = (map["includeWeekend"] as? Boolean) ?: false
                 val periods = parsePeriodsPayload(map["periods"])
                 val courses = parseCoursesPayload(map["courses"], periods.size)
                 parsedSemesters.add(
@@ -1006,7 +1063,8 @@ object TimetableCodec {
                         name = name,
                         periods = periods,
                         courses = courses,
-                        createdAt = createdAt
+                        createdAt = createdAt,
+                        includeWeekend = includeWeekend
                     )
                 )
             }
@@ -1053,7 +1111,7 @@ object TimetableCodec {
         val periodCount = normalizedPeriods.size
         val sortedCourses = courses.values
             .filter {
-                TimetableLogic.isValidCoordinate(it.periodIndex, it.dayOfWeek, periodCount) &&
+                TimetableLogic.isValidCoordinate(it.periodIndex, it.dayOfWeek, periodCount, includeWeekend = true) &&
                     it.courseName.isNotBlank()
             }
             .sortedWith(compareBy<TimetableCourse> { it.periodIndex }.thenBy { it.dayOfWeek })
@@ -1104,7 +1162,7 @@ object TimetableCodec {
         val periodCount = TimetableLogic.normalizePeriods(periods).size
         return courses.values
             .filter {
-                TimetableLogic.isValidCoordinate(it.periodIndex, it.dayOfWeek, periodCount) &&
+                TimetableLogic.isValidCoordinate(it.periodIndex, it.dayOfWeek, periodCount, includeWeekend = true) &&
                     it.courseName.isNotBlank()
             }
             .sortedWith(compareBy<TimetableCourse> { it.periodIndex }.thenBy { it.dayOfWeek })
@@ -1140,7 +1198,7 @@ object TimetableCodec {
             val map = entry as? Map<*, *> ?: return@forEach
             val periodIndex = (map["periodIndex"] as? Number)?.toInt() ?: return@forEach
             val dayOfWeek = (map["dayOfWeek"] as? Number)?.toInt() ?: return@forEach
-            if (!TimetableLogic.isValidCoordinate(periodIndex, dayOfWeek, periodCount)) return@forEach
+            if (!TimetableLogic.isValidCoordinate(periodIndex, dayOfWeek, periodCount, includeWeekend = true)) return@forEach
             val courseName = (map["courseName"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return@forEach
             val location = (map["location"] as? String)?.trim().orEmpty()
             val note = (map["note"] as? String)?.trim().orEmpty()
@@ -1174,6 +1232,7 @@ object TimetableCodec {
             var id: String? = null
             var name: String? = null
             var createdAt = 0L
+            var includeWeekend = false
             val periods = mutableListOf<TimetablePeriod>()
             val courses = linkedMapOf<String, TimetableCourse>()
             reader.beginObject()
@@ -1182,6 +1241,7 @@ object TimetableCodec {
                     "id" -> id = readNullableString(reader)
                     "name" -> name = readNullableString(reader)
                     "createdAt" -> createdAt = readNullableLong(reader) ?: 0L
+                    "includeWeekend" -> includeWeekend = readNullableBoolean(reader) ?: false
                     "periods" -> readPeriodsArray(reader, periods)
                     "courses" -> readCoursesArray(reader, courses)
                     else -> reader.skipValue()
@@ -1191,7 +1251,7 @@ object TimetableCodec {
 
             val normalizedPeriods = TimetableLogic.normalizePeriods(periods)
             val validCourses = courses.filterValues { course ->
-                TimetableLogic.isValidCoordinate(course.periodIndex, course.dayOfWeek, normalizedPeriods.size)
+                TimetableLogic.isValidCoordinate(course.periodIndex, course.dayOfWeek, normalizedPeriods.size, includeWeekend = true)
             }
             target.add(
                 TimetableSemester(
@@ -1199,7 +1259,8 @@ object TimetableCodec {
                     name = name?.trim()?.takeIf { it.isNotEmpty() } ?: TimetableLogic.DEFAULT_SEMESTER_NAME,
                     periods = normalizedPeriods,
                     courses = validCourses,
-                    createdAt = createdAt
+                    createdAt = createdAt,
+                    includeWeekend = includeWeekend
                 )
             )
         }
@@ -1279,7 +1340,7 @@ object TimetableCodec {
             val pIdx = periodIndex ?: continue
             val dIdx = dayOfWeek ?: continue
             val cleanName = courseName?.trim().orEmpty()
-            if (TimetableLogic.isValidCoordinate(pIdx, dIdx, TimetableLogic.MAX_PERIOD_COUNT) && cleanName.isNotEmpty()) {
+            if (TimetableLogic.isValidCoordinate(pIdx, dIdx, TimetableLogic.MAX_PERIOD_COUNT, includeWeekend = true) && cleanName.isNotEmpty()) {
                 val course = TimetableCourse(
                     periodIndex = pIdx,
                     dayOfWeek = dIdx,
@@ -1326,6 +1387,20 @@ object TimetableCodec {
     private fun readNullableLong(reader: JsonReader): Long? {
         return when (reader.peek()) {
             JsonReader.Token.NUMBER -> reader.nextLong()
+            JsonReader.Token.NULL -> {
+                reader.nextNull<Any>()
+                null
+            }
+            else -> {
+                reader.skipValue()
+                null
+            }
+        }
+    }
+
+    private fun readNullableBoolean(reader: JsonReader): Boolean? {
+        return when (reader.peek()) {
+            JsonReader.Token.BOOLEAN -> reader.nextBoolean()
             JsonReader.Token.NULL -> {
                 reader.nextNull<Any>()
                 null

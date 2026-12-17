@@ -34,6 +34,7 @@ internal val TIMETABLE_TIME_COLUMN_WIDTH = 50.dp
 @Composable
 internal fun TimetableHeaderRow(
     todayWeekday: Int?,
+    dayCount: Int,
     isTimeColumnCollapsed: Boolean,
     timeColumnWidth: Dp,
     borderColor: Color,
@@ -128,7 +129,12 @@ internal fun TimetableHeaderRow(
             }
         }
 
-        TimetableLogic.WEEKDAY_SHORT_LABELS.forEachIndexed { index, label ->
+        val dayLabels = if (dayCount >= TimetableLogic.MAX_DAY_COUNT) {
+            TimetableLogic.ALL_DAY_SINGLE_CHAR_LABELS
+        } else {
+            TimetableLogic.WEEKDAY_SHORT_LABELS
+        }
+        dayLabels.forEachIndexed { index, label ->
             val dayOfWeek = index + 1
             VerticalDivider(thickness = 0.6.dp, color = borderColor)
             HeaderCell(
@@ -281,8 +287,8 @@ internal fun TimetablePeriodRow(
             }
         }
 
-        // 第 3～7 欄：星期一～星期五
-        for (dayOfWeek in 1..TimetableLogic.DAY_COUNT) {
+        // 第 3 欄起：星期一～星期五（開啟週末時延伸至星期日）
+        for (dayOfWeek in 1..timetableState.dayCount) {
             VerticalDivider(thickness = 0.6.dp, color = borderColor)
             val course = timetableState.getCourse(period.index, dayOfWeek)
             val isTodayColumn = todayWeekday == dayOfWeek

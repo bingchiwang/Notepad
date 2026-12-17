@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -131,11 +132,14 @@ fun AppSettingsDialog(
         mutableStateOf(ReminderScheduler.canScheduleExactAlarms(context))
     }
 
-    // 預設所有分類皆為收合狀態（null），使用者點擊任一分類後才展開設定內容
-    var expandedCategory by remember { mutableStateOf<SettingsCategory?>(null) }
+    // 預設所有分類皆為收合狀態（null），使用者點擊任一分類後才展開設定內容（旋轉／重建保留）
+    var expandedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    val expandedCategory = expandedCategoryName?.let { name ->
+        SettingsCategory.entries.firstOrNull { it.name == name }
+    }
 
     fun toggleCategory(category: SettingsCategory) {
-        expandedCategory = if (expandedCategory == category) null else category
+        expandedCategoryName = if (expandedCategory == category) null else category.name
     }
 
     // 自訂 Hex 色碼輸入狀態

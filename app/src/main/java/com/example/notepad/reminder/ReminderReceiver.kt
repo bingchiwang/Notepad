@@ -8,6 +8,9 @@ import android.content.Intent
 import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import com.example.notepad.data.local.AppDatabase
+import com.example.notepad.data.local.entity.ReminderRecurrenceLogic
+import com.example.notepad.data.local.entity.ReminderRecurrenceType
+import com.example.notepad.data.local.entity.SyncStatus
 import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.data.preferences.NotificationPreferences
 import com.example.notepad.data.preferences.QuietHoursBehavior
@@ -92,8 +95,29 @@ class ReminderReceiver : BroadcastReceiver() {
                     )
                 }
 
-                // 標記資料庫狀態為已處理並同步刷新今日行程小工具
-                if (reminderId > 0) {
+                // 標記資料庫狀態：若為重複提醒則自動推進至下一次觸發時刻並重新排程，否則標記已觸發
+                if (storedReminder != null && storedReminder.recurrenceType != ReminderRecurrenceType.NONE) {
+                    val nextTrigger = ReminderRecurrenceLogic.computeNextTriggerAt(
+                        reminder = storedReminder,
+                        afterMillis = maxOf(storedReminder.triggerAt, now)
+                    )
+                    if (nextTrigger != null) {
+                        val nextReminder = storedReminder.copy(
+                            triggerAt = nextTrigger,
+                            isFired = false,
+                            updatedAt = now,
+                            syncStatus = SyncStatus.PENDING_UPLOAD
+                        )
+                        db.reminderDao().updateReminder(nextReminder)
+                        ReminderScheduler.scheduleReminder(
+                            context = appContext,
+                            reminder = nextReminder,
+                            notificationsEnabled = settings.notificationsEnabled
+                        )
+                    } else if (reminderId > 0) {
+                        db.reminderDao().markAsFired(reminderId, now)
+                    }
+                } else if (reminderId > 0) {
                     db.reminderDao().markAsFired(reminderId, now)
                 }
                 TodayScheduleWidgetUpdater.notifyDataChanged(appContext)

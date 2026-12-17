@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +37,7 @@ import com.example.notepad.calendar.LunarCalendarFacade
 import com.example.notepad.data.local.entity.Note
 import com.example.notepad.data.local.entity.RecurringTaskLogic
 import com.example.notepad.data.local.entity.Reminder
+import com.example.notepad.data.local.entity.ReminderRecurrenceLogic
 import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.data.preferences.PersonalizationSettings
 import com.example.notepad.data.repository.NoteRepository
@@ -95,9 +97,9 @@ fun CalendarScreen(
     val todayMonth = todayCal.get(Calendar.MONTH) + 1
     val todayDay = todayCal.get(Calendar.DAY_OF_MONTH)
 
-    var currentYear by remember { mutableIntStateOf(todayYear) }
-    var currentMonth by remember { mutableIntStateOf(todayMonth) }
-    var selectedDay by remember { mutableIntStateOf(todayDay) }
+    var currentYear by rememberSaveable { mutableIntStateOf(todayYear) }
+    var currentMonth by rememberSaveable { mutableIntStateOf(todayMonth) }
+    var selectedDay by rememberSaveable { mutableIntStateOf(todayDay) }
 
     var showAddTaskDialog by remember { mutableStateOf(false) }
     var showAddReminderDialog by remember { mutableStateOf(false) }
@@ -739,6 +741,10 @@ fun CalendarScreen(
             items(selectedDayReminders, key = { it.id }) { reminder ->
                 val timeStr = DateFormatter.formatTime(reminder.triggerAt)
 
+                val reminderRecurrence = remember(reminder) {
+                    ReminderRecurrenceLogic.formatRuleLabel(reminder, calendarFacade::getLunarDate)
+                        .takeIf { it.isNotEmpty() }
+                }
                 ReminderCard(
                     title = reminder.title,
                     message = reminder.message,
@@ -746,6 +752,7 @@ fun CalendarScreen(
                     tag = reminder.tag,
                     tagColor = Color(reminder.color),
                     isFired = reminder.isFired,
+                    recurrenceText = reminderRecurrence,
                     onSnooze = { option ->
                         coroutineScope.launch {
                             try {

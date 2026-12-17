@@ -4,6 +4,7 @@ import androidx.room.TypeConverter
 import com.example.notepad.data.local.entity.NoteAttachmentLogic
 import com.example.notepad.data.local.entity.Priority
 import com.example.notepad.data.local.entity.RecurrenceType
+import com.example.notepad.data.local.entity.ReminderRecurrenceType
 import com.example.notepad.data.local.entity.Subtask
 import com.example.notepad.data.local.entity.SubtaskCodec
 import com.example.notepad.data.local.entity.SyncEntityType
@@ -64,6 +65,22 @@ class DatabaseConverters {
     @TypeConverter
     fun toRecurrenceType(code: Int): RecurrenceType {
         return RecurrenceType.fromCode(code)
+    }
+
+    /**
+     * 將獨立提醒重複週期列舉轉為資料庫整數欄位
+     */
+    @TypeConverter
+    fun fromReminderRecurrenceType(type: ReminderRecurrenceType): Int {
+        return type.code
+    }
+
+    /**
+     * 將資料庫整數值還原為獨立提醒重複週期列舉
+     */
+    @TypeConverter
+    fun toReminderRecurrenceType(code: Int): ReminderRecurrenceType {
+        return ReminderRecurrenceType.fromCode(code)
     }
 
     /**

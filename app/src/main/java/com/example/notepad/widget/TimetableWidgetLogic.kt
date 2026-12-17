@@ -85,7 +85,9 @@ data class ResolvedTimetableWidgetState(
     val dayHeaderText: String,
     val weekRows: List<TimetableWidgetGridRow>,
     val dayItems: List<TimetableWidgetDayItem>,
-    val dayEmptyMessage: String
+    val dayEmptyMessage: String,
+    val includeWeekend: Boolean = false,
+    val dayCount: Int = TimetableLogic.DAY_COUNT
 )
 
 /**
@@ -103,21 +105,28 @@ object TimetableWidgetLogic {
         state: TimetableState,
         mode: TimetableWidgetMode = TimetableWidgetMode.WEEK,
         selectedDayOverride: Int? = null,
-        todayWeekday: Int? = TimetableLogic.currentWeekdayIndex()
+        todayWeekday: Int? = TimetableLogic.currentWeekdayIndex(includeWeekend = state.includeWeekend)
     ): ResolvedTimetableWidgetState {
         val periods = TimetableLogic.normalizePeriods(state.periods)
         val periodCount = periods.size
+        val includeWeekend = state.includeWeekend
+        val dayCount = state.dayCount
         val validCourses = state.courses.filterValues { course ->
-            TimetableLogic.isValidCoordinate(course.periodIndex, course.dayOfWeek, periodCount)
+            TimetableLogic.isValidCoordinate(
+                course.periodIndex,
+                course.dayOfWeek,
+                periodCount,
+                includeWeekend = includeWeekend
+            )
         }
 
-        val resolvedDay = (selectedDayOverride ?: todayWeekday ?: 1).coerceIn(1, TimetableLogic.DAY_COUNT)
+        val resolvedDay = (selectedDayOverride ?: todayWeekday ?: 1).coerceIn(1, dayCount)
         val isViewingActualToday = todayWeekday != null && resolvedDay == todayWeekday
 
         val weekRows = periods.map { period ->
             val (startLine, endLine) = TimetableLogic.formatTimeDisplayLines(period.timeLabel)
             val timeDisplay = if (endLine != null) "$startLine\n$endLine" else startLine
-            val cells = (1..TimetableLogic.DAY_COUNT).map { day ->
+            val cells = (1..dayCount).map { day ->
                 validCourses[TimetableLogic.cellKey(period.index, day)]?.let { course ->
                     val borderInt = course.color.toInt()
                     val textInt = bestOnColorInt(borderInt)
@@ -195,17 +204,23 @@ object TimetableWidgetLogic {
             dayHeaderText = dayHeaderText,
             weekRows = weekRows,
             dayItems = dayItems,
-            dayEmptyMessage = dayEmptyMessage
+            dayEmptyMessage = dayEmptyMessage,
+            includeWeekend = includeWeekend,
+            dayCount = dayCount
         )
     }
 
     /**
-     * 在星期一（1）至星期五（5）之間循環切換日期
+     * 在星期一（1）至 [dayCount]（5 = 週五、7 = 週日）之間循環切換日期
      */
-    fun shiftWeekday(currentDay: Int, delta: Int): Int {
-        val zeroBased = (currentDay - 1).coerceIn(0, TimetableLogic.DAY_COUNT - 1)
-        val shifted = ((zeroBased + delta) % TimetableLogic.DAY_COUNT + TimetableLogic.DAY_COUNT) %
+    fun shiftWeekday(currentDay: Int, delta: Int, dayCount: Int = TimetableLogic.DAY_COUNT): Int {
+        val safeDayCount = if (dayCount >= TimetableLogic.MAX_DAY_COUNT) {
+            TimetableLogic.MAX_DAY_COUNT
+        } else {
             TimetableLogic.DAY_COUNT
+        }
+        val zeroBased = (currentDay - 1).coerceIn(0, safeDayCount - 1)
+        val shifted = ((zeroBased + delta) % safeDayCount + safeDayCount) % safeDayCount
         return shifted + 1
     }
 

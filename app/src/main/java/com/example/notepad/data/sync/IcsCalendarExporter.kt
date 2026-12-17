@@ -57,7 +57,9 @@ object IcsCalendarExporter {
         2 to "TU",
         3 to "WE",
         4 to "TH",
-        5 to "FR"
+        5 to "FR",
+        6 to "SA",
+        7 to "SU"
     )
 
     private val CALENDAR_DAY_MAP = mapOf(
@@ -65,7 +67,9 @@ object IcsCalendarExporter {
         2 to Calendar.TUESDAY,
         3 to Calendar.WEDNESDAY,
         4 to Calendar.THURSDAY,
-        5 to Calendar.FRIDAY
+        5 to Calendar.FRIDAY,
+        6 to Calendar.SATURDAY,
+        7 to Calendar.SUNDAY
     )
 
     /**
@@ -95,8 +99,9 @@ object IcsCalendarExporter {
     internal fun mergeContiguousCourses(semester: TimetableSemester): List<MergedTimetableBlock> {
         if (semester.courses.isEmpty() || semester.periods.isEmpty()) return emptyList()
         val result = mutableListOf<MergedTimetableBlock>()
+        val maxDay = semester.dayCount
         val coursesByDay = semester.courses.values
-            .filter { it.dayOfWeek in 1..5 && it.courseName.isNotBlank() }
+            .filter { it.dayOfWeek in 1..maxDay && it.courseName.isNotBlank() }
             .groupBy { it.dayOfWeek }
 
         for (day in coursesByDay.keys.sorted()) {

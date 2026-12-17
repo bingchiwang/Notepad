@@ -23,9 +23,11 @@ import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -614,6 +616,7 @@ fun ReminderCard(
     tagColor: Color,
     isFired: Boolean,
     modifier: Modifier = Modifier,
+    recurrenceText: String? = null,
     onSnooze: ((SnoozeOption) -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null
@@ -744,13 +747,39 @@ fun ReminderCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "⏰ 預定提醒：$triggerTimeText",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (isFired) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "⏰ 預定提醒：$triggerTimeText",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isFired) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (!recurrenceText.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                text = recurrenceText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
 
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = if (isFired) "已送達通知" else "等待提醒",
                     style = MaterialTheme.typography.labelSmall,
@@ -759,6 +788,107 @@ fun ReminderCard(
                 )
             }
         }
+    }
+}
+
+private data class SwipeVisual(
+    val bgColor: Color,
+    val fgColor: Color,
+    val icon: ImageVector,
+    val label: String,
+    val alignment: Alignment
+)
+
+/**
+ * 列表卡片共用左右滑動快捷手勢容器（DRY）：
+ * 觸發動作後自動回彈至 [SwipeToDismissBoxValue.Settled]，確保刪除操作仍經由 `ConfirmDeleteDialog` 二次確認。
+ */
+@Composable
+fun SwipeActionContainer(
+    startToEndLabel: String,
+    startToEndIcon: ImageVector,
+    startToEndContainerColor: Color,
+    startToEndContentColor: Color,
+    endToStartLabel: String,
+    endToStartIcon: ImageVector,
+    endToStartContainerColor: Color,
+    endToStartContentColor: Color,
+    onStartToEnd: () -> Unit,
+    onEndToStart: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    val latestStartToEnd by rememberUpdatedState(onStartToEnd)
+    val latestEndToStart by rememberUpdatedState(onEndToStart)
+    val dismissState = rememberSwipeToDismissBoxState()
+
+    LaunchedEffect(dismissState.currentValue) {
+        when (dismissState.currentValue) {
+            SwipeToDismissBoxValue.StartToEnd -> {
+                latestStartToEnd()
+                dismissState.reset()
+            }
+            SwipeToDismissBoxValue.EndToStart -> {
+                latestEndToStart()
+                dismissState.reset()
+            }
+            SwipeToDismissBoxValue.Settled -> Unit
+        }
+    }
+
+    SwipeToDismissBox(
+        state = dismissState,
+        modifier = modifier,
+        enableDismissFromStartToEnd = enabled,
+        enableDismissFromEndToStart = enabled,
+        backgroundContent = {
+            val visual = when (dismissState.dismissDirection) {
+                SwipeToDismissBoxValue.StartToEnd -> SwipeVisual(
+                    bgColor = startToEndContainerColor,
+                    fgColor = startToEndContentColor,
+                    icon = startToEndIcon,
+                    label = startToEndLabel,
+                    alignment = Alignment.CenterStart
+                )
+                SwipeToDismissBoxValue.EndToStart -> SwipeVisual(
+                    bgColor = endToStartContainerColor,
+                    fgColor = endToStartContentColor,
+                    icon = endToStartIcon,
+                    label = endToStartLabel,
+                    alignment = Alignment.CenterEnd
+                )
+                SwipeToDismissBoxValue.Settled -> return@SwipeToDismissBox
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(visual.bgColor)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = visual.alignment
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = visual.icon,
+                        contentDescription = visual.label,
+                        tint = visual.fgColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = visual.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = visual.fgColor
+                    )
+                }
+            }
+        }
+    ) {
+        content()
     }
 }
 

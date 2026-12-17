@@ -1,5 +1,6 @@
 package com.example.notepad.ui.screens
 
+import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -10,10 +11,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
@@ -35,10 +39,13 @@ import com.example.notepad.data.local.entity.TimetablePeriod
 import com.example.notepad.data.local.entity.TimetableSemester
 import com.example.notepad.data.local.entity.TimetableSlot
 import com.example.notepad.data.local.entity.TimetableState
+import com.example.notepad.data.sync.IcsCalendarExporter
 import com.example.notepad.ui.components.AppButtonThemeDefaults
 import com.example.notepad.ui.components.ColorPickerRow
+import com.example.notepad.ui.components.DateFormatter
 import com.example.notepad.ui.components.showFeedback
 import com.example.notepad.ui.theme.ColorContrastUtils
+import java.util.Calendar
 import java.util.Locale
 
 /**
@@ -667,18 +674,25 @@ internal fun EditTimetableCourseDialog(
                             )
                         }
 
-                        // 週一～週五切換列（顯示各日已選節數）
+                        // 星期切換列（5 天或含週末 7 天，顯示各日已選節數）
+                        val visibleDayCount = timetableState.dayCount
+                        val useCompactLabels = visibleDayCount >= TimetableLogic.MAX_DAY_COUNT
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(if (useCompactLabels) 3.dp else 4.dp)
                         ) {
-                            for (day in 1..TimetableLogic.DAY_COUNT) {
+                            for (day in 1..visibleDayCount) {
                                 val isCurrentDay = activeDay == day
                                 val daySelectedCount = selectedSlots.count { it.dayOfWeek == day }
-                                val dayLabel = if (daySelectedCount > 0) {
-                                    "${TimetableLogic.WEEKDAY_SINGLE_CHAR_LABELS[day - 1]}($daySelectedCount)"
-                                } else {
-                                    TimetableLogic.WEEKDAY_SHORT_LABELS[day - 1]
+                                val dayLabel = when {
+                                    daySelectedCount > 0 && useCompactLabels ->
+                                        "${TimetableLogic.ALL_DAY_SINGLE_CHAR_LABELS[day - 1]}$daySelectedCount"
+                                    daySelectedCount > 0 ->
+                                        "${TimetableLogic.ALL_DAY_SINGLE_CHAR_LABELS[day - 1]}($daySelectedCount)"
+                                    useCompactLabels ->
+                                        TimetableLogic.ALL_DAY_SINGLE_CHAR_LABELS[day - 1]
+                                    else ->
+                                        TimetableLogic.ALL_DAY_SHORT_LABELS[day - 1]
                                 }
 
                                 Surface(
@@ -993,6 +1007,203 @@ internal fun EditTimetableCourseDialog(
                         ) {
                             Text(if (selectedSlots.size > 1) "儲存 (${selectedSlots.size}節)" else "儲存")
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 匯出 `.ics` 課表前之起始日（開學日）與重複週數（1..52）自訂對話框
+ */
+@Composable
+internal fun ExportTimetableIcsDialog(
+    semester: TimetableSemester,
+    eventCount: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (startDateMillis: Long, weekCount: Int) -> Unit
+) {
+    val context = LocalContext.current
+    val todayMillis = remember {
+        Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+    val nextMondayMillis = remember(todayMillis) {
+        Calendar.getInstance().apply {
+            timeInMillis = todayMillis
+            do {
+                add(Calendar.DAY_OF_YEAR, 1)
+            } while (get(Calendar.DAY_OF_WEEK) != Calendar.MONDAY)
+        }.timeInMillis
+    }
+
+    var startDateMillis by remember(semester.id) { mutableLongStateOf(todayMillis) }
+    var weekCount by remember(semester.id) { mutableIntStateOf(IcsCalendarExporter.DEFAULT_WEEK_COUNT) }
+    val endDateMillis = remember(startDateMillis, weekCount) {
+        Calendar.getInstance().apply {
+            timeInMillis = startDateMillis
+            add(Calendar.DAY_OF_YEAR, (weekCount * 7) - 1)
+        }.timeInMillis
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(18.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "匯出課表 (.ics)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "學期「${semester.name}」將匯出 $eventCount 筆每週行程（同日連堂已自動合併，各課會對齊至起始日當天或之後的首個對應星期）。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text(
+                    text = "起始日（開學基準日）",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = startDateMillis == todayMillis,
+                        onClick = { startDateMillis = todayMillis },
+                        label = { Text("今天", style = MaterialTheme.typography.labelSmall) }
+                    )
+                    FilterChip(
+                        selected = startDateMillis == nextMondayMillis,
+                        onClick = { startDateMillis = nextMondayMillis },
+                        label = { Text("下週一", style = MaterialTheme.typography.labelSmall) }
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val cal = Calendar.getInstance().apply { timeInMillis = startDateMillis }
+                            DatePickerDialog(
+                                context,
+                                { _, y, m, d ->
+                                    startDateMillis = Calendar.getInstance().apply {
+                                        clear()
+                                        set(y, m, d)
+                                    }.timeInMillis
+                                },
+                                cal.get(Calendar.YEAR),
+                                cal.get(Calendar.MONTH),
+                                cal.get(Calendar.DAY_OF_MONTH)
+                            ).show()
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarMonth,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = DateFormatter.formatDate(startDateMillis),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Text(
+                    text = "重複週數（${IcsCalendarExporter.MIN_WEEK_COUNT}～${IcsCalendarExporter.MAX_WEEK_COUNT} 週）",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(8, 16, 18, 20).forEach { preset ->
+                        FilterChip(
+                            selected = weekCount == preset,
+                            onClick = { weekCount = preset },
+                            label = {
+                                Text(
+                                    text = "${preset}週",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = TextAlign.Center
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedIconButton(
+                        onClick = {
+                            weekCount = (weekCount - 1).coerceAtLeast(IcsCalendarExporter.MIN_WEEK_COUNT)
+                        },
+                        enabled = weekCount > IcsCalendarExporter.MIN_WEEK_COUNT,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(Icons.Default.Remove, contentDescription = "減少一週", modifier = Modifier.size(16.dp))
+                    }
+                    Text(
+                        text = "$weekCount 週",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    OutlinedIconButton(
+                        onClick = {
+                            weekCount = (weekCount + 1).coerceAtMost(IcsCalendarExporter.MAX_WEEK_COUNT)
+                        },
+                        enabled = weekCount < IcsCalendarExporter.MAX_WEEK_COUNT,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "增加一週", modifier = Modifier.size(16.dp))
+                    }
+                }
+
+                Text(
+                    text = "預估涵蓋：${DateFormatter.formatDate(startDateMillis)} ～ ${DateFormatter.formatDate(endDateMillis)}（共 $weekCount 週）",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("取消")
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Button(
+                        onClick = { onConfirm(startDateMillis, weekCount) },
+                        colors = AppButtonThemeDefaults.filledColors(),
+                        border = AppButtonThemeDefaults.filledBorder()
+                    ) {
+                        Text("選擇儲存位置")
                     }
                 }
             }
