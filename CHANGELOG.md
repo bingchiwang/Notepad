@@ -4,6 +4,14 @@
 
 ---
 
+## [1.37.1] - 2026-12-20
+### 新增與優化 (Added / Improved)
+- **待辦截止日期選擇彈窗改採「確定」鍵確認套用（`ToDoDatePickerDialog`）**：
+  - 修改 [ItemDatePickerComponents.kt](app/src/main/java/com/example/notepad/ui/components/ItemDatePickerComponents.kt)：點選月曆日期格、按下「選今天」或「清除日期」時先更新暫存選取狀態（`rememberSaveable` 旋轉保留）並即時於頂部預覽，不再於點選當下直接關閉彈窗；須按下底部「確定」按鈕才套用並關閉，按「取消」或點外部則保留原設定不變（無既有日期且尚未挑選日期時停用「確定」鈕）。同步套用 `AppRadii.dialog`（`24.dp`）圓角與 `surfaceContainerHigh` 底色。
+  - [app/build.gradle.kts](app/build.gradle.kts) 升版至 `versionName = "1.37.1"`（`versionCode = 13701`）；全專案 `37` 個測試套件、`184` 項單元測試全數通過，`0` Kotlin 編譯警告，`0` Lint 錯誤（`.kt` 檔 `0` 筆警告），`compileDebugAndroidTestKotlin` 通過。
+
+---
+
 ## [1.37.0] - 2026-12-20
 ### 新增與優化 (Added / Improved)
 - **DayFlow 暖紙設計系統與 5 套整套主題配色（`Color.kt` / `Shapes.kt` / `Type.kt` / `Theme.kt` / `ThemePreferences` / `SyncDocumentMapper`）**：

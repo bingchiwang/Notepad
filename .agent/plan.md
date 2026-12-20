@@ -621,6 +621,15 @@
   - 5 套深淺主題皆達 WCAG AA 對比度，頂部／底部導覽、記事雙欄網格、核心卡片微動效與 `ModalBottomSheet` 彈窗完整運作且向下相容舊資料
   - `./gradlew build compileDebugAndroidTestKotlin`（184 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_57_ToDoDatePickerConfirmButton: 調整待辦截止日期月曆彈窗，須按下「確定」鍵確認套用（`v1.37.1`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 於 `ItemDatePickerComponents.kt` 之 `ToDoDatePickerDialog` 加入 `rememberSaveable` 暫存選取狀態 `pendingDateMillis`；點選日期格、「選今天」或「清除日期」僅更新暫存與頂部日期預覽，底部新增「取消」／「確定」操作列（未選取且原無日期時停用「確定」），並對齊 `24.dp` 圓角與 `surfaceContainerHigh` 底色。
+  - `app/build.gradle.kts` 升版 `1.37.1`（`13701`）；完整驗證 `37` 套件 / `184` 項單元測試、0 Kotlin 編譯警告、0 Lint 錯誤（`.kt` 檔 0 筆）與 `compileDebugAndroidTestKotlin`。
+- **驗收標準 (Acceptance Criteria):**
+  - 點選日期不會誤觸關閉彈窗，按下「確定」才套用選取／清除結果，按「取消」不異動原日期
+  - `./gradlew build compileDebugAndroidTestKotlin`（184 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

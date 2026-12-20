@@ -6,7 +6,7 @@
 - **開發語言與框架**：Kotlin 2.2.10、Jetpack Compose（Material Design 3）、Jetpack Navigation 3、Compose Material Adaptive
 - **SDK 支援範圍**：`minSdk = 31`（Android 12）、`compileSdk = 37`、`targetSdk = 37`
 - **架構設計模式**：輕量手動 DI 容器（`DayFlowApplication` / `AppContainer`）+ Facade Pattern（`LunarCalendarFacade`）+ Repository Pattern（`TaskRepository`、`NoteRepository`）+ DataStore Preferences + Offline-First Google Drive Cloud Sync（`CloudSyncManager` / `GoogleDriveRemoteDataSource`）
-- **目前應用版本**：`versionName = "1.37.0"`（`versionCode = 13700`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 9`
+- **目前應用版本**：`versionName = "1.37.1"`（`versionCode = 13701`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 9`
 
 ---
 
@@ -68,7 +68,7 @@
   - 強制檢核任務名稱不可為空白（UI 行內錯誤提示 + `TaskRepository.requireValidTitle` 前置防禦）。
   - 優先級分為 **高（`HIGH`, level=3）**、**中（`MEDIUM`, level=2）**、**低（`LOW`, level=1）**，提供選取器與高對比色彩徽章（`PrioritySelectorRow` / `PriorityBadge`），列表預設依未完成、高優先級與到期日排序。
   - 進行中（`activeToDos`）與已完成（`completedToDos`）清單明確隔離，已完成任務不會繼續顯示於未完成列表；並透過 `ToDoFilterAndSortLogic` 支援頁內空白多關鍵字搜尋（標題／描述／標籤／子任務標題）、標籤篩選（依使用次數與名稱排序）與排序切換（優先級／到期日／建立時間，未設到期日與已完成置後），條件皆以 `rememberSaveable` 保留並提供無結果一鍵清除篩選。
-  - `ToDo.dueDate`（截止日期）與 `Reminder.triggerAt`（通知排程）分離管理，新增與編輯待辦共用 `ToDoDueDateSection`（`ToDoDueDateLogic`）與獨立 `ToDoDatePickerDialog`：提供含中文星期與相對倒數／逾期狀態之可點擊日期摘要卡（附一鍵清除）、自動去重之快捷日期標籤列（今天／明天／後天／本週六／下週一／7 天後／自訂日期，正確高亮並支援再點取消），以及瀏覽月份與已選日期分離之寬敞月曆彈窗（支援左右滑動換月、點擊年月展開 3×4 月份／年份跳轉、點選日期立即套用）；另可透過 `linkedToDoId` 綁定提醒，於 `TaskDetailScreen` 內直接新增、編輯或經二次確認刪除關聯提醒。
+  - `ToDo.dueDate`（截止日期）與 `Reminder.triggerAt`（通知排程）分離管理，新增與編輯待辦共用 `ToDoDueDateSection`（`ToDoDueDateLogic`）與獨立 `ToDoDatePickerDialog`：提供含中文星期與相對倒數／逾期狀態之可點擊日期摘要卡（附一鍵清除）、自動去重之快捷日期標籤列（今天／明天／後天／本週六／下週一／7 天後／自訂日期，正確高亮並支援再點取消），以及瀏覽月份與已選日期分離之寬敞月曆彈窗（支援左右滑動換月、點擊年月展開 3×4 月份／年份跳轉、點選日期或「選今天／清除日期」即時更新暫存預覽並須按下「確定」鍵才套用，旋轉保留暫存狀態）；另可透過 `linkedToDoId` 綁定提醒，於 `TaskDetailScreen` 內直接新增、編輯或經二次確認刪除關聯提醒。
   - 次日到期且未完成之任務同步於清單與月曆觸發橘紅呼吸虛線外框與跳動「`⚠️ 明日到期！`」徽章。
 - **任務拆解能力（Subtasks）**：
   - 支援於新增／編輯待辦對話框（`SubtasksEditorSection`）與任務詳情頁（`TaskDetailScreen`）新增、勾選、上下調整順序與移除子任務步驟，並透過 R8 安全的 `SubtaskCodec` 持久化及跨裝置雲端同步。

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.notepad.data.local.entity.DueDateRelativeSeverity
 import com.example.notepad.data.local.entity.ToDoDueDateLogic
+import com.example.notepad.ui.theme.AppRadii
 import com.example.notepad.ui.theme.CalendarThemeResolver
 import com.example.notepad.ui.theme.LocalPersonalizationSettings
 import java.util.Calendar
@@ -624,7 +626,7 @@ internal fun ToDoDueDateSection(
  *
  * - 瀏覽月份與已選日期狀態分離（切換上下月不會誤改原已選日期）
  * - 支援左右滑動換月、點擊「YYYY年 M月」展開 3×4 月份與年份快速跳轉
- * - 沿用使用者個人化 `CalendarStyle` 與高對比配色，點選日期格立即套用並關閉
+ * - 沿用使用者個人化 `CalendarStyle` 與高對比配色；點選日期格先更新暫存選取並即時預覽，須按下「確定」鍵才確認套用
  */
 @Composable
 private fun ToDoDatePickerDialog(
@@ -642,9 +644,12 @@ private fun ToDoDatePickerDialog(
             timeInMillis = selectedDateMillis ?: todayMillis
         }
     }
-    var viewYear by remember(selectedDateMillis) { mutableIntStateOf(initialViewCal.get(Calendar.YEAR)) }
-    var viewMonth by remember(selectedDateMillis) { mutableIntStateOf(initialViewCal.get(Calendar.MONTH) + 1) }
-    var isPickingYearMonth by remember { mutableStateOf(false) }
+    var pendingDateMillis by rememberSaveable(selectedDateMillis) {
+        mutableStateOf(selectedDateMillis?.let { ToDoDueDateLogic.normalizeToMidnight(it) })
+    }
+    var viewYear by rememberSaveable(selectedDateMillis) { mutableIntStateOf(initialViewCal.get(Calendar.YEAR)) }
+    var viewMonth by rememberSaveable(selectedDateMillis) { mutableIntStateOf(initialViewCal.get(Calendar.MONTH) + 1) }
+    var isPickingYearMonth by rememberSaveable { mutableStateOf(false) }
 
     val shiftMonth by rememberUpdatedState<(Int) -> Unit> { delta ->
         val (nextYear, nextMonth) = ToDoDueDateLogic.shiftYearMonth(viewYear, viewMonth, delta)
@@ -654,11 +659,15 @@ private fun ToDoDatePickerDialog(
     val swipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
     var accumulatedDragX by remember { mutableFloatStateOf(0f) }
     var hasSwipedInGesture by remember { mutableStateOf(false) }
+    val canConfirm = pendingDateMillis != null || selectedDateMillis != null
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp)
+            shape = RoundedCornerShape(AppRadii.dialog),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            )
         ) {
             Column(
                 modifier = Modifier
@@ -666,7 +675,7 @@ private fun ToDoDatePickerDialog(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // 頂部標題與目前選取日期摘要
+                // 頂部標題與目前暫存選取日期摘要
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -679,7 +688,7 @@ private fun ToDoDatePickerDialog(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = selectedDateMillis?.let {
+                            text = pendingDateMillis?.let {
                                 ToDoDueDateLogic.formatDueDateWithWeekday(it)
                             } ?: "尚未設定到期日",
                             style = MaterialTheme.typography.labelMedium,
@@ -858,12 +867,14 @@ private fun ToDoDatePickerDialog(
                         }
                     }
                 } else {
-                    // 寬敞 7 欄月曆網格（支援左右滑動換月，點選日期立即套用）
+                    // 寬敞 7 欄月曆網格（支援左右滑動換月，點選日期先更新暫存並須按「確定」套用）
                     MonthCalendarGrid(
                         viewYear = viewYear,
                         viewMonth = viewMonth,
-                        selectedDatesMillis = selectedDateMillis?.let { setOf(it) } ?: emptySet(),
-                        onDateToggled = { clickedMillis -> onDateSelected(clickedMillis) },
+                        selectedDatesMillis = pendingDateMillis?.let { setOf(it) } ?: emptySet(),
+                        onDateToggled = { clickedMillis ->
+                            pendingDateMillis = ToDoDueDateLogic.normalizeToMidnight(clickedMillis)
+                        },
                         cellHeight = 40.dp,
                         modifier = Modifier.pointerInput(Unit) {
                             detectHorizontalDragGestures(
@@ -890,7 +901,7 @@ private fun ToDoDatePickerDialog(
                         }
                     )
                     Text(
-                        text = "點選日期立即套用 · 左右滑動可切換月份",
+                        text = "左右滑動可切換月份 · 選好後按「確定」套用",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline,
                         textAlign = TextAlign.Center,
@@ -898,31 +909,58 @@ private fun ToDoDatePickerDialog(
                     )
                 }
 
-                // 底部快捷動作列
+                // 快捷選取列（僅更新暫存選取，仍須按下「確定」套用）
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (selectedDateMillis != null) {
+                    TextButton(
+                        onClick = {
+                            pendingDateMillis = todayMillis
+                            viewYear = todayYear
+                            viewMonth = todayMonth
+                            isPickingYearMonth = false
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text("選今天")
+                    }
+                    if (pendingDateMillis != null) {
                         TextButton(
-                            onClick = { onDateSelected(null) },
+                            onClick = { pendingDateMillis = null },
                             colors = ButtonDefaults.textButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
-                            )
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text("清除日期")
                         }
-                    } else {
-                        Spacer(modifier = Modifier.width(1.dp))
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { onDateSelected(todayMillis) }) {
-                            Text("選今天")
-                        }
-                        TextButton(onClick = onDismiss) {
-                            Text("取消")
-                        }
+                }
+
+                HorizontalDivider(
+                    thickness = 0.8.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                )
+
+                // 底部確認列：取消 / 確定
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("取消")
+                    }
+                    Button(
+                        onClick = { onDateSelected(pendingDateMillis) },
+                        enabled = canConfirm,
+                        shape = RoundedCornerShape(AppRadii.control),
+                        colors = AppButtonThemeDefaults.filledColors(),
+                        border = AppButtonThemeDefaults.filledBorder()
+                    ) {
+                        Text("確定")
                     }
                 }
             }
