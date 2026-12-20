@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 課表桌面小工具課程卡片內底（6dp 圓角表面底色，對齊 App 內 TimetableCourseCell） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/widget_surface" />
+    <corners android:radius="6dp" />
+</shape>

@@ -148,7 +148,7 @@ class WidgetLayoutRemoteViewsContractTest {
     }
 
     @Test
-    fun `課表桌面小工具與預覽維持完整方格格線與直角方格樣式契約`() {
+    fun `課表桌面小工具與預覽對齊App內課表圓角外框與縱橫方格及圓角課程卡契約`() {
         val resDir = locateResDir()
         val layoutDir = File(resDir, "layout")
         val drawableDir = File(resDir, "drawable")
@@ -170,13 +170,24 @@ class WidgetLayoutRemoteViewsContractTest {
             "widget_timetable.xml" to mainLayout,
             "widget_preview_layout_timetable.xml" to previewLayout
         ).forEach { (name, xml) ->
-            assertTrue("$name 應包含方格表外框 widget_timetable_grid_frame_bg", "@drawable/widget_timetable_grid_frame_bg" in xml)
+            assertTrue("$name 應包含圓角外框 widget_timetable_grid_frame_bg", "@drawable/widget_timetable_grid_frame_bg" in xml)
             assertTrue("$name 應包含橫向格線 widget_timetable_grid_hdivider", "@drawable/widget_timetable_grid_hdivider" in xml)
+            assertTrue("$name 表頭第 1 欄應對齊 App 顯示「節數」", "android:text=\"節數\"" in xml)
+            assertTrue("$name 表頭 5 天模式應對齊 App 顯示「週一」", "android:text=\"週一\"" in xml)
         }
 
+        assertTrue("單節列應套用節數淡底色", "@color/widget_timetable_period_bg" in rowLayout)
+        assertTrue("單節列應套用時間淡底色", "@color/widget_timetable_time_bg" in rowLayout)
+        assertTrue("單節列應使用圓角課程卡內底", "@drawable/widget_timetable_cell_surface_bg" in rowLayout)
+
+        val outerFrameDrawable = File(drawableDir, "widget_timetable_grid_frame_bg.xml").readText()
         val courseCellDrawable = File(drawableDir, "widget_timetable_cell_bg.xml").readText()
+        val courseSurfaceDrawable = File(drawableDir, "widget_timetable_cell_surface_bg.xml").readText()
         val todayEmptyDrawable = File(drawableDir, "widget_timetable_today_empty_bg.xml").readText()
-        assertTrue("課程方格應維持 0dp 直角", "android:radius=\"0dp\"" in courseCellDrawable)
-        assertTrue("今日空方格應維持 0dp 直角", "android:radius=\"0dp\"" in todayEmptyDrawable)
+        assertTrue("課表外框應對齊 App 維持圓角", "android:radius=\"12dp\"" in outerFrameDrawable)
+        assertTrue("課程邊框卡應對齊 App 維持 6dp 圓角", "android:radius=\"6dp\"" in courseCellDrawable)
+        assertTrue("課程邊框卡應維持 2dp 框線", "android:width=\"2dp\"" in courseCellDrawable)
+        assertTrue("課程表面內底應維持 6dp 圓角", "android:radius=\"6dp\"" in courseSurfaceDrawable)
+        assertTrue("今日欄位淡底應填滿整格無圓角留白", "android:radius=\"0dp\"" in todayEmptyDrawable)
     }
 }

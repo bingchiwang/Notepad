@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-192%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-193%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -105,7 +105,7 @@
 - **五維度直覺點擊互動與 `@RemoteView` 擬真選單預覽**：點擊日期格或格內提醒開啟該日記事／待辦／提醒清單、點擊記事進入編輯頁、點擊待辦查看或修改詳情、點擊左右箭頭切換月份、點擊「`+ 新增`」快速選擇建立該日記事或待辦；五大桌面小工具均配備符合 Android `@RemoteView` 白名單規範之擬真即時預覽版面（`previewLayout`）與迷你卡片選單圖示，於「新增小工具」選單即所見即所得。
 
 ### 10. 📊 雙模式每週課表桌面小工具 (`TimetableWidgetProvider` / `TimetableWidgetLogic` / `TimetableWidgetPreferences`)
-- **頂部一鍵雙模式切換**：預設顯示 **整週 N×7 完整方格課表**（外框與縱橫格線完整區分每節與每日空白／排課方格、今日星期直角標註、最多 15 列捲動與 `2dp` 直角彩色邊框課程格），點擊右上按鈕即可切換為 **今日課表清單**（支援週一至週五／日左右切換與週末預覽週一）。
+- **頂部一鍵雙模式切換**：預設顯示 **與 App 內課表一致之整週 N×7 圓角方格課表**（`12dp` 圓角外框與縱橫格線、節數／時間淡底色、表頭「節數｜時間｜週一～週五」、今日淡色標註、最多 15 列捲動與內嵌 `2dp` 留白之 `6dp` 圓角 `2dp` 彩色邊框課程卡），點擊右上按鈕即可切換為 **今日課表清單**（支援週一至週五／日左右切換與週末預覽週一）。
 - **直達課表與即時同步**：點擊標題或任一課程直達 App「課表」分頁；增減列、修改課程、雲端同步或重開機後皆自動即時刷新桌面小工具。
 
 ---
@@ -253,7 +253,7 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **39 個單元測試套件、共 192 項自動化測試案例**（並於 `androidTest` 配置 Room 遷移測試與 `CoreDialogsComposeUiTest`、`TimetableAndNotesComposeUiTest` 兩份 Compose UI 測試），涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與 Markdown 分享、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒與 RFC 5545 `.ics` 匯出、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v9` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算、五大桌面小工具邏輯（含背景透明度換算與 `@RemoteView` 佈局白名單契約）及 `UiTestTags`／大檔拆分架構維護契約：
+本專案包含 **39 個單元測試套件、共 193 項自動化測試案例**（並於 `androidTest` 配置 Room 遷移測試與 `CoreDialogsComposeUiTest`、`TimetableAndNotesComposeUiTest` 兩份 Compose UI 測試），涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與 Markdown 分享、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒與 RFC 5545 `.ics` 匯出、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v9` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算、五大桌面小工具邏輯（含背景透明度換算與 `@RemoteView` 佈局白名單契約）及 `UiTestTags`／大檔拆分架構維護契約：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
@@ -281,7 +281,7 @@ com.example.notepad/
 | `ToDoWidgetLogicTest` | 5 | 待辦小工具未完成過濾、優先級與截止日排序、徽章標籤格式、逾期／今日／明日判別與深度連結解析 |
 | `TodayScheduleWidgetLogicTest` | 5 | 今日行程小工具今日到期待辦、綜合完成進度計算、即將到來提醒排序與格式及深度連結解析 |
 | `CalendarWidgetLogicTest` | 11 | 月曆小工具跨年月份切換、4／5／6 週動態週數與週日標記、四段日期字體大小解析與傳遞、記事／待辦／提醒歸類排序、超過 2 筆顯示 `＋3 項`、台灣節慶農曆切換、App 內月曆全事件長條標記與深度連結解析 |
-| `TimetableWidgetLogicTest` | 3 | 雙模式課表小工具整週 15 列網格與 WCAG 對比字色、今日清單／週末預覽／空狀態、週一至週五循環與深度連結解析 |
+| `TimetableWidgetLogicTest` | 4 | 雙模式課表小工具整週 15 列網格、5/7 天表頭標籤與課程副標對齊 App、WCAG 對比字色、今日清單／週末預覽與深度連結解析 |
 | `WidgetOpacityLogicTest` | 3 | 桌面小工具霧面背景不透明度範圍限制、5% 刻度對齊、外層／內層卡片與霧紋／高光邊框 Alpha 換算及繁中狀態摘要 |
 | `LocalBackupManagerTest` | 4 | 本機 ZIP 備份匯出與預覽、合併（LWW）與完整覆蓋還原、刪除墓碑與孤兒圖檔清理、防 ZIP-Slip 與毀損檔保護 |
 | `PomodoroTimerLogicTest` | 4 | 番茄鐘牆上時間狀態轉換、回撥夾限與進位秒數、跨午夜歸日與 `sessionId` 冪等防重、自訂時長與通知深層連結 |
@@ -293,7 +293,7 @@ com.example.notepad/
 | `BackupRulesContractTest` | 2 | 系統自動備份與 D2D 移轉規則（`data_extraction_rules.xml` / `backup_rules.xml`）嚴格白名單與敏感／裝置專屬檔排除契約 |
 | `P1TimetableScheduleAndReminderTest` | 4 | 課表週末擴充（含編解碼／小工具／提醒／ICS）、排程重疊／複製／範本、提醒國曆與農曆每年重複及同步映射 |
 | `P2ToDoFilterSortAndSyncTest` | 3 | 待辦標籤萃取、多關鍵字搜尋、優先級／到期日／建立時間排序與 `dynamicColorEnabled`／`colorPalette` 同步往返 |
-| `WidgetLayoutRemoteViewsContractTest` | 3 | 全專案小工具與預覽佈局 XML 遵守 Android `@RemoteView` 白名單、預覽節點上限與課表方格格線／直角樣式契約 |
+| `WidgetLayoutRemoteViewsContractTest` | 3 | 全專案小工具與預覽佈局 XML 遵守 Android `@RemoteView` 白名單、預覽節點上限與課表對齊 App 圓角方格／課程卡樣式契約 |
 | `UiTestTagsContractTest` | 3 | `UiTestTags` 唯一非空與 UI 掛載率、無障礙語意、課表／記事／雲端同步拆檔結構與單檔 `<= 1,400` 行上限、Compose UI 測試契約 |
 | `ExampleUnitTest` | 1 | 基礎 JUnit 測試環境驗證 |
 
@@ -314,7 +314,7 @@ com.example.notepad/
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
 - **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v8 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_60`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_61`）之實作細節與驗收標準。
 
 ---
 
@@ -327,7 +327,7 @@ com.example.notepad/
 
 ### 常用 Gradle 指令
 ```bash
-# 1. 執行全部 192 項單元測試
+# 1. 執行全部 193 項單元測試
 ./gradlew testDebugUnitTest
 
 # 2. 建置 Debug APK

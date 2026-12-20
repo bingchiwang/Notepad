@@ -4,6 +4,16 @@
 
 ---
 
+## [1.39.2] - 2026-12-20
+### 優化 (Improved)
+- **課表桌面小工具與選單預覽全面對齊 APP 內課表視覺樣式（`TimetableWidgetProvider` / `TimetableWidgetLogic` / `widget_timetable*`）**：
+  - 外框與格線：[widget_timetable_grid_frame_bg.xml](app/src/main/res/drawable/widget_timetable_grid_frame_bg.xml) 升級為 `12dp` 圓角＋`1dp` 細外框（搭配 `clipToOutline="true"` 與 [widget_timetable_header_fill.xml](app/src/main/res/drawable/widget_timetable_header_fill.xml) 頂部 `11dp` 圓角表頭），保留完整 `1dp` 縱橫方格格線。
+  - 表頭與欄位層次：[widget_timetable.xml](app/src/main/res/layout/widget_timetable.xml)、[widget_timetable_week_row.xml](app/src/main/res/layout/widget_timetable_week_row.xml)、[widget_preview_layout_timetable.xml](app/src/main/res/layout/widget_preview_layout_timetable.xml) 與 [TimetableWidgetLogic.kt](app/src/main/java/com/example/notepad/widget/TimetableWidgetLogic.kt)（`headerDayLabels`）對齊 APP 顯示「`節數`｜`時間`｜`週一`～`週五`」（開啟週末時同步切為單字「`一`～`日`」）；「`節數`」與「`時間`」欄補上柔和半透明淡底（`widget_timetable_period_bg`、`widget_timetable_time_bg`），今日欄套用柔和淡主色底（`widget_timetable_today_col_bg`，相容霧面透明度）。
+  - 內嵌圓角課程邊框卡與雙層字體：新增 [widget_timetable_cell_surface_bg.xml](app/src/main/res/drawable/widget_timetable_cell_surface_bg.xml) 並更新 [widget_timetable_cell_bg.xml](app/src/main/res/drawable/widget_timetable_cell_bg.xml)（`6dp` 圓角＋`2dp` 課程主題色框線）與 [TimetableWidgetProvider.kt](app/src/main/java/com/example/notepad/widget/TimetableWidgetProvider.kt)，於方格內以 `2dp` 留白繪製圓角表面卡片（同步隨霧面透明度調節）與 `2dp` 彩色邊框，並透過 `SpannableStringBuilder` 以粗體主色課名搭配較小次要色副標（教室優先、無教室時回退備註）對齊 APP 內 `TimetableCourseCell`。
+  - [app/build.gradle.kts](app/build.gradle.kts) 升版至 `versionName = "1.39.2"`（`versionCode = 13902`）；更新 [WidgetLayoutRemoteViewsContractTest.kt](app/src/test/java/com/example/notepad/widget/WidgetLayoutRemoteViewsContractTest.kt) 與擴充 [TimetableWidgetLogicTest.kt](app/src/test/java/com/example/notepad/widget/TimetableWidgetLogicTest.kt)（`+1` 項，共 `4` 項）；全專案 `39` 套件、`193` 項單元測試全數通過，`0` Gradle 與 Kotlin 編譯警告，`0` Lint 錯誤（`.kt` 檔 `0` 筆、`UnusedResources = 0`、`TooManyViews = 0`）、`compileDebugAndroidTestKotlin` 通過。
+
+---
+
 ## [1.39.1] - 2026-12-20
 ### 優化 (Improved)
 - **課表桌面小工具整週模式與選單預覽升級為完整方格課表（`TimetableWidgetProvider` / `widget_timetable*`）**：

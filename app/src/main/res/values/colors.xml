@@ -51,7 +51,10 @@
     <color name="widget_cal_more_text">#FF374151</color>
     <color name="widget_cal_nav_bg">#FFF1F5F9</color>
 
-    <!-- 課表桌面小工具方格格線與表頭底色（淺色模式） -->
-    <color name="widget_timetable_grid_line">#FFC5CEDB</color>
-    <color name="widget_timetable_header_bg">#FFEFF3F8</color>
+    <!-- 課表桌面小工具格線、欄位與今日標註配色（淺色模式，對齊 App 內課表層次） -->
+    <color name="widget_timetable_grid_line">#FFD2D7E2</color>
+    <color name="widget_timetable_header_bg">#FFEFF2F7</color>
+    <color name="widget_timetable_period_bg">#47E4E8F0</color>
+    <color name="widget_timetable_time_bg">#29E4E8F0</color>
+    <color name="widget_timetable_today_col_bg">#142563EB</color>
 </resources>

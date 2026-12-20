@@ -8,6 +8,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
 import androidx.core.net.toUri
 import android.view.View
 import android.widget.RemoteViews
@@ -119,6 +125,16 @@ class TimetableWidgetProvider : AppWidgetProvider() {
             R.id.widget_tt_header_sun
         )
 
+        private val WEEK_ROW_BOX_IDS = intArrayOf(
+            R.id.widget_tt_cell_mon_box,
+            R.id.widget_tt_cell_tue_box,
+            R.id.widget_tt_cell_wed_box,
+            R.id.widget_tt_cell_thu_box,
+            R.id.widget_tt_cell_fri_box,
+            R.id.widget_tt_cell_sat_box,
+            R.id.widget_tt_cell_sun_box
+        )
+
         private val WEEK_ROW_CELL_IDS = intArrayOf(
             R.id.widget_tt_cell_mon,
             R.id.widget_tt_cell_tue,
@@ -127,6 +143,16 @@ class TimetableWidgetProvider : AppWidgetProvider() {
             R.id.widget_tt_cell_fri,
             R.id.widget_tt_cell_sat,
             R.id.widget_tt_cell_sun
+        )
+
+        private val WEEK_ROW_BORDER_IDS = intArrayOf(
+            R.id.widget_tt_cell_mon_border,
+            R.id.widget_tt_cell_tue_border,
+            R.id.widget_tt_cell_wed_border,
+            R.id.widget_tt_cell_thu_border,
+            R.id.widget_tt_cell_fri_border,
+            R.id.widget_tt_cell_sat_border,
+            R.id.widget_tt_cell_sun_border
         )
 
         /**
@@ -216,6 +242,7 @@ class TimetableWidgetProvider : AppWidgetProvider() {
 
                 val chipTextColor = ContextCompat.getColor(context, R.color.widget_chip_text)
                 val normalHeaderColor = ContextCompat.getColor(context, R.color.widget_text_secondary)
+                val headerLabels = TimetableWidgetLogic.headerDayLabels(resolved.dayCount)
                 WEEK_HEADER_DAY_IDS.forEachIndexed { idx, viewId ->
                     val dayOfWeek = idx + 1
                     if (dayOfWeek > resolved.dayCount) {
@@ -223,6 +250,7 @@ class TimetableWidgetProvider : AppWidgetProvider() {
                         return@forEachIndexed
                     }
                     views.setViewVisibility(viewId, View.VISIBLE)
+                    views.setTextViewText(viewId, headerLabels.getOrElse(idx) { "" })
                     val isToday = resolved.todayWeekday == dayOfWeek
                     if (isToday) {
                         views.setInt(viewId, "setBackgroundResource", R.drawable.widget_timetable_today_header_bg)
@@ -254,7 +282,7 @@ class TimetableWidgetProvider : AppWidgetProvider() {
             val collectionBuilder = RemoteViews.RemoteCollectionItems.Builder()
             if (resolved.mode == TimetableWidgetMode.WEEK) {
                 val primaryTextColor = ContextCompat.getColor(context, R.color.widget_text_primary)
-                val emptyTextColor = ContextCompat.getColor(context, R.color.widget_text_secondary)
+                val secondaryTextColor = ContextCompat.getColor(context, R.color.widget_text_secondary)
                 resolved.weekRows.forEach { row ->
                     val rowViews = RemoteViews(context.packageName, R.layout.widget_timetable_week_row)
                     rowViews.setTextViewText(R.id.widget_tt_row_period, row.periodLabel)
@@ -264,37 +292,48 @@ class TimetableWidgetProvider : AppWidgetProvider() {
                     )
                     rowViews.setTextViewText(R.id.widget_tt_row_time, row.timeDisplay)
 
-                    WEEK_ROW_CELL_IDS.forEachIndexed { dayIdx, cellViewId ->
+                    WEEK_ROW_BOX_IDS.forEachIndexed { dayIdx, boxViewId ->
                         val dayOfWeek = dayIdx + 1
                         if (dayOfWeek > resolved.dayCount) {
-                            rowViews.setViewVisibility(cellViewId, View.GONE)
+                            rowViews.setViewVisibility(boxViewId, View.GONE)
                             return@forEachIndexed
                         }
-                        rowViews.setViewVisibility(cellViewId, View.VISIBLE)
+                        rowViews.setViewVisibility(boxViewId, View.VISIBLE)
+                        val isTodayCol = resolved.todayWeekday == dayOfWeek
+                        rowViews.setInt(
+                            boxViewId,
+                            "setBackgroundResource",
+                            if (isTodayCol) R.drawable.widget_timetable_today_empty_bg else 0
+                        )
+
+                        val cellViewId = WEEK_ROW_CELL_IDS[dayIdx]
+                        val borderViewId = WEEK_ROW_BORDER_IDS[dayIdx]
                         val cell = row.cells.getOrNull(dayIdx)
                         if (cell != null) {
-                            rowViews.setTextViewText(cellViewId, cell.displayText)
-                            rowViews.setTextColor(cellViewId, primaryTextColor)
-                            rowViews.setInt(
+                            rowViews.setViewVisibility(cellViewId, View.VISIBLE)
+                            rowViews.setViewVisibility(borderViewId, View.VISIBLE)
+                            rowViews.setTextViewText(
                                 cellViewId,
-                                "setBackgroundResource",
-                                R.drawable.widget_timetable_cell_bg
+                                formatCourseCellText(
+                                    cell = cell,
+                                    primaryColor = primaryTextColor,
+                                    secondaryColor = secondaryTextColor
+                                )
+                            )
+                            WidgetAppearanceHelper.applyCardBackgroundOpacity(
+                                context = context,
+                                views = rowViews,
+                                viewId = cellViewId,
+                                opacityPercent = opacityPercent
                             )
                             rowViews.setColorStateList(
-                                cellViewId,
+                                borderViewId,
                                 "setBackgroundTintList",
                                 ColorStateList.valueOf(cell.borderColorInt)
                             )
                         } else {
-                            val isTodayCol = resolved.todayWeekday == (dayIdx + 1)
-                            rowViews.setTextViewText(cellViewId, "")
-                            rowViews.setTextColor(cellViewId, emptyTextColor)
-                            rowViews.setInt(
-                                cellViewId,
-                                "setBackgroundResource",
-                                if (isTodayCol) R.drawable.widget_timetable_today_empty_bg else 0
-                            )
-                            rowViews.setColorStateList(cellViewId, "setBackgroundTintList", null)
+                            rowViews.setViewVisibility(cellViewId, View.GONE)
+                            rowViews.setViewVisibility(borderViewId, View.GONE)
                         }
                     }
 
@@ -348,6 +387,27 @@ class TimetableWidgetProvider : AppWidgetProvider() {
 
             views.setRemoteAdapter(R.id.widget_tt_list, collectionBuilder.build())
             return views
+        }
+
+        /**
+         * 格式化單格課程文字（對齊 App 內 TimetableCourseCell：粗體主色課名＋較小次要色教室／備註副標）
+         */
+        private fun formatCourseCellText(
+            cell: TimetableWidgetGridCell,
+            primaryColor: Int,
+            secondaryColor: Int
+        ): CharSequence {
+            val builder = SpannableStringBuilder(cell.courseName)
+            builder.setSpan(StyleSpan(Typeface.BOLD), 0, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            builder.setSpan(ForegroundColorSpan(primaryColor), 0, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (cell.subtitle.isNotBlank()) {
+                val subStart = builder.length
+                builder.append('\n').append(cell.subtitle)
+                builder.setSpan(StyleSpan(Typeface.NORMAL), subStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                builder.setSpan(RelativeSizeSpan(0.84f), subStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                builder.setSpan(ForegroundColorSpan(secondaryColor), subStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            return builder
         }
 
         private fun buildOpenTimetablePendingIntent(

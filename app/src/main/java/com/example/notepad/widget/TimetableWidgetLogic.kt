@@ -37,7 +37,7 @@ enum class TimetableWidgetMode(
 }
 
 /**
- * 整週網格模式中的單一課程格呈現模型（以課程主題色繪製圓角外框，內部維持透明底配主題高對比文字）
+ * 整週網格模式中的單一課程格呈現模型（對齊 App 內 TimetableCourseCell：圓角表面卡片配 2dp 課程主題色邊框與粗體課名／次要色副標）
  */
 data class TimetableWidgetGridCell(
     val courseName: String,
@@ -45,7 +45,8 @@ data class TimetableWidgetGridCell(
     val displayText: String,
     val borderColorInt: Int,
     val textColorInt: Int,
-    val bgColorInt: Int = borderColorInt
+    val bgColorInt: Int = borderColorInt,
+    val subtitle: String = location
 )
 
 /**
@@ -130,8 +131,9 @@ object TimetableWidgetLogic {
                 validCourses[TimetableLogic.cellKey(period.index, day)]?.let { course ->
                     val borderInt = course.color.toInt()
                     val textInt = bestOnColorInt(borderInt)
-                    val display = if (course.location.isNotBlank()) {
-                        "${course.courseName}\n${course.location}"
+                    val subtitle = course.location.ifBlank { course.note }
+                    val display = if (subtitle.isNotBlank()) {
+                        "${course.courseName}\n$subtitle"
                     } else {
                         course.courseName
                     }
@@ -140,7 +142,8 @@ object TimetableWidgetLogic {
                         location = course.location,
                         displayText = display,
                         borderColorInt = borderInt,
-                        textColorInt = textInt
+                        textColorInt = textInt,
+                        subtitle = subtitle
                     )
                 }
             }
@@ -208,6 +211,17 @@ object TimetableWidgetLogic {
             includeWeekend = includeWeekend,
             dayCount = dayCount
         )
+    }
+
+    /**
+     * 取得與 App 內課表表頭一致之星期標題清單（5 天顯示「週一～週五」，7 天切換為精簡單字「一～日」）
+     */
+    fun headerDayLabels(dayCount: Int): List<String> {
+        return if (dayCount >= TimetableLogic.MAX_DAY_COUNT) {
+            TimetableLogic.ALL_DAY_SINGLE_CHAR_LABELS
+        } else {
+            TimetableLogic.WEEKDAY_SHORT_LABELS
+        }
     }
 
     /**

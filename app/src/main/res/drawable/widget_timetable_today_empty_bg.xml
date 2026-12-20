@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 課表桌面小工具今日欄位柔和淡底（填滿整個今日格子，對齊 App 內 primary 4.5% 淡色標註） -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="@color/widget_cal_today_bg" />
+    <solid android:color="@color/widget_timetable_today_col_bg" />
     <corners android:radius="0dp" />
 </shape>

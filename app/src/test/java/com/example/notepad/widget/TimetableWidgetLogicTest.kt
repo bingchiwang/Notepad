@@ -139,4 +139,31 @@ class TimetableWidgetLogicTest {
         assertEquals("115-2 學期", resolvedNext.headerTitle)
         assertEquals("下學期線代", resolvedNext.weekRows[0].cells[0]?.courseName)
     }
+
+    @Test
+    fun `headerDayLabels and course subtitle fallback match in-app timetable presentation`() {
+        assertEquals(
+            listOf("週一", "週二", "週三", "週四", "週五"),
+            TimetableWidgetLogic.headerDayLabels(5)
+        )
+        assertEquals(
+            listOf("一", "二", "三", "四", "五", "六", "日"),
+            TimetableWidgetLogic.headerDayLabels(7)
+        )
+
+        var state = TimetableLogic.defaultState()
+        state = TimetableLogic.upsertCourse(
+            state = state,
+            periodIndex = 0,
+            dayOfWeek = 2,
+            courseName = "作業系統",
+            location = "",
+            note = "王教授"
+        )
+        val resolved = TimetableWidgetLogic.resolveWidgetState(state, TimetableWidgetMode.WEEK, todayWeekday = 2)
+        val cell = resolved.weekRows[0].cells[1]
+        assertNotNull(cell)
+        assertEquals("王教授", cell?.subtitle)
+        assertEquals("作業系統\n王教授", cell?.displayText)
+    }
 }

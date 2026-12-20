@@ -662,6 +662,16 @@
   - 課表桌面小工具整週模式與選單預覽皆呈現完整外框與對齊縱橫方格，今日清單模式不受外框影響，且符合 `@RemoteView` 白名單
   - `./gradlew build compileDebugAndroidTestKotlin`（192 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_61_TimetableWidgetInAppStyleParity: 將課表桌面小工具與選單預覽完整對齊 APP 內課表樣式（圓角外框、縱橫方格格線、節數／時間淡底與內嵌圓角課程邊框卡，`v1.39.2`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 更新 `widget_timetable_grid_frame_bg.xml`（`12dp` 圓角＋`1dp` 細框）、`widget_timetable_header_fill.xml`（頂部 `11dp` 圓角）、`widget_timetable_cell_bg.xml`（`6dp` 圓角＋`2dp` 彩色框線）、`widget_timetable_today_empty_bg.xml`（淡主色滿格底），新增 `widget_timetable_cell_surface_bg.xml`（`6dp` 圓角表面底）與 `widget_timetable_period_bg`／`widget_timetable_time_bg`／`widget_timetable_today_col_bg` 淺／深色半透明色票。
+  - 更新 `widget_timetable.xml`、`widget_timetable_week_row.xml`、`widget_preview_layout_timetable.xml`、`TimetableWidgetLogic.kt`（`headerDayLabels`、`subtitle` 回退備註）與 `TimetableWidgetProvider.kt`（表頭「節數｜時間｜週一～週五」／週末「一～日」、方格內 `2dp` 留白圓角課程卡隨霧面透明度調節，以及 `SpannableStringBuilder` 粗體主色課名＋較小次要色副標）。
+  - `app/build.gradle.kts` 升版 `1.39.2`（`13902`）；更新 `WidgetLayoutRemoteViewsContractTest.kt` 並於 `TimetableWidgetLogicTest.kt` 新增 1 項測試，全專案達 **39 套件、193 項單元測試** 0 失敗、0 Gradle 與 Kotlin 編譯警告、0 Lint 錯誤（`KT_HITS = 0`、`UnusedResources = 0`、`TooManyViews = 0`）與 `compileDebugAndroidTestKotlin` 通過。
+- **驗收標準 (Acceptance Criteria):**
+  - 課表桌面小工具與選單預覽呈現與 APP 內課表一致之圓角外框、縱橫方格格線、節數／時間／今日底色階層、內嵌圓角課程邊框卡與粗體／次要副標排版，並相容時間欄折疊、週末開關與霧面透明度
+  - `./gradlew build compileDebugAndroidTestKotlin`（193 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

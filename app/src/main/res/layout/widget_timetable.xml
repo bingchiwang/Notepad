@@ -124,16 +124,17 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 整週模式完整方格表容器（外框＋縱橫格線；今日模式切換為無外框清單） -->
+        <!-- 整週模式圓角外框與完整方格課表容器（對齊 App 內圓角課表卡片；今日模式自動移除外框） -->
         <RelativeLayout
             android:id="@+id/widget_tt_grid_container"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:background="@drawable/widget_timetable_grid_frame_bg"
+            android:clipToOutline="true"
             android:padding="1dp">
 
-            <!-- 整週模式固定方格表頭（節｜時間｜一｜二｜三｜四｜五[｜六｜日]） -->
+            <!-- 整週模式固定表頭（節數｜時間｜週一～週五，開啟週末時改為單字 一～日） -->
             <LinearLayout
                 android:id="@+id/widget_tt_week_header"
                 android:layout_width="match_parent"
@@ -147,26 +148,26 @@
                 android:showDividers="middle">
 
                 <TextView
-                    android:layout_width="22dp"
+                    android:layout_width="28dp"
                     android:layout_height="match_parent"
                     android:gravity="center"
                     android:maxLines="1"
                     android:minHeight="28dp"
-                    android:text="節"
+                    android:text="節數"
                     android:textColor="@color/widget_text_secondary"
-                    android:textSize="10sp"
+                    android:textSize="9.5sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/widget_tt_header_time"
-                    android:layout_width="36dp"
+                    android:layout_width="38dp"
                     android:layout_height="match_parent"
                     android:gravity="center"
                     android:maxLines="1"
                     android:minHeight="28dp"
                     android:text="時間"
                     android:textColor="@color/widget_text_secondary"
-                    android:textSize="10sp"
+                    android:textSize="9.5sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -177,9 +178,9 @@
                     android:gravity="center"
                     android:maxLines="1"
                     android:minHeight="28dp"
-                    android:text="一"
+                    android:text="週一"
                     android:textColor="@color/widget_text_secondary"
-                    android:textSize="10sp"
+                    android:textSize="9.5sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -190,9 +191,9 @@
                     android:gravity="center"
                     android:maxLines="1"
                     android:minHeight="28dp"
-                    android:text="二"
+                    android:text="週二"
                     android:textColor="@color/widget_text_secondary"
-                    android:textSize="10sp"
+                    android:textSize="9.5sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -203,9 +204,9 @@
                     android:gravity="center"
                     android:maxLines="1"
                     android:minHeight="28dp"
-                    android:text="三"
+                    android:text="週三"
                     android:textColor="@color/widget_text_secondary"
-                    android:textSize="10sp"
+                    android:textSize="9.5sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -216,9 +217,9 @@
                     android:gravity="center"
                     android:maxLines="1"
                     android:minHeight="28dp"
-                    android:text="四"
+                    android:text="週四"
                     android:textColor="@color/widget_text_secondary"
-                    android:textSize="10sp"
+                    android:textSize="9.5sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -229,9 +230,9 @@
                     android:gravity="center"
                     android:maxLines="1"
                     android:minHeight="28dp"
-                    android:text="五"
+                    android:text="週五"
                     android:textColor="@color/widget_text_secondary"
-                    android:textSize="10sp"
+                    android:textSize="9.5sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -244,7 +245,7 @@
                     android:minHeight="28dp"
                     android:text="六"
                     android:textColor="@color/widget_text_secondary"
-                    android:textSize="10sp"
+                    android:textSize="9.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
 
@@ -258,7 +259,7 @@
                     android:minHeight="28dp"
                     android:text="日"
                     android:textColor="@color/widget_text_secondary"
-                    android:textSize="10sp"
+                    android:textSize="9.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
