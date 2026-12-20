@@ -6,7 +6,7 @@
 - **開發語言與框架**：Kotlin 2.2.10、Jetpack Compose（Material Design 3）、Jetpack Navigation 3、Compose Material Adaptive
 - **SDK 支援範圍**：`minSdk = 31`（Android 12）、`compileSdk = 37`、`targetSdk = 37`
 - **架構設計模式**：輕量手動 DI 容器（`DayFlowApplication` / `AppContainer`）+ Facade Pattern（`LunarCalendarFacade`）+ Repository Pattern（`TaskRepository`、`NoteRepository`）+ DataStore Preferences + Offline-First Google Drive Cloud Sync（`CloudSyncManager` / `GoogleDriveRemoteDataSource`）
-- **目前應用版本**：`versionName = "1.39.0"`（`versionCode = 13900`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 9`
+- **目前應用版本**：`versionName = "1.39.1"`（`versionCode = 13901`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 9`
 
 ---
 
@@ -161,7 +161,7 @@
 - **即時聯動刷新**：`NoteRepository.onLocalDataChanged`、`TaskRepository.onLocalDataChanged`、`ReminderReceiver`、`ReminderActionReceiver`、`WidgetTaskActions.completeToDo`、`CalendarScreen` 年月切換與 `CloudSyncManager.onRemoteDataSynced` 皆連動 `CalendarWidgetUpdater`。
 
 ### 3.12 雙模式每週課表桌面小工具（`TimetableWidgetProvider` / `TimetableWidgetLogic` / `TimetableWidgetPreferences`）
-- **頂部一鍵雙模式切換與多學期標示**：透過 `TimetableWidgetPreferences` 依 `appWidgetId` 保存模式，預設呈現 **整週 N×7 課表網格**（固定 7 欄表頭、今日星期標註、最多 15 列垂直捲動、課程方塊採透明底搭配 `1.5dp` 圓角彩色邊框與淺／深色自適應字色；存在多個學期時標題自動顯示目前學期名稱）；點擊右上模式鈕可即時切換為 **今日課表清單**（含星期一～週五切換箭頭與週末自動預覽週一，顯示節數、時間、課名、教室與備註）。
+- **頂部一鍵雙模式切換與多學期標示**：透過 `TimetableWidgetPreferences` 依 `appWidgetId` 保存模式，預設呈現 **整週 N×7 完整方格課表**（`1dp` 外框與縱橫格線完整劃分節數、時間與星期一～五／日所有有課與空白方格、今日星期直角標註、最多 15 列垂直捲動、課程方塊採透明底搭配 `2dp` 直角彩色邊框與淺／深色自適應字色，且自動隨時間欄折疊與週末開關對齊格線並相容霧面透明度；存在多個學期時標題自動顯示目前學期名稱）；點擊右上模式鈕可即時切換為 **今日課表清單**（自動移除表格外框，含星期一～週五／日切換箭頭與週末自動預覽週一，顯示節數、時間、課名、教室與備註）。
 - **五大桌面小工具霧面背景透明度調整（`WidgetAppearance` / `WidgetOpacityControl` / `WidgetAppearanceConfigureActivity` / `widget_frosted_background`）**：全部五款桌面小工具均支援調整背景不透明度（`0%` 完全透明～`100%` 完全不透明，每 `5%` 一階並提供 `0% / 25% / 50% / 75% / 100%` 快捷鍵與模擬桌布即時三層霧面預覽，等級標示為 `輕霧高透明`／`柔霧半透明`／`濃霧微透明`）；`1%..99%` 區間由共用 `widget_frosted_background.xml` 疊合柔霧漸層底板、1:1 無縫平鋪細緻霧紋（`widget_frost_noise.png`，`clipToOutline` 裁切 `20dp` 圓角）與雙層高光邊框呈現霧面磨砂質感（`0%` 完全隱藏、`100%` 切回實色 `widget_bg`），內層卡片採 API 31 `setColorStateList(notNight, night)`（淺色乳白 `#FFFFFF`／深色冷煙 `#363E4F`，`0.85x` 分層倍率），確保文字、圖示與按鈕保持 100% 清晰不透明且即時相容系統淺／深色模式（註：受 Android 系統 `RemoteViews` 限制，第三方小工具無法對後方即時桌布執行高斯模糊）。支援於 App 設定中心「月曆與桌面小工具」全域套用至全部小工具，或於桌面長按／設定個別小工具實例覆寫（本機 `SharedPreferences` 儲存，刪除小工具時於 `onDeleted` 自動清理）。
 - **深層連結與自動刷新**：點擊標題區、統計膠囊或任一課程列皆透過 `WidgetDeepLink.OpenTimetableTab` 直達主程式「課表」分頁；App 內課表異動、Google 雲端硬碟同步與裝置重開機皆即時呼叫 `TimetableWidgetUpdater.notifyDataChanged` 刷新所有課表小工具。
 
@@ -169,7 +169,7 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **39 個單元測試類別、191 項單元測試**（另含 `4` 份 `androidTest`：Room 遷移與 Compose UI 測試 `CoreDialogsComposeUiTest`、`TimetableAndNotesComposeUiTest`），每次異動均透過 `./gradlew build compileDebugAndroidTestKotlin` 驗證通過：
+全專案共計 **39 個單元測試類別、192 項單元測試**（另含 `4` 份 `androidTest`：Room 遷移與 Compose UI 測試 `CoreDialogsComposeUiTest`、`TimetableAndNotesComposeUiTest`），每次異動均透過 `./gradlew build compileDebugAndroidTestKotlin` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -208,7 +208,7 @@
 35. `BackupRulesContractTest`（2 項）：驗證 `data_extraction_rules.xml`（`cloud-backup`／`device-transfer`）與 `backup_rules.xml` 維持一致的嚴格白名單、`disableIfNoEncryptionCapabilities="true"`，且不含 `file/.`／`sharedpref/.`／`root/.` 萬用規則與敏感／裝置專屬檔案。
 36. `P1TimetableScheduleAndReminderTest`（4 項）：驗證課表週末切換隱藏並保留既有課程與 JSON／雲端／小工具／課前提醒／ICS（`SA`／`SU`）連動、排程半開區間重疊偵測／複製前一天／3 組內建範本與時間區間檢核、提醒獨立重複規則（含月底／閏日與農曆每年及閏月／小月回退）以及 `SyncDocumentMapper` 重複欄位往返與舊版快照預設回退。
 37. `P2ToDoFilterSortAndSyncTest`（3 項）：驗證 `ToDoFilterAndSortLogic` 標籤萃取去重排序、多關鍵字跨欄位搜尋／標籤與優先級篩選／三種排序（優先級／到期日／建立時間，未設到期日與已完成置後）以及 `SyncDocumentMapper` `dynamicColorEnabled` 與 `colorPalette` 往返與舊版快照預設回退。
-38. `WidgetLayoutRemoteViewsContractTest`（2 項）：驗證全部 20 份 `res/layout*/widget_*.xml` 與 5 份 `*_widget_info.xml` 宣告之 `initialLayout`／`previewLayout` 僅使用 Android `@RemoteView` 白名單元件且預覽 XML 節點數 `<= 80`。
+38. `WidgetLayoutRemoteViewsContractTest`（3 項）：驗證全部 20 份 `res/layout*/widget_*.xml` 與 5 份 `*_widget_info.xml` 宣告之 `initialLayout`／`previewLayout` 僅使用 Android `@RemoteView` 白名單元件且預覽 XML 節點數 `<= 80`，並鎖定課表桌面小工具與預覽之完整方格縱橫格線與 `0dp` 直角樣式契約。
 39. `UiTestTagsContractTest`（3 項）：驗證集中化 `UiTestTags`（31 組標記）唯一非空且全數掛載於主程式 UI 並含無障礙 `semantics`、核心模組拆分結構與單檔 `<= 1,400` 行上限，以及 `androidTest` Compose UI 測試檔案完整性。
 
 ---

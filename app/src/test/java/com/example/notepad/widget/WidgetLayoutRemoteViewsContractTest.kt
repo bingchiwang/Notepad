@@ -146,4 +146,37 @@ class WidgetLayoutRemoteViewsContractTest {
             }
         }
     }
+
+    @Test
+    fun `課表桌面小工具與預覽維持完整方格格線與直角方格樣式契約`() {
+        val resDir = locateResDir()
+        val layoutDir = File(resDir, "layout")
+        val drawableDir = File(resDir, "drawable")
+
+        val mainLayout = File(layoutDir, "widget_timetable.xml").readText()
+        val rowLayout = File(layoutDir, "widget_timetable_week_row.xml").readText()
+        val previewLayout = File(layoutDir, "widget_preview_layout_timetable.xml").readText()
+
+        listOf(
+            "widget_timetable.xml" to mainLayout,
+            "widget_timetable_week_row.xml" to rowLayout,
+            "widget_preview_layout_timetable.xml" to previewLayout
+        ).forEach { (name, xml) ->
+            assertTrue("$name 應使用縱向格線 widget_timetable_grid_vdivider", "@drawable/widget_timetable_grid_vdivider" in xml)
+            assertTrue("$name 應開啟 showDividers=\"middle\"", "android:showDividers=\"middle\"" in xml)
+        }
+
+        listOf(
+            "widget_timetable.xml" to mainLayout,
+            "widget_preview_layout_timetable.xml" to previewLayout
+        ).forEach { (name, xml) ->
+            assertTrue("$name 應包含方格表外框 widget_timetable_grid_frame_bg", "@drawable/widget_timetable_grid_frame_bg" in xml)
+            assertTrue("$name 應包含橫向格線 widget_timetable_grid_hdivider", "@drawable/widget_timetable_grid_hdivider" in xml)
+        }
+
+        val courseCellDrawable = File(drawableDir, "widget_timetable_cell_bg.xml").readText()
+        val todayEmptyDrawable = File(drawableDir, "widget_timetable_today_empty_bg.xml").readText()
+        assertTrue("課程方格應維持 0dp 直角", "android:radius=\"0dp\"" in courseCellDrawable)
+        assertTrue("今日空方格應維持 0dp 直角", "android:radius=\"0dp\"" in todayEmptyDrawable)
+    }
 }

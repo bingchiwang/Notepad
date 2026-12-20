@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 課表桌面小工具今日星期表頭方格底色（直角填滿該日表頭方格） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/widget_chip_bg" />
+    <corners android:radius="0dp" />
+</shape>

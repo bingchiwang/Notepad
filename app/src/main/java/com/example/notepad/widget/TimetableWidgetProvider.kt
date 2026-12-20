@@ -199,9 +199,15 @@ class TimetableWidgetProvider : AppWidgetProvider() {
                 buildBroadcastPendingIntent(context, appWidgetId, ACTION_TOGGLE_MODE, 1)
             )
 
-            // 切換表頭顯示：整週表頭 vs 今日星期切換列
+            // 切換表頭與外框顯示：整週方格表（含外框與縱橫格線） vs 今日星期切換列（無外框卡片清單）
             if (resolved.mode == TimetableWidgetMode.WEEK) {
+                views.setInt(
+                    R.id.widget_tt_grid_container,
+                    "setBackgroundResource",
+                    R.drawable.widget_timetable_grid_frame_bg
+                )
                 views.setViewVisibility(R.id.widget_tt_week_header, View.VISIBLE)
+                views.setViewVisibility(R.id.widget_tt_header_divider, View.VISIBLE)
                 views.setViewVisibility(R.id.widget_tt_day_nav_bar, View.GONE)
                 views.setViewVisibility(
                     R.id.widget_tt_header_time,
@@ -219,7 +225,7 @@ class TimetableWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(viewId, View.VISIBLE)
                     val isToday = resolved.todayWeekday == dayOfWeek
                     if (isToday) {
-                        views.setInt(viewId, "setBackgroundResource", R.drawable.widget_chip_bg)
+                        views.setInt(viewId, "setBackgroundResource", R.drawable.widget_timetable_today_header_bg)
                         views.setTextColor(viewId, chipTextColor)
                     } else {
                         views.setInt(viewId, "setBackgroundColor", Color.TRANSPARENT)
@@ -227,7 +233,9 @@ class TimetableWidgetProvider : AppWidgetProvider() {
                     }
                 }
             } else {
+                views.setInt(R.id.widget_tt_grid_container, "setBackgroundResource", 0)
                 views.setViewVisibility(R.id.widget_tt_week_header, View.GONE)
+                views.setViewVisibility(R.id.widget_tt_header_divider, View.GONE)
                 views.setViewVisibility(R.id.widget_tt_day_nav_bar, View.VISIBLE)
                 views.setTextViewText(R.id.widget_tt_day_label, resolved.dayHeaderText)
 

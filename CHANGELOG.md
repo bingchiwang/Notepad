@@ -4,6 +4,15 @@
 
 ---
 
+## [1.39.1] - 2026-12-20
+### 優化 (Improved)
+- **課表桌面小工具整週模式與選單預覽升級為完整方格課表（`TimetableWidgetProvider` / `widget_timetable*`）**：
+  - 新增 `1dp` 縱橫格線與外框資源（[widget_timetable_grid_vdivider.xml](app/src/main/res/drawable/widget_timetable_grid_vdivider.xml)、[widget_timetable_grid_hdivider.xml](app/src/main/res/drawable/widget_timetable_grid_hdivider.xml)、[widget_timetable_grid_frame_bg.xml](app/src/main/res/drawable/widget_timetable_grid_frame_bg.xml)、[widget_timetable_header_fill.xml](app/src/main/res/drawable/widget_timetable_header_fill.xml)、[widget_timetable_today_header_bg.xml](app/src/main/res/drawable/widget_timetable_today_header_bg.xml)）與淺／深色格線配色（[values/colors.xml](app/src/main/res/values/colors.xml) / [values-night/colors.xml](app/src/main/res/values-night/colors.xml)）。
+  - 更新 [widget_timetable.xml](app/src/main/res/layout/widget_timetable.xml)、[widget_timetable_week_row.xml](app/src/main/res/layout/widget_timetable_week_row.xml)、[widget_preview_layout_timetable.xml](app/src/main/res/layout/widget_preview_layout_timetable.xml) 與 [TimetableWidgetProvider.kt](app/src/main/java/com/example/notepad/widget/TimetableWidgetProvider.kt)：整週模式以 `<RelativeLayout>` 外框容器搭配 `LinearLayout` `showDividers="middle"` 縱向格線與 `ListView` 橫向格線，讓節數、時間、有課與空白格全面呈現對齊方格（自動配合時間欄折疊與週末欄位隱藏，並相容霧面透明度；切換至今日清單模式時自動移除外框）；課程外框（[widget_timetable_cell_bg.xml](app/src/main/res/drawable/widget_timetable_cell_bg.xml)）與今日底色（[widget_timetable_today_empty_bg.xml](app/src/main/res/drawable/widget_timetable_today_empty_bg.xml)）同步改為 `0dp` 直角方格樣式。
+  - [app/build.gradle.kts](app/build.gradle.kts) 升版至 `versionName = "1.39.1"`（`versionCode = 13901`）；於 [WidgetLayoutRemoteViewsContractTest.kt](app/src/test/java/com/example/notepad/widget/WidgetLayoutRemoteViewsContractTest.kt) 新增課表方格格線與直角樣式契約測試（全專案 `39` 套件、`192` 項單元測試全數通過，`0` 編譯警告、`0` Lint 錯誤、`.kt` 檔 `0` 筆警告、`compileDebugAndroidTestKotlin` 通過）。
+
+---
+
 ## [1.39.0] - 2026-12-20
 ### 架構維護與測試升級 (Refactored / Tested)
 - **核心巨型單檔單一職責拆分（零新增依賴、100% 維持既有套件與公開 API 向下相容）**：

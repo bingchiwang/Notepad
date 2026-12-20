@@ -652,6 +652,16 @@
   - 三大核心模組單檔均拆分至健康上限內且零破壞既有呼叫端；核心 UI 流程補齊 `UiTestTags`、TalkBack 語意與 Compose UI 測試
   - `./gradlew build compileDebugAndroidTestKotlin`（191 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_60_TimetableWidgetSquareGrid: 將課表桌面小工具與預覽升級為完整方格課表（外框＋縱橫格線＋直角方格樣式，`v1.39.1`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - 新增 `1dp` 縱橫格線、外框與直角表頭資源（`widget_timetable_grid_vdivider.xml`、`widget_timetable_grid_hdivider.xml`、`widget_timetable_grid_frame_bg.xml`、`widget_timetable_header_fill.xml`、`widget_timetable_today_header_bg.xml`）與淺／深色格線色票，並將 `widget_timetable_cell_bg.xml`（`2dp` 外框）與 `widget_timetable_today_empty_bg.xml` 改為 `0dp` 直角方格。
+  - 更新 `widget_timetable.xml`（`<RelativeLayout>` 外框容器，消除額外 `NestedWeights`）、`widget_timetable_week_row.xml`（`showDividers="middle"` 縱向格線對齊表頭，含空白格完整方格）、`widget_preview_layout_timetable.xml` 與 `TimetableWidgetProvider.kt`（整週／今日模式動態切換外框與表頭橫線，相容時間欄折疊、週末開關與霧面透明度）。
+  - `app/build.gradle.kts` 升版 `1.39.1`（`13901`）；於 `WidgetLayoutRemoteViewsContractTest.kt` 新增課表方格格線與直角樣式契約測試，全專案達 **39 套件、192 項單元測試** 0 失敗、0 編譯警告、0 Lint 錯誤（Lint 警告 `306 → 305`，`.kt` 檔 0 筆）與 `compileDebugAndroidTestKotlin` 通過。
+- **驗收標準 (Acceptance Criteria):**
+  - 課表桌面小工具整週模式與選單預覽皆呈現完整外框與對齊縱橫方格，今日清單模式不受外框影響，且符合 `@RemoteView` 白名單
+  - `./gradlew build compileDebugAndroidTestKotlin`（192 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

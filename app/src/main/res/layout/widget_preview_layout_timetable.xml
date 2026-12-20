@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+ 每週課表小工具即時擬真預覽版面（純 LinearLayout 符合 RemoteViews 規範，自動適配系統淺／深色主題） -->
+<!-- Android 12+ 每週課表小工具即時擬真預覽版面（純 LinearLayout 完整方格格線，符合 RemoteViews 規範，自動適配淺／深色主題） -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -57,80 +57,91 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- 7 欄表頭 -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:background="@drawable/widget_card_bg"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="3dp"
-        android:paddingVertical="4dp">
-
-        <TextView android:layout_width="22dp" android:layout_height="wrap_content" android:gravity="center" android:text="節" android:textColor="@color/widget_text_secondary" android:textSize="10sp" android:textStyle="bold" />
-        <TextView android:layout_width="36dp" android:layout_height="wrap_content" android:gravity="center" android:text="時間" android:textColor="@color/widget_text_secondary" android:textSize="10sp" android:textStyle="bold" />
-        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:background="@drawable/widget_chip_bg" android:gravity="center" android:paddingVertical="2dp" android:text="一" android:textColor="@color/widget_chip_text" android:textSize="10sp" android:textStyle="bold" />
-        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="二" android:textColor="@color/widget_text_secondary" android:textSize="10sp" android:textStyle="bold" />
-        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="三" android:textColor="@color/widget_text_secondary" android:textSize="10sp" android:textStyle="bold" />
-        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="四" android:textColor="@color/widget_text_secondary" android:textSize="10sp" android:textStyle="bold" />
-        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="五" android:textColor="@color/widget_text_secondary" android:textSize="10sp" android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- 預覽第 1 列 -->
+    <!-- 完整方格課表外框與縱橫格線容器 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="2dp"
-        android:paddingVertical="2dp">
+        android:background="@drawable/widget_timetable_grid_frame_bg"
+        android:divider="@drawable/widget_timetable_grid_hdivider"
+        android:orientation="vertical"
+        android:padding="1dp"
+        android:showDividers="middle">
 
-        <TextView android:layout_width="22dp" android:layout_height="match_parent" android:gravity="center" android:text="1" android:textColor="@color/widget_text_primary" android:textSize="9.5sp" android:textStyle="bold" />
-        <TextView android:layout_width="36dp" android:layout_height="match_parent" android:gravity="center" android:text="08:10\n09:00" android:textColor="@color/widget_text_secondary" android:textSize="8sp" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:background="@drawable/widget_timetable_cell_bg" android:backgroundTint="#FF2196F3" android:gravity="center" android:text="微積分\n201" android:textColor="@color/widget_text_primary" android:textSize="8.5sp" android:textStyle="bold" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:gravity="center" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:background="@drawable/widget_timetable_cell_bg" android:backgroundTint="#FF4CAF50" android:gravity="center" android:text="英文" android:textColor="@color/widget_text_primary" android:textSize="8.5sp" android:textStyle="bold" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:gravity="center" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:background="@drawable/widget_timetable_cell_bg" android:backgroundTint="#FFFF9800" android:gravity="center" android:text="體育" android:textColor="@color/widget_text_primary" android:textSize="8.5sp" android:textStyle="bold" />
-    </LinearLayout>
+        <!-- 7 欄方格表頭 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="28dp"
+            android:background="@drawable/widget_timetable_header_fill"
+            android:divider="@drawable/widget_timetable_grid_vdivider"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:showDividers="middle">
 
-    <!-- 預覽第 2 列 -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="2dp"
-        android:paddingVertical="2dp">
+            <TextView android:layout_width="22dp" android:layout_height="match_parent" android:gravity="center" android:text="節" android:textColor="@color/widget_text_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:layout_width="36dp" android:layout_height="match_parent" android:gravity="center" android:text="時間" android:textColor="@color/widget_text_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_timetable_today_header_bg" android:gravity="center" android:text="一" android:textColor="@color/widget_chip_text" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="二" android:textColor="@color/widget_text_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="三" android:textColor="@color/widget_text_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="四" android:textColor="@color/widget_text_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="五" android:textColor="@color/widget_text_secondary" android:textSize="10sp" android:textStyle="bold" />
+        </LinearLayout>
 
-        <TextView android:layout_width="22dp" android:layout_height="match_parent" android:gravity="center" android:text="2" android:textColor="@color/widget_text_primary" android:textSize="9.5sp" android:textStyle="bold" />
-        <TextView android:layout_width="36dp" android:layout_height="match_parent" android:gravity="center" android:text="09:10\n10:00" android:textColor="@color/widget_text_secondary" android:textSize="8sp" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:background="@drawable/widget_timetable_today_empty_bg" android:gravity="center" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:background="@drawable/widget_timetable_cell_bg" android:backgroundTint="#FF9C27B0" android:gravity="center" android:text="資料\n結構" android:textColor="@color/widget_text_primary" android:textSize="8.5sp" android:textStyle="bold" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:gravity="center" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:background="@drawable/widget_timetable_cell_bg" android:backgroundTint="#FF009688" android:gravity="center" android:text="物理" android:textColor="@color/widget_text_primary" android:textSize="8.5sp" android:textStyle="bold" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:gravity="center" />
-    </LinearLayout>
+        <!-- 預覽第 1 列 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:divider="@drawable/widget_timetable_grid_vdivider"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:showDividers="middle">
 
-    <!-- 預覽第 3 列 -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="2dp"
-        android:paddingVertical="2dp">
+            <TextView android:layout_width="22dp" android:layout_height="match_parent" android:gravity="center" android:text="1" android:textColor="@color/widget_text_primary" android:textSize="9.5sp" android:textStyle="bold" />
+            <TextView android:layout_width="36dp" android:layout_height="match_parent" android:gravity="center" android:text="08:10\n09:00" android:textColor="@color/widget_text_secondary" android:textSize="8sp" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_timetable_cell_bg" android:backgroundTint="#FF2196F3" android:gravity="center" android:text="微積分\n201" android:textColor="@color/widget_text_primary" android:textSize="8.5sp" android:textStyle="bold" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_timetable_cell_bg" android:backgroundTint="#FF4CAF50" android:gravity="center" android:text="英文" android:textColor="@color/widget_text_primary" android:textSize="8.5sp" android:textStyle="bold" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_timetable_cell_bg" android:backgroundTint="#FFFF9800" android:gravity="center" android:text="體育" android:textColor="@color/widget_text_primary" android:textSize="8.5sp" android:textStyle="bold" />
+        </LinearLayout>
 
-        <TextView android:layout_width="22dp" android:layout_height="match_parent" android:gravity="center" android:text="3" android:textColor="@color/widget_text_primary" android:textSize="9.5sp" android:textStyle="bold" />
-        <TextView android:layout_width="36dp" android:layout_height="match_parent" android:gravity="center" android:text="10:10\n11:00" android:textColor="@color/widget_text_secondary" android:textSize="8sp" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:background="@drawable/widget_timetable_cell_bg" android:backgroundTint="#FFF44336" android:gravity="center" android:text="程式\n設計" android:textColor="@color/widget_text_primary" android:textSize="8.5sp" android:textStyle="bold" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:gravity="center" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:background="@drawable/widget_timetable_cell_bg" android:backgroundTint="#FF2196F3" android:gravity="center" android:text="線性\n代數" android:textColor="@color/widget_text_primary" android:textSize="8.5sp" android:textStyle="bold" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:gravity="center" />
-        <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginHorizontal="1dp" android:layout_weight="1" android:gravity="center" />
+        <!-- 預覽第 2 列 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:divider="@drawable/widget_timetable_grid_vdivider"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:showDividers="middle">
+
+            <TextView android:layout_width="22dp" android:layout_height="match_parent" android:gravity="center" android:text="2" android:textColor="@color/widget_text_primary" android:textSize="9.5sp" android:textStyle="bold" />
+            <TextView android:layout_width="36dp" android:layout_height="match_parent" android:gravity="center" android:text="09:10\n10:00" android:textColor="@color/widget_text_secondary" android:textSize="8sp" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_timetable_today_empty_bg" android:gravity="center" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_timetable_cell_bg" android:backgroundTint="#FF9C27B0" android:gravity="center" android:text="資料\n結構" android:textColor="@color/widget_text_primary" android:textSize="8.5sp" android:textStyle="bold" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_timetable_cell_bg" android:backgroundTint="#FF009688" android:gravity="center" android:text="物理" android:textColor="@color/widget_text_primary" android:textSize="8.5sp" android:textStyle="bold" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" />
+        </LinearLayout>
+
+        <!-- 預覽第 3 列 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:divider="@drawable/widget_timetable_grid_vdivider"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:showDividers="middle">
+
+            <TextView android:layout_width="22dp" android:layout_height="match_parent" android:gravity="center" android:text="3" android:textColor="@color/widget_text_primary" android:textSize="9.5sp" android:textStyle="bold" />
+            <TextView android:layout_width="36dp" android:layout_height="match_parent" android:gravity="center" android:text="10:10\n11:00" android:textColor="@color/widget_text_secondary" android:textSize="8sp" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_timetable_cell_bg" android:backgroundTint="#FFF44336" android:gravity="center" android:text="程式\n設計" android:textColor="@color/widget_text_primary" android:textSize="8.5sp" android:textStyle="bold" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_timetable_cell_bg" android:backgroundTint="#FF2196F3" android:gravity="center" android:text="線性\n代數" android:textColor="@color/widget_text_primary" android:textSize="8.5sp" android:textStyle="bold" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" />
+            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

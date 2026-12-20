@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 課表桌面小工具表頭列底色（直角無圓角，與外框及縱橫格線無縫貼合） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/widget_timetable_header_bg" />
+    <corners android:radius="0dp" />
+</shape>

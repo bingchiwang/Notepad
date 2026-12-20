@@ -50,4 +50,8 @@
     <color name="widget_cal_more_bg">#FF374151</color>
     <color name="widget_cal_more_text">#FFE5E7EB</color>
     <color name="widget_cal_nav_bg">#FF2C313C</color>
+
+    <!-- 課表桌面小工具方格格線與表頭底色（深色模式） -->
+    <color name="widget_timetable_grid_line">#FF4B5568</color>
+    <color name="widget_timetable_header_bg">#FF282E3A</color>
 </resources>
