@@ -38,6 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,6 +57,7 @@ import com.example.notepad.reminder.TimetableReminderSettings
 import com.example.notepad.ui.components.AppButtonThemeDefaults
 import com.example.notepad.ui.components.ConfirmDeleteDialog
 import com.example.notepad.ui.components.showFeedback
+import com.example.notepad.ui.testing.UiTestTags
 import com.example.notepad.widget.TimetableWidgetUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -338,6 +342,7 @@ fun TimetableScreen(
                 Box(modifier = Modifier.weight(1f, fill = false)) {
                     Surface(
                         modifier = Modifier
+                            .testTag(UiTestTags.TIMETABLE_SEMESTER_BUTTON)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { showSemesterMenu = true },
                         shape = RoundedCornerShape(10.dp),
@@ -598,6 +603,10 @@ fun TimetableScreen(
                     onClick = { handleToggleTimeColumn() },
                     modifier = Modifier
                         .size(34.dp)
+                        .testTag(UiTestTags.TIMETABLE_TOGGLE_TIME_COLUMN)
+                        .semantics {
+                            stateDescription = if (isTimeColumnCollapsed) "時間欄已折疊" else "時間欄已展開"
+                        }
                         .background(
                             color = if (isTimeColumnCollapsed) {
                                 Color.Transparent
@@ -648,7 +657,10 @@ fun TimetableScreen(
                     colors = AppButtonThemeDefaults.filledColors(),
                     border = AppButtonThemeDefaults.filledBorder(),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier.height(34.dp)
+                    modifier = Modifier
+                        .height(34.dp)
+                        .testTag(UiTestTags.TIMETABLE_EDIT_TOGGLE)
+                        .semantics { stateDescription = "課表編輯模式已開啟" }
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
@@ -665,7 +677,10 @@ fun TimetableScreen(
                         showFeedback(context, "已進入編輯模式，點擊節數／時間或課程格即可修改")
                     },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier.height(34.dp)
+                    modifier = Modifier
+                        .height(34.dp)
+                        .testTag(UiTestTags.TIMETABLE_EDIT_TOGGLE)
+                        .semantics { stateDescription = "課表唯讀檢視模式" }
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
@@ -682,7 +697,9 @@ fun TimetableScreen(
         // === 第 2 排（僅編輯模式展開）：列數調整（- 減列 / + 加列）與重設／清空選單 ===
         AnimatedVisibility(visible = isEditMode) {
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(UiTestTags.TIMETABLE_EDIT_STATUS_BANNER),
                 shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
                 border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
@@ -736,7 +753,9 @@ fun TimetableScreen(
                             onClick = { handleAddRow() },
                             enabled = canAddRow,
                             contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
-                            modifier = Modifier.height(30.dp)
+                            modifier = Modifier
+                                .height(30.dp)
+                                .testTag(UiTestTags.TIMETABLE_ADD_ROW_BUTTON)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Add,
@@ -850,7 +869,8 @@ fun TimetableScreen(
                         if (isEditMode && canAddRow && period.index == 0) {
                             TimetableInsertRowDivider(
                                 contentDescription = "在最上方插入一列",
-                                onClick = { handleInsertRow(0) }
+                                onClick = { handleInsertRow(0) },
+                                modifier = Modifier.testTag(UiTestTags.TIMETABLE_INSERT_TOP_ROW)
                             )
                         }
                         TimetablePeriodRow(

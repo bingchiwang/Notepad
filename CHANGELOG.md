@@ -4,6 +4,21 @@
 
 ---
 
+## [1.39.0] - 2026-12-20
+### 架構維護與測試升級 (Refactored / Tested)
+- **核心巨型單檔單一職責拆分（零新增依賴、100% 維持既有套件與公開 API 向下相容）**：
+  - 將 [TimetableModels.kt](app/src/main/java/com/example/notepad/data/local/entity/TimetableModels.kt)（原 `1,414` 行）依職責拆為三份同套件檔案：`TimetableModels.kt`（`120` 行資料模型）、[TimetableLogic.kt](app/src/main/java/com/example/notepad/data/local/entity/TimetableLogic.kt)（`777` 行純業務邏輯）與 [TimetableCodec.kt](app/src/main/java/com/example/notepad/data/local/entity/TimetableCodec.kt)（`524` 行 R8 安全 JSON／雲端編解碼）。
+  - 將 [CloudSyncManager.kt](app/src/main/java/com/example/notepad/data/sync/CloudSyncManager.kt)（原 `1,155` 行）中 8 類實體 LWW 合併引擎抽出為同套件 `internal` [CloudSyncEntityMerger.kt](app/src/main/java/com/example/notepad/data/sync/CloudSyncEntityMerger.kt)（`757` 行），主協調器精簡至 `455` 行。
+  - 將 [NotesScreen.kt](app/src/main/java/com/example/notepad/ui/screens/NotesScreen.kt)（原 `1,766` 行）中 `TrashedNoteCard`、`NoteCard`、`NoteGridCard` 與 `CategoryManagerDialog` 抽出至同套件 [NotesScreenComponents.kt](app/src/main/java/com/example/notepad/ui/screens/NotesScreenComponents.kt)（`841` 行），`NotesScreen.kt` 精簡至 `975` 行；全專案主程式碼已無超過 `1,400` 行之巨型單檔。
+- **核心流程集中化 `UiTestTags` 與 TalkBack 無障礙語意補齊**：
+  - 新增 [UiTestTags.kt](app/src/main/java/com/example/notepad/ui/testing/UiTestTags.kt) 集中宣告 `31` 組測試標記，並於 [NotesScreen.kt](app/src/main/java/com/example/notepad/ui/screens/NotesScreen.kt)、[NoteEditorScreen.kt](app/src/main/java/com/example/notepad/ui/screens/NoteEditorScreen.kt)、[ItemDialogs.kt](app/src/main/java/com/example/notepad/ui/components/ItemDialogs.kt)、[ItemDatePickerComponents.kt](app/src/main/java/com/example/notepad/ui/components/ItemDatePickerComponents.kt)、[TimetableScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableScreen.kt)、[TimetableGridComponents.kt](app/src/main/java/com/example/notepad/ui/screens/TimetableGridComponents.kt) 與 [CloudSyncDialog.kt](app/src/main/java/com/example/notepad/ui/components/CloudSyncDialog.kt) 掛載 `35` 處 `testTag` 與 `12` 處無障礙 `semantics`（含 `stateDescription`、`heading()` 與 `mergeDescendants`）。
+- **新增 Compose UI 測試（`androidTest`）與純 JVM 契約測試**：
+  - 新增 [CoreDialogsComposeUiTest.kt](app/src/androidTest/java/com/example/notepad/ui/CoreDialogsComposeUiTest.kt)（驗證新增待辦非空檢核、截止日期選擇器「確定」確認流程、本機備份還原對話框合併／覆蓋模式切換與警示）與 [TimetableAndNotesComposeUiTest.kt](app/src/androidTest/java/com/example/notepad/ui/TimetableAndNotesComposeUiTest.kt)（驗證課表時間欄折疊／展開與編輯插列、記事編輯器儲存寫入 Room、記事頁即時搜尋與雙欄網格切換），採用現代 `v2.createComposeRule` 達零編譯警告。
+  - 新增純 JVM [UiTestTagsContractTest.kt](app/src/test/java/com/example/notepad/ui/testing/UiTestTagsContractTest.kt)（`3` 項契約測試），強制鎖定全部 `UiTestTags` 唯一非空且實際掛載於 UI、核心拆分檔案與單檔 `<= 1,400` 行上限，以及 Compose UI 測試檔存在性。
+- **建置衛生與版本驗證**：修復 [app/build.gradle.kts](app/build.gradle.kts) `androidTest.assets.srcDir` 過時警告（改採 `directories.add(...)`）並升版至 `versionName = "1.39.0"`（`versionCode = 13900`）；全專案達 **39 個測試套件、191 項單元測試**（`0` 失敗、`0` Gradle 與 Kotlin 編譯警告、`0` Lint 錯誤、`.kt` 檔 `0` 筆警告、`compileDebugAndroidTestKotlin` 通過）。
+
+---
+
 ## [1.38.0] - 2026-12-20
 ### 修復與優化 (Fixed / Improved)
 - **修復月曆與課表桌面小工具預覽載入失敗（「無法新增小工具。」）**：

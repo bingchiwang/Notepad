@@ -17,11 +17,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.notepad.data.sync.BackupPreview
 import com.example.notepad.data.sync.BackupRestoreMode
 import com.example.notepad.data.sync.CloudSyncUiState
+import com.example.notepad.ui.testing.UiTestTags
 import com.example.notepad.ui.theme.AppRadii
 import com.example.notepad.ui.theme.LocalCustomButtonColors
 
@@ -384,7 +388,10 @@ fun BackupRestoreConfirmDialog(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(UiTestTags.BACKUP_RESTORE_SUMMARY)
+                        .semantics(mergeDescendants = true) {}
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -438,7 +445,8 @@ fun BackupRestoreConfirmDialog(
                     subtitle = "保留目前不重複資料；相同項目以較新修改時間為準。",
                     selected = selectedMode == BackupRestoreMode.MERGE,
                     enabled = !isRestoring,
-                    onClick = { selectedMode = BackupRestoreMode.MERGE }
+                    onClick = { selectedMode = BackupRestoreMode.MERGE },
+                    modifier = Modifier.testTag(UiTestTags.BACKUP_RESTORE_MODE_MERGE)
                 )
 
                 BackupRestoreModeOption(
@@ -447,14 +455,17 @@ fun BackupRestoreConfirmDialog(
                     selected = selectedMode == BackupRestoreMode.REPLACE,
                     isDestructive = true,
                     enabled = !isRestoring,
-                    onClick = { selectedMode = BackupRestoreMode.REPLACE }
+                    onClick = { selectedMode = BackupRestoreMode.REPLACE },
+                    modifier = Modifier.testTag(UiTestTags.BACKUP_RESTORE_MODE_REPLACE)
                 )
 
                 if (selectedMode == BackupRestoreMode.REPLACE) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag(UiTestTags.BACKUP_RESTORE_REPLACE_WARNING)
                     ) {
                         Text(
                             text = "警告：完整覆蓋將刪除未包含於此備份中的本機資料，且下次雲端同步亦會將刪除結果套用至 Google 雲端硬碟。",
@@ -470,6 +481,7 @@ fun BackupRestoreConfirmDialog(
             Button(
                 onClick = { onConfirm(selectedMode) },
                 enabled = !isRestoring,
+                modifier = Modifier.testTag(UiTestTags.BACKUP_RESTORE_CONFIRM_BUTTON),
                 colors = if (selectedMode == BackupRestoreMode.REPLACE) {
                     ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
@@ -494,7 +506,8 @@ fun BackupRestoreConfirmDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                enabled = !isRestoring
+                enabled = !isRestoring,
+                modifier = Modifier.testTag(UiTestTags.BACKUP_RESTORE_CANCEL_BUTTON)
             ) {
                 Text("取消")
             }
@@ -508,8 +521,9 @@ private fun BackupRestoreModeOption(
     subtitle: String,
     selected: Boolean,
     enabled: Boolean,
-    isDestructive: Boolean = false,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isDestructive: Boolean = false
 ) {
     val accent = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     Surface(
@@ -519,8 +533,11 @@ private fun BackupRestoreModeOption(
             width = if (selected) 1.5.dp else 0.8.dp,
             color = if (selected) accent else MaterialTheme.colorScheme.outlineVariant
         ),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                stateDescription = if (selected) "已選取" else "未選取"
+            }
             .clickable(enabled = enabled, onClick = onClick)
     ) {
         Row(

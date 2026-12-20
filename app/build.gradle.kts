@@ -49,9 +49,9 @@ android {
         applicationId = "com.example.notepad"
         minSdk = 31
         targetSdk = 37
-        // 版本碼採 major * 10000 + minor * 100 + patch 單調遞增（1.38.0 -> 13800）
-        versionCode = 13800
-        versionName = "1.38.0"
+        // 版本碼採 major * 10000 + minor * 100 + patch 單調遞增（1.39.0 -> 13900）
+        versionCode = 13900
+        versionName = "1.39.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -93,7 +93,7 @@ android {
         disable += listOf("NonObservableLocale")
     }
     sourceSets {
-        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+        getByName("androidTest").assets.directories.add("$projectDir/schemas")
     }
 }
 

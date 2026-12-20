@@ -43,6 +43,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -63,6 +66,7 @@ import com.example.notepad.data.repository.TaskRepository
 import com.example.notepad.ui.components.AddTimeBlockDialog
 import com.example.notepad.ui.components.AddToDoDialog
 import com.example.notepad.ui.components.AppButtonThemeDefaults
+import com.example.notepad.ui.testing.UiTestTags
 import com.example.notepad.ui.components.ColorPickerRow
 import com.example.notepad.ui.components.ConfirmDeleteDialog
 import com.example.notepad.ui.components.DateFormatter
@@ -475,6 +479,7 @@ fun NoteEditorScreen(
                     }
 
                     Button(
+                        modifier = Modifier.testTag(UiTestTags.NOTE_EDITOR_SAVE_BUTTON),
                         colors = AppButtonThemeDefaults.filledColors(),
                         border = AppButtonThemeDefaults.filledBorder(),
                         onClick = {
@@ -624,7 +629,9 @@ fun NoteEditorScreen(
                     label = { Text("記事標題（可留白）") },
                     placeholder = { Text("輸入標題...") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(UiTestTags.NOTE_EDITOR_TITLE_INPUT)
                 )
 
                 // === 編輯器快捷工具列（核取方塊／語音輸入／附加圖片／轉待辦排程） ===
@@ -683,6 +690,11 @@ fun NoteEditorScreen(
                         item {
                             FilledTonalButton(
                                 onClick = { isPreviewMode = !isPreviewMode },
+                                modifier = Modifier
+                                    .testTag(UiTestTags.NOTE_EDITOR_PREVIEW_TOGGLE)
+                                    .semantics {
+                                        stateDescription = if (isPreviewMode) "目前為預覽模式" else "目前為編輯模式"
+                                    },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                             ) {
                                 Icon(
@@ -975,7 +987,9 @@ fun NoteEditorScreen(
                         label = { Text("記事內容（可留白，支援 Markdown 與 - [ ] 核取清單）") },
                         placeholder = { Text("寫下您的筆記、想法，或輸入 - [ ] 建立核取清單...") },
                         minLines = 7,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag(UiTestTags.NOTE_EDITOR_CONTENT_INPUT)
                     )
                 }
 

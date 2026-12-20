@@ -17,6 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,6 +30,7 @@ import com.example.notepad.data.local.entity.TimetableCourse
 import com.example.notepad.data.local.entity.TimetableLogic
 import com.example.notepad.data.local.entity.TimetablePeriod
 import com.example.notepad.data.local.entity.TimetableState
+import com.example.notepad.ui.testing.UiTestTags
 
 private val COL_PERIOD_WIDTH = 38.dp
 internal val TIMETABLE_TIME_COLUMN_WIDTH = 50.dp
@@ -97,6 +101,8 @@ internal fun TimetableHeaderRow(
                 modifier = Modifier
                     .width(timeColumnWidth)
                     .fillMaxHeight()
+                    .testTag(UiTestTags.TIMETABLE_TIME_HEADER)
+                    .semantics { contentDescription = "時間欄表頭，點擊可折疊" }
                     .clipToBounds()
                     .clickable(onClick = onToggleTimeColumn)
             ) {
@@ -319,6 +325,9 @@ internal fun TimetableInsertRowDivider(
         modifier = modifier
             .fillMaxWidth()
             .height(22.dp)
+            .semantics(mergeDescendants = true) {
+                this.contentDescription = contentDescription
+            }
             .clickable(onClick = onClick)
             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.03f)),
         verticalAlignment = Alignment.CenterVertically

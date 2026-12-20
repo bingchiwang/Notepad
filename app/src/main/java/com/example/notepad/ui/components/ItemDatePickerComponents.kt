@@ -28,6 +28,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.notepad.data.local.entity.DueDateRelativeSeverity
 import com.example.notepad.data.local.entity.ToDoDueDateLogic
+import com.example.notepad.ui.testing.UiTestTags
 import com.example.notepad.ui.theme.AppRadii
 import com.example.notepad.ui.theme.CalendarThemeResolver
 import com.example.notepad.ui.theme.LocalPersonalizationSettings
@@ -473,6 +478,12 @@ internal fun ToDoDueDateSection(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
+                .testTag(UiTestTags.TODO_DUE_DATE_CARD)
+                .semantics {
+                    stateDescription = normalizedSelected?.let {
+                        ToDoDueDateLogic.formatDueDateWithWeekday(it)
+                    } ?: "尚未設定到期日"
+                }
                 .clip(RoundedCornerShape(12.dp))
                 .clickable { showDatePickerDialog = true },
             shape = RoundedCornerShape(12.dp),
@@ -693,7 +704,10 @@ private fun ToDoDatePickerDialog(
                             } ?: "尚未設定到期日",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .testTag(UiTestTags.TODO_DATE_PICKER_PREVIEW)
+                                .semantics { heading() }
                         )
                     }
                     if (viewYear != todayYear || viewMonth != todayMonth || isPickingYearMonth) {
@@ -922,6 +936,7 @@ private fun ToDoDatePickerDialog(
                             viewMonth = todayMonth
                             isPickingYearMonth = false
                         },
+                        modifier = Modifier.testTag(UiTestTags.TODO_DATE_PICKER_TODAY_BUTTON),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Text("選今天")
@@ -929,6 +944,7 @@ private fun ToDoDatePickerDialog(
                     if (pendingDateMillis != null) {
                         TextButton(
                             onClick = { pendingDateMillis = null },
+                            modifier = Modifier.testTag(UiTestTags.TODO_DATE_PICKER_CLEAR_BUTTON),
                             colors = ButtonDefaults.textButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error
                             ),
@@ -950,12 +966,16 @@ private fun ToDoDatePickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag(UiTestTags.TODO_DATE_PICKER_CANCEL_BUTTON)
+                    ) {
                         Text("取消")
                     }
                     Button(
                         onClick = { onDateSelected(pendingDateMillis) },
                         enabled = canConfirm,
+                        modifier = Modifier.testTag(UiTestTags.TODO_DATE_PICKER_CONFIRM_BUTTON),
                         shape = RoundedCornerShape(AppRadii.control),
                         colors = AppButtonThemeDefaults.filledColors(),
                         border = AppButtonThemeDefaults.filledBorder()

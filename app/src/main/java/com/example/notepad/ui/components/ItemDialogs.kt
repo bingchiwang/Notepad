@@ -18,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
@@ -30,6 +31,7 @@ import com.example.notepad.data.local.entity.Subtask
 import com.example.notepad.data.local.entity.SubtaskLogic
 import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.data.local.entity.ToDoDueDateLogic
+import com.example.notepad.ui.testing.UiTestTags
 import java.util.Calendar
 
 /**
@@ -357,7 +359,9 @@ fun AddToDoDialog(
                         { Text("任務名稱不得為空白", color = MaterialTheme.colorScheme.error) }
                     } else null,
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(UiTestTags.TODO_TITLE_INPUT)
                 )
 
                 OutlinedTextField(
@@ -441,11 +445,15 @@ fun AddToDoDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag(UiTestTags.TODO_CANCEL_BUTTON)
+                    ) {
                         Text("取消")
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
+                        modifier = Modifier.testTag(UiTestTags.TODO_SAVE_BUTTON),
                         colors = AppButtonThemeDefaults.filledColors(),
                         border = AppButtonThemeDefaults.filledBorder(),
                         onClick = {
@@ -549,7 +557,9 @@ fun EditToDoDialog(
                         { Text("任務名稱不得為空白", color = MaterialTheme.colorScheme.error) }
                     } else null,
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(UiTestTags.TODO_TITLE_INPUT)
                 )
 
                 OutlinedTextField(
@@ -618,11 +628,15 @@ fun EditToDoDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag(UiTestTags.TODO_CANCEL_BUTTON)
+                    ) {
                         Text("取消")
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
+                        modifier = Modifier.testTag(UiTestTags.TODO_SAVE_BUTTON),
                         colors = AppButtonThemeDefaults.filledColors(),
                         border = AppButtonThemeDefaults.filledBorder(),
                         onClick = {

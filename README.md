@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-188%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-191%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -253,7 +253,7 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **38 個單元測試套件、共 188 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與 Markdown 分享、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒與 RFC 5545 `.ics` 匯出、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v9` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算與五大桌面小工具邏輯（含背景透明度換算與 `@RemoteView` 佈局白名單契約）：
+本專案包含 **39 個單元測試套件、共 191 項自動化測試案例**（並於 `androidTest` 配置 Room 遷移測試與 `CoreDialogsComposeUiTest`、`TimetableAndNotesComposeUiTest` 兩份 Compose UI 測試），涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與 Markdown 分享、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒與 RFC 5545 `.ics` 匯出、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v9` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算、五大桌面小工具邏輯（含背景透明度換算與 `@RemoteView` 佈局白名單契約）及 `UiTestTags`／大檔拆分架構維護契約：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
@@ -294,6 +294,7 @@ com.example.notepad/
 | `P1TimetableScheduleAndReminderTest` | 4 | 課表週末擴充（含編解碼／小工具／提醒／ICS）、排程重疊／複製／範本、提醒國曆與農曆每年重複及同步映射 |
 | `P2ToDoFilterSortAndSyncTest` | 3 | 待辦標籤萃取、多關鍵字搜尋、優先級／到期日／建立時間排序與 `dynamicColorEnabled`／`colorPalette` 同步往返 |
 | `WidgetLayoutRemoteViewsContractTest` | 2 | 全專案小工具與預覽佈局 XML 遵守 Android `@RemoteView` 白名單與預覽節點上限契約 |
+| `UiTestTagsContractTest` | 3 | `UiTestTags` 唯一非空與 UI 掛載率、無障礙語意、課表／記事／雲端同步拆檔結構與單檔 `<= 1,400` 行上限、Compose UI 測試契約 |
 | `ExampleUnitTest` | 1 | 基礎 JUnit 測試環境驗證 |
 
 ---
@@ -313,7 +314,7 @@ com.example.notepad/
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
 - **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v8 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_58`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_59`）之實作細節與驗收標準。
 
 ---
 
@@ -326,7 +327,7 @@ com.example.notepad/
 
 ### 常用 Gradle 指令
 ```bash
-# 1. 執行全部 188 項單元測試
+# 1. 執行全部 191 項單元測試
 ./gradlew testDebugUnitTest
 
 # 2. 建置 Debug APK

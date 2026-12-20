@@ -641,6 +641,17 @@
   - 月曆與課表桌面小工具預覽與實例皆嚴格遵守 `@RemoteView` 白名單，無「無法新增小工具。」；月曆小工具含提醒並以雙行顯示更完整標題；APP 內月曆以長條狀標記所有記事／待辦／提醒事件
   - `./gradlew build compileDebugAndroidTestKotlin`（188 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_59_TestingAndArchitectureMaintenance: 完成 P2 測試與架構維護（巨型單檔 SRP 拆分、集中化 `UiTestTags` 與無障礙語意、Compose UI `androidTest`、JVM 架構契約與建置警告歸零，`v1.39.0`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - **巨型單檔 SRP 拆分（100% 維持既有套件與公開 API 向下相容）**：將 `TimetableModels.kt`（`1,414` 行）拆分為 `TimetableModels.kt`（`120` 行）、`TimetableLogic.kt`（`777` 行）與 `TimetableCodec.kt`（`524` 行）；將 `CloudSyncManager.kt`（`1,155` 行）8 類實體合併邏輯抽出為 `internal class CloudSyncEntityMerger`（`CloudSyncEntityMerger.kt` `757` 行，`CloudSyncManager.kt` 降至 `455` 行）；將 `NotesScreen.kt`（`1,766` 行）卡片與分類對話框抽出為 `NotesScreenComponents.kt`（`841` 行，`NotesScreen.kt` 降至 `975` 行）。全專案主程式碼不再有超過 `1,400` 行之單檔。
+  - **測試標記與無障礙語意**：新增 `UiTestTags.kt`（31 組常數），於 7 個核心畫面／對話框檔補齊 `35` 處 `testTag` 與 `12` 處 TalkBack `semantics`（`stateDescription`、`heading()`、`mergeDescendants`）。
+  - **Compose UI 與架構契約測試**：新增 `CoreDialogsComposeUiTest.kt`（3 項）與 `TimetableAndNotesComposeUiTest.kt`（3 項，採 `v2.createComposeRule` 無警告）並新增純 JVM `UiTestTagsContractTest.kt`（3 項）鎖定測試標記掛載與大檔拆分上限；同步修復 `app/build.gradle.kts` `assets.srcDir` 過時警告（改用 `directories.add(...)`）並升版 `1.39.0`（`13900`）。
+  - **驗證結果**：全專案達 **39 套件、191 項單元測試** 0 失敗、0 Gradle 與 Kotlin 編譯警告、0 Lint 錯誤（`.kt` 檔 0 筆警告）與 `compileDebugAndroidTestKotlin` 通過。
+- **驗收標準 (Acceptance Criteria):**
+  - 三大核心模組單檔均拆分至健康上限內且零破壞既有呼叫端；核心 UI 流程補齊 `UiTestTags`、TalkBack 語意與 Compose UI 測試
+  - `./gradlew build compileDebugAndroidTestKotlin`（191 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)
