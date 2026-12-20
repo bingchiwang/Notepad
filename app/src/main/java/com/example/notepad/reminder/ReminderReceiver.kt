@@ -14,6 +14,7 @@ import com.example.notepad.data.local.entity.SyncStatus
 import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.data.preferences.NotificationPreferences
 import com.example.notepad.data.preferences.QuietHoursBehavior
+import com.example.notepad.widget.CalendarWidgetUpdater
 import com.example.notepad.widget.QuickNoteWidgetContract
 import com.example.notepad.widget.TodayScheduleWidgetUpdater
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +60,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         db.reminderDao().markAsFired(reminderId, now)
                     }
                     TodayScheduleWidgetUpdater.notifyDataChanged(appContext)
+                    CalendarWidgetUpdater.notifyDataChanged(appContext)
                     return@launch
                 }
 
@@ -79,6 +81,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         notificationsEnabled = true
                     )
                     TodayScheduleWidgetUpdater.notifyDataChanged(appContext)
+                    CalendarWidgetUpdater.notifyDataChanged(appContext)
                     return@launch
                 }
 
@@ -121,6 +124,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     db.reminderDao().markAsFired(reminderId, now)
                 }
                 TodayScheduleWidgetUpdater.notifyDataChanged(appContext)
+                CalendarWidgetUpdater.notifyDataChanged(appContext)
             } catch (_: Exception) {
             } finally {
                 pendingResult.finish()

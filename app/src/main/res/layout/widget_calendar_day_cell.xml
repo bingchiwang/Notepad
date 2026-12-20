@@ -9,8 +9,8 @@
     android:background="@drawable/widget_cal_cell_bg"
     android:gravity="top|center_horizontal"
     android:orientation="vertical"
-    android:paddingHorizontal="2dp"
-    android:paddingVertical="2.5dp">
+    android:paddingHorizontal="1dp"
+    android:paddingVertical="1.5dp">
 
     <TextView
         android:id="@+id/widget_cal_day_number"
@@ -49,15 +49,15 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="1.5dp"
         android:background="@drawable/widget_cal_note_pill_bg"
-        android:drawablePadding="2dp"
         android:ellipsize="end"
-        android:gravity="center_vertical"
+        android:gravity="start|center_vertical"
         android:includeFontPadding="false"
-        android:maxLines="1"
-        android:paddingHorizontal="3dp"
+        android:lineSpacingExtra="-1.5dp"
+        android:maxLines="2"
+        android:paddingHorizontal="1.5dp"
         android:paddingVertical="1dp"
         android:textColor="@color/widget_cal_note_text"
-        android:textSize="8.5sp"
+        android:textSize="8sp"
         android:visibility="gone" />
 
     <TextView
@@ -66,15 +66,15 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="1.5dp"
         android:background="@drawable/widget_cal_todo_pill_bg"
-        android:drawablePadding="2dp"
         android:ellipsize="end"
-        android:gravity="center_vertical"
+        android:gravity="start|center_vertical"
         android:includeFontPadding="false"
-        android:maxLines="1"
-        android:paddingHorizontal="3dp"
+        android:lineSpacingExtra="-1.5dp"
+        android:maxLines="2"
+        android:paddingHorizontal="1.5dp"
         android:paddingVertical="1dp"
         android:textColor="@color/widget_cal_todo_text"
-        android:textSize="8.5sp"
+        android:textSize="8sp"
         android:visibility="gone" />
 
     <TextView

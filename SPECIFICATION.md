@@ -6,7 +6,7 @@
 - **開發語言與框架**：Kotlin 2.2.10、Jetpack Compose（Material Design 3）、Jetpack Navigation 3、Compose Material Adaptive
 - **SDK 支援範圍**：`minSdk = 31`（Android 12）、`compileSdk = 37`、`targetSdk = 37`
 - **架構設計模式**：輕量手動 DI 容器（`DayFlowApplication` / `AppContainer`）+ Facade Pattern（`LunarCalendarFacade`）+ Repository Pattern（`TaskRepository`、`NoteRepository`）+ DataStore Preferences + Offline-First Google Drive Cloud Sync（`CloudSyncManager` / `GoogleDriveRemoteDataSource`）
-- **目前應用版本**：`versionName = "1.37.1"`（`versionCode = 13701`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 9`
+- **目前應用版本**：`versionName = "1.38.0"`（`versionCode = 13800`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 9`
 
 ---
 
@@ -92,7 +92,7 @@
 
 ### 3.4 多學期每週課表（1～15 列動態增減與編輯模式鎖定）、離線農曆萬年曆、每日排程與番茄鐘
 - **多學期可動態增減列數每週課表（`TimetableScreen` / `TimetablePreferences` / `TimetableLogic` / `TimetableCodec`）**：位於底部導覽「待辦」與「月曆」之間，支援**多學期課表管理**（不刪除當學期即可新增下學期或多個學期課表，自動建議下學期名稱並可選沿用目前節數／時間，支援即時切換、重新命名與二次確認刪除且至少保留 1 學期）；介面預設為**唯讀檢視模式**（直接點擊節數、時間或空白格不會誤改，點擊既有課程僅顯示唯讀詳情視窗），須按下頂部「`編輯`」鍵解鎖後（切換為「`✓ 完成`」）方開放編輯節數／時間、課程與 1～15 列動態增減；採固定表頭一屏完整顯示 7 欄（第 1 欄「節數」、第 2 欄「時間」、第 3–7 欄「星期一～星期五」，自動淡色標註今日星期；「時間」欄支援於檢視與編輯模式下透過頂部時鐘鈕或點擊「時間 ‹／節數 ›」表頭折疊展開以擴寬課程格，折疊狀態採本機 DataStore 持久化且即時同步桌面課表小工具整週模式，不觸發雲端同步；各學期另可於學期選單切換 `includeWeekend` 開啟週六／週日欄，關閉時保留既有週末課程不誤刪）搭配 **1～15 列（預設 12 列）** 垂直捲動（編輯模式且未達上限時於最上方與各列之間提供「＋插入」列，保留既有節數／時間並將後續課程連同 `groupId` 自動下移一格）；課程編輯支援**一門課一次選擇多節課（同日與跨星期自由多選）**、編輯自動帶出同門課全部節次（透過 `groupId` 綁定並向下相容舊資料）同步修改／增減、覆蓋衝突即時警示、單格或整門課二次確認清除與課程彩色邊框上色（中性底色搭配 `2.dp` 課程主題色邊框與淺／深色主題自動高對比文字），並透過 `SyncEntityType.TIMETABLE` 將全部學期與切換狀態納入 Google 雲端硬碟雙向同步及即時刷新桌面課表小工具；學期下拉選單另提供「匯出課表 (.ics)」，先透過 `ExportTimetableIcsDialog` 自訂開學起始日（含今天／下週一預設）與重複週數（`1..52`，預設 `18` 週，附日期區間預覽），再透過 `IcsCalendarExporter`（純 JVM RFC 5545，自動合併同日連堂、支援 `TZID`／`RRULE` `MO`–`SU`、CRLF 與 75-octet UTF-8 折行）與 SAF `CreateDocument("text/calendar")` 零權限匯出。
-- **離線農曆萬年曆（`LunarCalendarFacade` / `LunarCalendarEngine` / `SolarTermAstronomy` / `CalendarScreen`）**：支援 1900–2100 年全表校驗之農曆日、閏月（「閏X月」標示）、干支生肖、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）與台灣節慶演算，並連動當日記事、待辦與提醒項目。
+- **離線農曆萬年曆（`LunarCalendarFacade` / `LunarCalendarEngine` / `SolarTermAstronomy` / `CalendarScreen`）**：支援 1900–2100 年全表校驗之農曆日、閏月（「閏X月」標示）、干支生肖、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）與台灣節慶演算，月曆日期格透過 `CalendarWidgetLogic.resolveDayBarMarkers` 將當日任何事件（未完成待辦、待觸發提醒、非回收桶記事及弱化顯示之已完成／已觸發項）統一以日期下方最多 3 條圓角長條色帶標記（含 WCAG 低對比細邊框保護），並連動當日記事、待辦與提醒項目。
 - **每日時間規畫與內嵌番茄鐘（`ScheduleScreen` / `PomodoroScreen` / `PomodoroController` / `PomodoroTimerService` / `WeeklyStatsLogic`）**：於「時間規畫表」內整合「`⏰ 時間規畫`」與「`🍅 番茄鐘`」雙分頁，以日期切換檢視時間區塊、計算當日完成率進度條，支援 `SchedulePlanningLogic`「複製前一天」與「套用範本」（標準工作日／專注讀書日／輕鬆週末日，採附加寫入不覆蓋既有行程）及半開區間 `[start, end)` 時段重疊警示（`TimeBlockCard`「時段重疊」徽章與編輯對話框非阻擋警示橫幅，並阻擋結束時間早於或等於開始時間），並可一鍵將排程或待辦任務帶入番茄鐘。番茄鐘以 `SharedPreferences` 持久化 `endAtWallMillis` 與 `sessionId`（切頁、旋轉、背景與 Doze 不漂移不重置，且透過 `lastCompletedSessionId` 冪等防重），搭配 `foregroundServiceType="specialUse"` 前景服務（系統原生倒數 Chronometer 通知與暫停／繼續／停止動作）、`AlarmManager.RTC_WAKEUP` 喚醒、開機／啟動補結算與 `OpenPomodoroTab` 通知深層連結；支援自訂專注（`1..120` 分）／短休（`1..60` 分）／長休（`1..60` 分）時長與獨立音效／震動開關（4 組專用通知頻道＋`VibratorManager`），完成後自動寫入 `PomodoroRecord` 並依實際 `durationMinutes` 加總今日專注時長，另提供「近 7 日專注與完成」迷你長條圖與近 7 日完成／待完成待辦統計卡。
 - **課表課前自動提醒（`TimetableReminderLogic` / `TimetableReminderScheduler` / `TimetableReminderReceiver`）**：於課表頁頂部提供鈴鐺設定按鈕（預設關閉，可選 `5 / 10 / 15 / 30` 分鐘前並即時預覽下一堂排程），採單一滾動 `AlarmManager.RTC_WAKEUP`（觸發後自動排定下一堂）並合併同日連續多節同課（僅於首節前提醒一次）；沿用全域通知總開關（關閉即取消）與勿擾時段（勿擾期間以靜音頻道送達），並隨課表異動、雲端同步、備份還原與裝置重開機自動重排，點擊通知直達課表分頁。
 - **記事編輯進階功能、跨模組全域搜尋與系統入口（`NoteEditorLogic` / `NoteMarkdownPreviewCard` / `GlobalSearchLogic` / `shortcuts.xml`）**：記事編輯器支援 500ms 合併快照復原／重做（上限 50 層）、即時字數／行數／核取進度／閱讀時間統計、Markdown 標題／粗體／斜體快捷鍵與互動核取閱讀預覽，以及「純文字／Markdown」系統分享；頂部工具列新增跨模組全域搜尋（支援空白多關鍵字、排除回收桶、比對待辦子任務與去重多節課程）；`MainActivity` 支援接收系統分享 `ACTION_SEND`（純文字與單張圖片）與靜態 App Shortcuts（新增記事、語音快記、新增待辦）。
@@ -147,18 +147,18 @@
 
 ### 3.11 月曆桌面小工具與全小工具圖示系統（`CalendarWidgetProvider` / `CalendarWidgetLogic` / `CalendarWidgetPreferences` / `CalendarWidgetConfigureActivity`）
 - **動態週數、每週橫線區隔、可調日期字體大小與大字體年月標題（同步 App 月曆）**：透過 `CalendarWidgetLogic.resolveMonthGrid` 依當月實際週數動態產生 4～6 週 × 7 天（28／35／42 格，週日為首日）月曆列與放大版 `18sp`「`YYYY年 M月`」標題，星期日標題「日」與星期日日期數字均為紅色，每週之間以橫線區隔（不畫每日獨立方框），今天日期以藍色底色與外框（`widget_cal_today_bg.xml`）標示；格內國曆日號採「置中靠上（`top|center_horizontal`）」對齊，支援透過 `CalendarWidgetDateFontSize` 調整 **小（`9.5sp`）／標準（`11sp`）／大（`13.5sp`）／特大（`16sp`）** 四段日期字體大小（農曆副標同步縮放 `7sp`～`10sp`，可於 App 設定中心「月曆與桌面小工具」分類、桌面小工具設定頁或點擊小工具左上角月曆圖示即時調整），農曆欄位採繁體中文與台灣節慶，並於 App 切換年月或異動資料時即時同步桌面小工具。
-- **直接顯示圖示＋文字標籤與多筆截斷規則（不使用小圓點）**：
-  - 將該日建立的 `Note`（依 `createdAt` 歸屬當日）與該日到期的 `ToDo`（依 `dueDate` 歸屬當日）直接以附帶類型圖示（`ic_widget_cal_event_note` / `ic_widget_cal_event_todo` / `ic_widget_cal_event_todo_done`）之單行省略文字膠囊（`maxLines = 1, ellipsize = end`）呈現於日期格內，並以不同底色區分記事（暖琥珀底色）與待辦事項（湛藍底色／已完成翠綠底色）。
-  - 每個日期格最多直接顯示 2 筆事項（`MAX_VISIBLE_EVENTS = 2`）；當同一天超過 2 筆事項時，自動計算剩餘筆數並顯示「`＋N 項`」標籤（例如共 5 筆時顯示前 2 筆及「`＋3 項`」）。
+- **直接顯示雙行完整標題標籤與多筆截斷規則（涵蓋記事／待辦／提醒）**：
+  - 將該日建立的 `Note`（依 `createdAt` 歸屬當日）、該日到期的 `ToDo`（依 `dueDate` 歸屬當日）與該日排定的 `Reminder`（依 `triggerAt` 歸屬當日）直接以雙行緊湊文字膠囊（`maxLines = 2, textSize = 8sp, ellipsize = end`，移除前綴小圖示並縮減水平留白以最大化完整標題顯示）呈現於日期格內，並以不同底色區分記事（暖琥珀底色）、待辦事項（湛藍底色／已完成翠綠底色）與提醒事項（玫紅底色／已觸發柔灰玫底色）。
+  - 每個日期格最多直接顯示 2 筆事項（`MAX_VISIBLE_EVENTS = 2`，排序為未完成待辦 → 待觸發提醒 → 記事 → 已完成待辦 → 已觸發提醒）；當同一天超過 2 筆事項時，自動計算剩餘筆數並顯示「`＋N 項`」標籤（例如共 5 筆時顯示前 2 筆及「`＋3 項`」）。
 - **五大桌面小工具擬真預覽版面與選單圖示（Widget Preview Layouts & Picker Icons）**：
-  - 於 `res/xml/*_widget_info.xml` 同時配置 Android 12+ 擬真即時預覽版面 `android:previewLayout`（`widget_preview_layout_quick_note`、`widget_preview_layout_todo`、`widget_preview_layout_today_schedule`、`widget_preview_layout_calendar`、`widget_preview_layout_timetable`，自動隨系統淺／深色切換並還原實際排版）及靜態備援預覽圖 `android:previewImage`（`widget_preview_*`，向量寬高維持原比例縮放至 `200dp` 以內以消除 `VectorRaster` 警告）；並於 `AndroidManifest.xml` 配置貼近實際小工具外觀之迷你卡片選單圖示（`ic_widget_picker_*`）。
+  - 於 `res/xml/*_widget_info.xml` 同時配置 Android 12+ 擬真即時預覽版面 `android:previewLayout`（`widget_preview_layout_quick_note`、`widget_preview_layout_todo`、`widget_preview_layout_today_schedule`、`widget_preview_layout_calendar`、`widget_preview_layout_timetable`，全面採純 `@RemoteView` 白名單 `<LinearLayout>` 實作且節點數 `<= 80`，由 `WidgetLayoutRemoteViewsContractTest` 鎖定防回歸，自動隨系統淺／深色切換並還原實際排版）及靜態備援預覽圖 `android:previewImage`（`widget_preview_*`，向量寬高維持原比例縮放至 `200dp` 以內以消除 `VectorRaster` 警告）；並於 `AndroidManifest.xml` 配置貼近實際小工具外觀之迷你卡片選單圖示（`ic_widget_picker_*`）。
 - **點擊互動與深層連結**：
-  - 點擊日期格或「`＋N 項`」：透過 `WidgetDeepLink.OpenCalendarDay(dateMillis, openQuickAdd = false)` 開啟 `CalendarRoute` 並跳轉至該日期，同時顯示該日記事清單、待辦清單與提醒清單。
+  - 點擊日期格、格內提醒膠囊或「`＋N 項`」：透過 `WidgetDeepLink.OpenCalendarDay(dateMillis, openQuickAdd = false)` 開啟 `CalendarRoute` 並跳轉至該日期，同時顯示該日記事清單、待辦清單與提醒清單。
   - 點擊格內記事膠囊：透過 `WidgetDeepLink.EditNote(noteId)` 直接開啟 `NoteEditorRoute` 編輯該篇記事。
   - 點擊格內待辦膠囊：透過 `WidgetDeepLink.OpenToDoDetail(taskId)` 直接開啟 `TaskDetailRoute` 查看或修改該筆待辦事項。
   - 點擊左右箭頭：發送廣播 `ACTION_PREV_MONTH` / `ACTION_NEXT_MONTH` 切換顯示月份。
   - 點擊「`+ 新增`」按鈕：透過 `WidgetDeepLink.OpenCalendarDay(dateMillis, openQuickAdd = true)` 開啟月曆快速建立對話框，一鍵選擇建立該日記事（帶入 `initialCreatedAtMillis`）或建立該日待辦事項。
-- **即時聯動刷新**：`NoteRepository.onLocalDataChanged`、`TaskRepository.onLocalDataChanged`、`WidgetTaskActions.completeToDo`、`CalendarScreen` 年月切換與 `CloudSyncManager.onRemoteDataSynced` 皆連動 `CalendarWidgetUpdater`。
+- **即時聯動刷新**：`NoteRepository.onLocalDataChanged`、`TaskRepository.onLocalDataChanged`、`ReminderReceiver`、`ReminderActionReceiver`、`WidgetTaskActions.completeToDo`、`CalendarScreen` 年月切換與 `CloudSyncManager.onRemoteDataSynced` 皆連動 `CalendarWidgetUpdater`。
 
 ### 3.12 雙模式每週課表桌面小工具（`TimetableWidgetProvider` / `TimetableWidgetLogic` / `TimetableWidgetPreferences`）
 - **頂部一鍵雙模式切換與多學期標示**：透過 `TimetableWidgetPreferences` 依 `appWidgetId` 保存模式，預設呈現 **整週 N×7 課表網格**（固定 7 欄表頭、今日星期標註、最多 15 列垂直捲動、課程方塊採透明底搭配 `1.5dp` 圓角彩色邊框與淺／深色自適應字色；存在多個學期時標題自動顯示目前學期名稱）；點擊右上模式鈕可即時切換為 **今日課表清單**（含星期一～週五切換箭頭與週末自動預覽週一，顯示節數、時間、課名、教室與備註）。
@@ -169,7 +169,7 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **37 個測試類別、184 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **38 個測試類別、188 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -194,7 +194,7 @@
 21. `QuickNoteWidgetLogicTest`（7 項）：驗證桌面記事小工具分類篩選編解碼、釘選與更新時間排序、分類遺失安全退回、空白標題／多行摘要格式化與新增／編輯深度連結解析。
 22. `ToDoWidgetLogicTest`（5 項）：驗證待辦小工具未完成任務過濾、高中低優先級與截止日排序、徽章與標籤格式、逾期／今日／明日／未來截止日判別與深度連結解析。
 23. `TodayScheduleWidgetLogicTest`（5 項）：驗證今日行程小工具今天到期待辦過濾、今日完成進度統計（含時間規劃與到期任務）、即將到來提醒篩選與時間格式及深度連結解析。
-24. `CalendarWidgetLogicTest`（9 項）：驗證月曆小工具跨年月份進退位、4／5／6 週動態週數列與週日紅字標記、四段日期字體大小解析與傳遞、非當月快速新增預設日、記事與待辦同日歸類排序、超過 2 筆截斷與「`＋3 項`」顯示規則、台灣節慶與農曆顯示切換及深度連結解析。
+24. `CalendarWidgetLogicTest`（11 項）：驗證月曆小工具跨年月份進退位、4／5／6 週動態週數列與週日紅字標記、四段日期字體大小解析與傳遞、非當月快速新增預設日、記事／待辦／提醒同日歸類排序（含已觸發 `✓ ` 與空白標題回退）、超過 2 筆截斷與「`＋3 項`」顯示規則、台灣節慶與農曆顯示切換、App 內月曆全事件長條標記彙整（`resolveDayBarMarkers` 排除回收桶記事與正規化到期日）及深度連結解析。
 25. `TimetableWidgetLogicTest`（3 項）：驗證雙模式課表小工具整週 15 列網格與邊框色／WCAG 對比字色、今日課表篩選／週末預覽／空狀態、週一至週五循環切換及 `OpenTimetableTab` 深度連結解析。
 26. `ToDoDueDateLogicTest`（4 項）：驗證待辦截止日快捷選項平日／週末自動去重、不同時分正規化比對、含星期與相對倒數／明日警示／逾期狀態格式化及跨年年月邊界位移。
 27. `WidgetOpacityLogicTest`（3 項）：驗證桌面小工具不透明度 `0..100` 正規化與 `5%` 刻度對齊、外層與內層卡片 Alpha 分層換算、霧面磨砂紋理與高光邊框包絡曲線（`0%`/`100%` 歸零、端點淡入淡出、中段達峰值）、ARGB 替換與繁體中文等級摘要格式化。
@@ -208,6 +208,7 @@
 35. `BackupRulesContractTest`（2 項）：驗證 `data_extraction_rules.xml`（`cloud-backup`／`device-transfer`）與 `backup_rules.xml` 維持一致的嚴格白名單、`disableIfNoEncryptionCapabilities="true"`，且不含 `file/.`／`sharedpref/.`／`root/.` 萬用規則與敏感／裝置專屬檔案。
 36. `P1TimetableScheduleAndReminderTest`（4 項）：驗證課表週末切換隱藏並保留既有課程與 JSON／雲端／小工具／課前提醒／ICS（`SA`／`SU`）連動、排程半開區間重疊偵測／複製前一天／3 組內建範本與時間區間檢核、提醒獨立重複規則（含月底／閏日與農曆每年及閏月／小月回退）以及 `SyncDocumentMapper` 重複欄位往返與舊版快照預設回退。
 37. `P2ToDoFilterSortAndSyncTest`（3 項）：驗證 `ToDoFilterAndSortLogic` 標籤萃取去重排序、多關鍵字跨欄位搜尋／標籤與優先級篩選／三種排序（優先級／到期日／建立時間，未設到期日與已完成置後）以及 `SyncDocumentMapper` `dynamicColorEnabled` 與 `colorPalette` 往返與舊版快照預設回退。
+38. `WidgetLayoutRemoteViewsContractTest`（2 項）：驗證全部 20 份 `res/layout*/widget_*.xml` 與 5 份 `*_widget_info.xml` 宣告之 `initialLayout`／`previewLayout` 僅使用 Android `@RemoteView` 白名單元件且預覽 XML 節點數 `<= 80`。
 
 ---
 

@@ -22,10 +22,10 @@ import kotlinx.coroutines.launch
  *
  * 支援功能：
  * - 顯示完整月份與星期標題，並以藍色背景／外框明顯標示今天日期
- * - 直接於日期格內顯示最多 2 筆記事／待辦文字標籤（不再使用小圓點），不同底色區分記事與待辦
- * - 同一天超過 2 筆時顯示「＋N 項」，超長標題自動省略呈現
+ * - 直接於日期格內顯示最多 2 筆雙行記事／待辦／提醒文字標籤（去除前綴圖示以保留更完整標題），不同底色區分三類事件
+ * - 同一天超過 2 筆時顯示「＋N 項」，超長標題自動換行並於第二行尾省略呈現
  * - 支援上一個月／下一個月切換與點擊年月標題回到當月
- * - 完整點擊互動：點擊日期看該日清單、點擊記事進編輯頁、點擊待辦看詳情／編輯、點擊新增快速建立記事或待辦
+ * - 完整點擊互動：點擊日期或提醒看該日清單、點擊記事進編輯頁、點擊待辦看詳情／編輯、點擊新增快速建立記事或待辦
  */
 class CalendarWidgetProvider : AppWidgetProvider() {
 
@@ -114,7 +114,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
         )
 
         /**
-         * 讀取本地記事與待辦任務並重新繪製指定月曆桌面小工具
+         * 讀取本地記事、待辦任務與提醒事項並重新繪製指定月曆桌面小工具
          */
         suspend fun updateWidgetsInternal(
             context: Context,
@@ -126,6 +126,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             val database = AppDatabase.getDatabase(context)
             val notes = database.noteDao().getAllNotesOnce()
             val todos = database.toDoDao().getAllToDosOnce()
+            val reminders = database.reminderDao().getAllRemindersOnce()
             val preferences = CalendarWidgetPreferences(context)
             val nowMillis = System.currentTimeMillis()
 
@@ -141,6 +142,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                     month = displayMonth,
                     notes = notes,
                     todos = todos,
+                    reminders = reminders,
                     todayMillis = nowMillis,
                     showLunarDate = showLunarDate,
                     dateFontSize = dateFontSize
@@ -418,29 +420,22 @@ class CalendarWidgetProvider : AppWidgetProvider() {
             cellViews.setViewVisibility(pillViewId, View.VISIBLE)
             cellViews.setTextViewText(pillViewId, event.title)
 
-            val (bgRes, textColorRes, iconRes) = when (event.type) {
-                CalendarEventType.NOTE -> Triple(
-                    R.drawable.widget_cal_note_pill_bg,
-                    R.color.widget_cal_note_text,
-                    R.drawable.ic_widget_cal_event_note
-                )
+            val (bgRes, textColorRes) = when (event.type) {
+                CalendarEventType.NOTE ->
+                    R.drawable.widget_cal_note_pill_bg to R.color.widget_cal_note_text
                 CalendarEventType.TODO -> if (event.isCompleted) {
-                    Triple(
-                        R.drawable.widget_cal_todo_done_pill_bg,
-                        R.color.widget_cal_todo_done_text,
-                        R.drawable.ic_widget_cal_event_todo_done
-                    )
+                    R.drawable.widget_cal_todo_done_pill_bg to R.color.widget_cal_todo_done_text
                 } else {
-                    Triple(
-                        R.drawable.widget_cal_todo_pill_bg,
-                        R.color.widget_cal_todo_text,
-                        R.drawable.ic_widget_cal_event_todo
-                    )
+                    R.drawable.widget_cal_todo_pill_bg to R.color.widget_cal_todo_text
+                }
+                CalendarEventType.REMINDER -> if (event.isCompleted) {
+                    R.drawable.widget_cal_reminder_done_pill_bg to R.color.widget_cal_reminder_done_text
+                } else {
+                    R.drawable.widget_cal_reminder_pill_bg to R.color.widget_cal_reminder_text
                 }
             }
             cellViews.setInt(pillViewId, "setBackgroundResource", bgRes)
             cellViews.setTextColor(pillViewId, ContextCompat.getColor(context, textColorRes))
-            cellViews.setTextViewCompoundDrawablesRelative(pillViewId, iconRes, 0, 0, 0)
 
             val clickIntent = when (event.type) {
                 CalendarEventType.NOTE -> QuickNoteWidgetContract.buildEditNoteIntent(
@@ -454,6 +449,13 @@ class CalendarWidgetProvider : AppWidgetProvider() {
                     taskId = event.id
                 ).apply {
                     data = "notepad://widget/calendar/todo/$appWidgetId/$dayStartMillis/${event.id}/$slotIndex".toUri()
+                }
+                CalendarEventType.REMINDER -> QuickNoteWidgetContract.buildOpenCalendarDayIntent(
+                    context = context,
+                    dateMillis = dayStartMillis,
+                    openQuickAdd = false
+                ).apply {
+                    data = "notepad://widget/calendar/reminder/$appWidgetId/$dayStartMillis/${event.id}/$slotIndex".toUri()
                 }
             }
             val clickPendingIntent = PendingIntent.getActivity(
@@ -494,7 +496,7 @@ object CalendarWidgetUpdater {
     private val updateScope = CoroutineScope(Dispatchers.IO)
 
     /**
-     * 記事、待辦資料變動時非同步觸發月曆桌面小工具更新
+     * 記事、待辦與提醒資料變動時非同步觸發月曆桌面小工具更新
      */
     fun notifyDataChanged(context: Context) {
         val appContext = context.applicationContext

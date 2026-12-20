@@ -630,6 +630,17 @@
   - 點選日期不會誤觸關閉彈窗，按下「確定」才套用選取／清除結果，按「取消」不異動原日期
   - `./gradlew build compileDebugAndroidTestKotlin`（184 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_58_WidgetFixAndCalendarBars: 修復月曆與課表桌面小工具預覽載入失敗、月曆小工具納入提醒並顯示更完整標題，以及 APP 內月曆全事件改為長條狀標記（`v1.38.0`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - **修復小工具預覽（「無法新增小工具。」）**：重寫 `widget_preview_layout_calendar.xml`（`141 → 71` 節點，消除 `TooManyViews` 警告）與 `widget_preview_layout_timetable.xml`（`38` 節點），以純 `@RemoteView` `<LinearLayout>` 取代非法 `<TableLayout>`／`<TableRow>`；新增 `WidgetLayoutRemoteViewsContractTest.kt` 鎖定全專案 20 份 `widget_*.xml` 與 5 份 `*_widget_info.xml` 契約。
+  - **月曆桌面小工具納入提醒與雙行完整標題**：擴充 `CalendarEventType.REMINDER`、`CalendarWidgetLogic.resolveMonthGrid`（向下相容 `reminders = emptyList()`）、`CalendarWidgetProvider`（載入 `reminderDao().getAllRemindersOnce()`、玫紅／灰玫膠囊背景與色票、點擊開該日清單）與 `ReminderReceiver`／`ReminderActionReceiver`（觸發／順延／延後連動刷新 `CalendarWidgetUpdater`）；縮減 `widget_calendar.xml` 與 `widget_calendar_day_cell.xml` 邊距、移除前綴圖示並刪除 3 個未用 `ic_widget_cal_event_*.xml`，標籤改為雙行 `8sp` 緊湊行距（`maxLines="2"`）顯示更完整標題。
+  - **APP 內月曆全事件長條狀標記**：`CalendarWidgetLogic.resolveDayBarMarkers` 彙整每日待辦、提醒與非回收桶記事；`CalendarScreen.kt` 將原 `4.dp` 圓點（先前遺漏記事）改為日期下方最多 `3` 條圓角長條色帶（`height = 3.dp`，WCAG 對比度 `< 1.8` 時補上高對比細邊框），並統一以本地午夜正規化比對日期。
+  - **測試與版本**：`app/build.gradle.kts` 升版 `1.38.0`（`13800`）；新增 `WidgetLayoutRemoteViewsContractTest.kt`（2 項）並擴充 `CalendarWidgetLogicTest.kt`（+2 項，共 11 項）；全專案達 **38 套件、188 項單元測試** 0 失敗、0 Kotlin 編譯警告、0 Lint 錯誤（`TooManyViews = 0`、`UnusedResources = 0`、`.kt` 檔 0 筆警告）與 `compileDebugAndroidTestKotlin` 通過。
+- **驗收標準 (Acceptance Criteria):**
+  - 月曆與課表桌面小工具預覽與實例皆嚴格遵守 `@RemoteView` 白名單，無「無法新增小工具。」；月曆小工具含提醒並以雙行顯示更完整標題；APP 內月曆以長條狀標記所有記事／待辦／提醒事件
+  - `./gradlew build compileDebugAndroidTestKotlin`（188 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

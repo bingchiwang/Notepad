@@ -10,7 +10,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="10dp">
+        android:paddingHorizontal="5dp"
+        android:paddingVertical="8dp">
 
     <!-- 頂部月份導覽與快速新增按鈕（放大年份與月份字體） -->
     <LinearLayout

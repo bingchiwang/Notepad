@@ -12,7 +12,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -51,7 +50,9 @@ import com.example.notepad.reminder.ReminderScheduler
 import com.example.notepad.ui.components.*
 import com.example.notepad.ui.theme.AppRadii
 import com.example.notepad.ui.theme.CalendarThemeResolver
+import com.example.notepad.ui.theme.ColorContrastUtils
 import com.example.notepad.ui.theme.LocalPersonalizationSettings
+import com.example.notepad.widget.CalendarWidgetLogic
 import com.example.notepad.widget.CalendarWidgetUpdater
 import com.example.notepad.widget.ToDoWidgetLogic
 import kotlinx.coroutines.launch
@@ -146,9 +147,6 @@ fun CalendarScreen(
     val selectedDayStartMillis = remember(currentYear, currentMonth, selectedDay) {
         getDayStartMillis(selectedDay)
     }
-    val selectedDayEndMillis = remember(selectedDayStartMillis) {
-        selectedDayStartMillis + 86400000L - 1
-    }
 
     var showQuickAddChooser by remember { mutableStateOf(false) }
 
@@ -182,11 +180,27 @@ fun CalendarScreen(
     }
 
     val selectedDayToDos = remember(allToDos, selectedDayStartMillis) {
-        allToDos.filter { it.dueDate == selectedDayStartMillis }
+        allToDos.filter { it.dueDate?.let(ToDoWidgetLogic::normalizeToLocalMidnight) == selectedDayStartMillis }
     }
 
-    val selectedDayReminders = remember(allReminders, selectedDayStartMillis, selectedDayEndMillis) {
-        allReminders.filter { it.triggerAt in selectedDayStartMillis..selectedDayEndMillis }
+    val selectedDayReminders = remember(allReminders, selectedDayStartMillis) {
+        allReminders.filter { ToDoWidgetLogic.normalizeToLocalMidnight(it.triggerAt) == selectedDayStartMillis }
+    }
+
+    // 預先彙整每日所有事件（待辦、提醒、記事）的長條標記與未完成待辦日期集合，避免於月曆格網迴圈內重複過濾
+    val dayBarMarkersMap = remember(allNotes, allToDos, allReminders) {
+        CalendarWidgetLogic.resolveDayBarMarkers(
+            notes = allNotes,
+            todos = allToDos,
+            reminders = allReminders
+        )
+    }
+
+    val incompleteTaskDays = remember(allToDos) {
+        allToDos
+            .filter { !it.isCompleted && it.dueDate != null }
+            .mapNotNull { it.dueDate?.let(ToDoWidgetLogic::normalizeToLocalMidnight) }
+            .toSet()
     }
 
     val selectedDateInfo = remember(currentYear, currentMonth, selectedDay) {
@@ -344,11 +358,9 @@ fun CalendarScreen(
                                     val isSelected = (dayNumber == selectedDay)
                                     val isToday = (currentYear == todayYear && currentMonth == todayMonth && dayNumber == todayDay)
                                     val dayMillis = getDayStartMillis(dayNumber)
-                                    val dayEndMillis = dayMillis + 86400000L - 1
 
-                                    val dayTasks = allToDos.filter { it.dueDate == dayMillis }
-                                    val dayReminders = allReminders.filter { it.triggerAt in dayMillis..dayEndMillis }
-                                    val hasIncompleteTasks = dayTasks.any { !it.isCompleted }
+                                    val dayMarkers = dayBarMarkersMap[dayMillis].orEmpty()
+                                    val hasIncompleteTasks = dayMillis in incompleteTaskDays
                                     val isDueTomorrow = calendarFacade.isTomorrow(dayMillis) && hasIncompleteTasks
 
                                     val dayDate = remember(currentYear, currentMonth, dayNumber) {
@@ -361,7 +373,7 @@ fun CalendarScreen(
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .aspectRatio(0.85f)
+                                            .aspectRatio(0.72f)
                                             .padding(2.dp)
                                             .clip(calendarPalette.cellShape)
                                             .then(
@@ -398,11 +410,14 @@ fun CalendarScreen(
                                                 } else Modifier
                                             )
                                             .clickable { selectedDay = dayNumber },
-                                        contentAlignment = Alignment.Center
+                                        contentAlignment = Alignment.TopCenter
                                     ) {
                                         Column(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(top = 3.dp, bottom = 2.dp, start = 2.dp, end = 2.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
+                                            verticalArrangement = Arrangement.Top
                                         ) {
                                             Text(
                                                 text = dayNumber.toString(),
@@ -417,8 +432,10 @@ fun CalendarScreen(
                                             Text(
                                                 text = info.displayLabel,
                                                 fontSize = 9.sp,
+                                                lineHeight = 11.sp,
                                                 fontFamily = FontFamily.SansSerif,
                                                 maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                                 fontWeight = if (!info.festival.isNullOrEmpty() || !info.solarTerm.isNullOrEmpty()) FontWeight.Bold else FontWeight.Normal,
                                                 color = calendarPalette.resolveLunarLabelColor(
                                                     isSelected = isSelected,
@@ -427,28 +444,51 @@ fun CalendarScreen(
                                                 )
                                             )
 
-                                            // Task and Reminder dots
-                                            if (dayTasks.isNotEmpty() || dayReminders.isNotEmpty()) {
-                                                Row(
-                                                    modifier = Modifier.padding(top = 2.dp),
-                                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                            // 任何事件（待辦、提醒、記事）皆以最多 3 條圓角長條色帶標記於日期格下方
+                                            if (dayMarkers.isNotEmpty()) {
+                                                val activeCellBg = when {
+                                                    isSelected -> calendarPalette.selectedBgColor
+                                                    isToday -> calendarPalette.todayBgColor
+                                                    else -> calendarPalette.cardBgColor
+                                                }
+                                                val contrastBorderColor = ColorContrastUtils
+                                                    .bestOnBackgroundColor(activeCellBg)
+                                                    .copy(alpha = 0.72f)
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(top = 2.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(1.5.dp)
                                                 ) {
-                                                    dayTasks.take(2).forEach { task ->
+                                                    dayMarkers.take(3).forEach { marker ->
+                                                        val rawBarColor = Color(marker.colorLong)
+                                                        val barColor = if (marker.isMuted) {
+                                                            rawBarColor.copy(alpha = 0.42f)
+                                                        } else {
+                                                            rawBarColor
+                                                        }
+                                                        val needsBorder = ColorContrastUtils.contrastRatio(
+                                                            foreground = barColor,
+                                                            background = activeCellBg
+                                                        ) < 1.8f
                                                         Box(
                                                             modifier = Modifier
-                                                                .size(4.dp)
-                                                                .clip(CircleShape)
-                                                                .background(
-                                                                    if (task.isCompleted) Color.Gray else Color(task.color)
+                                                                .fillMaxWidth(0.86f)
+                                                                .height(3.dp)
+                                                                .clip(RoundedCornerShape(1.5.dp))
+                                                                .background(barColor)
+                                                                .then(
+                                                                    if (needsBorder) {
+                                                                        Modifier.border(
+                                                                            width = 0.6.dp,
+                                                                            color = contrastBorderColor,
+                                                                            shape = RoundedCornerShape(1.5.dp)
+                                                                        )
+                                                                    } else {
+                                                                        Modifier
+                                                                    }
                                                                 )
-                                                        )
-                                                    }
-                                                    dayReminders.take(1).forEach { rem ->
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(4.dp)
-                                                                .clip(CircleShape)
-                                                                .background(Color(rem.color))
                                                         )
                                                     }
                                                 }
@@ -456,7 +496,7 @@ fun CalendarScreen(
                                         }
                                     }
                                 } else {
-                                    Spacer(modifier = Modifier.weight(1f).aspectRatio(0.85f))
+                                    Spacer(modifier = Modifier.weight(1f).aspectRatio(0.72f))
                                 }
                             }
                         }

@@ -43,6 +43,10 @@
     <color name="widget_cal_todo_text">#FF1E40AF</color>
     <color name="widget_cal_todo_done_bg">#FFD1FAE5</color>
     <color name="widget_cal_todo_done_text">#FF065F46</color>
+    <color name="widget_cal_reminder_bg">#FFFCE7F3</color>
+    <color name="widget_cal_reminder_text">#FF9D174D</color>
+    <color name="widget_cal_reminder_done_bg">#FFF3E8EE</color>
+    <color name="widget_cal_reminder_done_text">#FF6B5360</color>
     <color name="widget_cal_more_bg">#FFE5E7EB</color>
     <color name="widget_cal_more_text">#FF374151</color>
     <color name="widget_cal_nav_bg">#FFF1F5F9</color>

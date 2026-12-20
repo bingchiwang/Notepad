@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-184%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-188%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -80,7 +80,7 @@
 
 ### 5. 📊 12×7 每週課表、📅 離線農曆月曆、⏰ 時間規畫表（含內嵌 🍅 番茄鐘）
 - **多學期 12×7（可擴增至 15 列）每週課表與編輯模式鎖定（`TimetableScreen`）**：於底部導覽「待辦」與「月曆」之間直接進入；支援**多學期切換、新增下學期課表（保留原學期並可沿用節數與時間）、重新命名與刪除保護**；介面預設為**唯讀檢視模式**（直接點擊不會誤改，點擊既有課程顯示唯讀詳情視窗），需按下頂部「`編輯`」鍵解鎖為編輯模式（切換為「`✓ 完成`」）方可修改節數／時間、課程與 1～15 列自由增減；課程編輯支援**一門課一次多選同日與跨星期多節課**（編輯自動帶出同門課全部節次、衝突覆蓋即時提醒、單格或整門課清除），完整納入 Google 雲端硬碟雙向同步。
-- **離線農曆月曆（`CalendarScreen`）**：離線推算 1900–2100 年農曆日期、干支生肖年、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）與台灣節慶，週日以紅色醒目標示，同頁檢視並管理當日記事、待辦與提醒。
+- **離線農曆月曆（`CalendarScreen`）**：離線推算 1900–2100 年農曆日期、干支生肖年、VSOP87D 高精度天文二十四節氣（對齊台灣中央氣象署 UTC+8）與台灣節慶，週日以紅色醒目標示，任一日期若有記事、待辦或提醒即於下方以最多 3 條圓角長條色帶標記（具 WCAG 低對比細邊框保護），同頁檢視並管理當日記事、待辦與提醒。
 - **時間規畫表與番茄鐘整合（`ScheduleScreen` + `PomodoroScreen`）**：底部導覽涵蓋五大核心入口（`記事`、`待辦`、`課表`、`月曆`、`時間規畫表`），於「時間規畫表」內建膠囊分段分頁切換「`時間規畫`」（依日期檢視時段行程、提供「回到今天」快捷鍵、即時計算完成率進度條）與「`番茄鐘`」（25m／5m／15m 環狀動畫倒數、目標任務綁定與今日專注統計）。
 
 ### 6. 📲 快速記事桌面小工具 (`QuickNoteWidgetProvider` / `QuickNoteWidgetConfigureActivity`)
@@ -101,8 +101,8 @@
 
 ### 9. 📆 月曆桌面小工具 (`CalendarWidgetProvider` / `CalendarWidgetConfigureActivity` / `CalendarWidgetLogic`)
 - **動態週數、每週橫線區隔與可調日期字體大小**：顯示 `18sp` 放大年月標題、週日紅字星期列與依當月實際週數（4～6 週）動態增減之週次列（每週以橫線區隔）；支援調整 **小／標準／大／特大** 四段日期字體大小（可於 App 設定中心、長按小工具設定或點擊小工具左上角圖示即時調整），並支援一鍵切換台灣農曆、節慶與二十四節氣。
-- **格內直接顯示圖示＋文字與 `＋N 項` 摺疊（不使用小圓點）**：有記事或待辦事項的日期直接在格子內顯示附帶專屬小圖示的單行省略文字，並以暖琥珀色與湛藍色底區分記事與待辦；每格最多顯示 2 筆，超過 2 筆時自動顯示「`＋3 項`」等剩餘筆數標籤。
-- **五維度直覺點擊互動與擬真選單預覽**：點擊日期格開啟該日記事與待辦清單、點擊記事進入編輯頁、點擊待辦查看或修改詳情、點擊左右箭頭切換月份、點擊「`+ 新增`」快速選擇建立該日記事或待辦；五大桌面小工具均配備 Android 12+ 擬真即時預覽版面（`previewLayout`）與迷你卡片選單圖示，於「新增小工具」選單即所見即所得。
+- **格內直接顯示雙行完整標題與 `＋N 項` 摺疊（涵蓋記事／待辦／提醒）**：有記事、待辦或提醒事項的日期直接在格子內顯示雙行緊湊文字膠囊（移除前綴小圖示並縮減邊距以盡量顯示完整標題），並以暖琥珀色、湛藍色／翠綠色與玫紅色底區分記事、待辦與提醒；每格最多顯示 2 筆，超過 2 筆時自動顯示「`＋3 項`」等剩餘筆數標籤。
+- **五維度直覺點擊互動與 `@RemoteView` 擬真選單預覽**：點擊日期格或格內提醒開啟該日記事／待辦／提醒清單、點擊記事進入編輯頁、點擊待辦查看或修改詳情、點擊左右箭頭切換月份、點擊「`+ 新增`」快速選擇建立該日記事或待辦；五大桌面小工具均配備符合 Android `@RemoteView` 白名單規範之擬真即時預覽版面（`previewLayout`）與迷你卡片選單圖示，於「新增小工具」選單即所見即所得。
 
 ### 10. 📊 雙模式每週課表桌面小工具 (`TimetableWidgetProvider` / `TimetableWidgetLogic` / `TimetableWidgetPreferences`)
 - **頂部一鍵雙模式切換**：預設顯示 **整週 N×7 課表網格**（固定 7 欄表頭、今日星期標註、最多 15 列捲動與彩色邊框上色課程格），點擊右上按鈕即可切換為 **今日課表清單**（支援週一至週五左右切換與週末預覽週一）。
@@ -253,7 +253,7 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **37 個單元測試套件、共 184 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與 Markdown 分享、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒與 RFC 5545 `.ics` 匯出、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v8` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算與五大桌面小工具邏輯（含背景透明度換算）：
+本專案包含 **38 個單元測試套件、共 188 項自動化測試案例**，涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與 Markdown 分享、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒與 RFC 5545 `.ics` 匯出、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v9` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算與五大桌面小工具邏輯（含背景透明度換算與 `@RemoteView` 佈局白名單契約）：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
@@ -280,7 +280,7 @@ com.example.notepad/
 | `QuickNoteWidgetLogicTest` | 7 | 記事小工具分類編解碼、釘選與更新時間排序、分類刪除退回、空白標題／多行摘要格式化與深度連結解析 |
 | `ToDoWidgetLogicTest` | 5 | 待辦小工具未完成過濾、優先級與截止日排序、徽章標籤格式、逾期／今日／明日判別與深度連結解析 |
 | `TodayScheduleWidgetLogicTest` | 5 | 今日行程小工具今日到期待辦、綜合完成進度計算、即將到來提醒排序與格式及深度連結解析 |
-| `CalendarWidgetLogicTest` | 9 | 月曆小工具跨年月份切換、4／5／6 週動態週數與週日標記、四段日期字體大小解析與傳遞、記事與待辦歸類、超過 2 筆顯示 `＋3 項`、台灣節慶農曆切換與深度連結解析 |
+| `CalendarWidgetLogicTest` | 11 | 月曆小工具跨年月份切換、4／5／6 週動態週數與週日標記、四段日期字體大小解析與傳遞、記事／待辦／提醒歸類排序、超過 2 筆顯示 `＋3 項`、台灣節慶農曆切換、App 內月曆全事件長條標記與深度連結解析 |
 | `TimetableWidgetLogicTest` | 3 | 雙模式課表小工具整週 15 列網格與 WCAG 對比字色、今日清單／週末預覽／空狀態、週一至週五循環與深度連結解析 |
 | `WidgetOpacityLogicTest` | 3 | 桌面小工具霧面背景不透明度範圍限制、5% 刻度對齊、外層／內層卡片與霧紋／高光邊框 Alpha 換算及繁中狀態摘要 |
 | `LocalBackupManagerTest` | 4 | 本機 ZIP 備份匯出與預覽、合併（LWW）與完整覆蓋還原、刪除墓碑與孤兒圖檔清理、防 ZIP-Slip 與毀損檔保護 |
@@ -293,6 +293,7 @@ com.example.notepad/
 | `BackupRulesContractTest` | 2 | 系統自動備份與 D2D 移轉規則（`data_extraction_rules.xml` / `backup_rules.xml`）嚴格白名單與敏感／裝置專屬檔排除契約 |
 | `P1TimetableScheduleAndReminderTest` | 4 | 課表週末擴充（含編解碼／小工具／提醒／ICS）、排程重疊／複製／範本、提醒國曆與農曆每年重複及同步映射 |
 | `P2ToDoFilterSortAndSyncTest` | 3 | 待辦標籤萃取、多關鍵字搜尋、優先級／到期日／建立時間排序與 `dynamicColorEnabled`／`colorPalette` 同步往返 |
+| `WidgetLayoutRemoteViewsContractTest` | 2 | 全專案小工具與預覽佈局 XML 遵守 Android `@RemoteView` 白名單與預覽節點上限契約 |
 | `ExampleUnitTest` | 1 | 基礎 JUnit 測試環境驗證 |
 
 ---
@@ -312,7 +313,7 @@ com.example.notepad/
 - **[開發與操作規範 (`AGENTS.md`)](AGENTS.md)**：程式碼管理、操作體驗、功能操作規範與變更管理標準流程。
 - **[專案技術規格書 (`SPECIFICATION.md`)](SPECIFICATION.md)**：Room v8 資料表結構、DataStore 模型、WCAG 對比度公式、Google 雲端硬碟同步協議與測試規格。
 - **[版本變更紀錄 (`CHANGELOG.md`)](CHANGELOG.md)**：從 `v1.0.0` 至最新版本的完整功能演進、架構升級與修復紀錄。
-- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_57`）之實作細節與驗收標準。
+- **[專案實作計畫 (`.agent/plan.md`)](.agent/plan.md)**：各開發階段（`Task_1` ~ `Task_58`）之實作細節與驗收標準。
 
 ---
 
@@ -325,7 +326,7 @@ com.example.notepad/
 
 ### 常用 Gradle 指令
 ```bash
-# 1. 執行全部 184 項單元測試
+# 1. 執行全部 188 項單元測試
 ./gradlew testDebugUnitTest
 
 # 2. 建置 Debug APK

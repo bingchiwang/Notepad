@@ -4,6 +4,21 @@
 
 ---
 
+## [1.38.0] - 2026-12-20
+### 修復與優化 (Fixed / Improved)
+- **修復月曆與課表桌面小工具預覽載入失敗（「無法新增小工具。」）**：
+  - 重寫 [widget_preview_layout_calendar.xml](app/src/main/res/layout/widget_preview_layout_calendar.xml)（總節點由 `141` 精簡至 `71`，消除 Lint `TooManyViews` 警告）與 [widget_preview_layout_timetable.xml](app/src/main/res/layout/widget_preview_layout_timetable.xml)（`38` 節點），將 Android `RemoteViews` 不支援之 `<TableLayout>`／`<TableRow>` 全面改為純 `<LinearLayout>` 結構，並於月曆預覽同步呈現記事／待辦／提醒三類雙行事件標籤。
+  - 新增 [WidgetLayoutRemoteViewsContractTest.kt](app/src/test/java/com/example/notepad/widget/WidgetLayoutRemoteViewsContractTest.kt)（`2` 項契約測試），強制驗證全專案 `20` 份 `widget_*.xml` 與 `5` 份 `*_widget_info.xml` 均僅使用 `@RemoteView` 白名單元件且預覽節點數 `<= 80`。
+- **月曆桌面小工具納入提醒事項並擴增標題顯示**：
+  - 擴充 [CalendarWidgetLogic.kt](app/src/main/java/com/example/notepad/widget/CalendarWidgetLogic.kt)（新增 `CalendarEventType.REMINDER`、`resolveMonthGrid` 向下相容選用參數 `reminders = emptyList()`，單日排序為未完成待辦 → 待觸發提醒 → 記事 → 已完成待辦 → 已觸發提醒，已觸發提醒自動加上 `✓ ` 前綴並與待辦／記事共同計入 `＋N 項` 溢位）、[CalendarWidgetProvider.kt](app/src/main/java/com/example/notepad/widget/CalendarWidgetProvider.kt)（讀取 `reminderDao().getAllRemindersOnce()`、新增玫紅待觸發與柔和灰玫已觸發膠囊色票／圓角背景、點擊提醒開啟該日清單）、[ReminderReceiver.kt](app/src/main/java/com/example/notepad/reminder/ReminderReceiver.kt) 與 [ReminderActionReceiver.kt](app/src/main/java/com/example/notepad/reminder/ReminderActionReceiver.kt)（提醒觸發、勿擾順延與通知列延後時即時同步刷新 `CalendarWidgetUpdater`）。
+  - 調整 [widget_calendar.xml](app/src/main/res/layout/widget_calendar.xml) 與 [widget_calendar_day_cell.xml](app/src/main/res/layout/widget_calendar_day_cell.xml) 縮減水平內距、事件標籤改採雙行 `8sp` 緊湊行距（`maxLines="2"`），並移除 `9dp` 前綴圖示與 3 個已未用之 `ic_widget_cal_event_*.xml` 釋放寬度，顯著提升單格可顯示標題字數。
+- **APP 內月曆全事件長條狀標記（`CalendarScreen` / `CalendarWidgetLogic`）**：
+  - 於 [CalendarWidgetLogic.kt](app/src/main/java/com/example/notepad/widget/CalendarWidgetLogic.kt) 新增純函式 `resolveDayBarMarkers` 與 `CalendarDayBarMarker`，統一彙整每日未完成待辦、待觸發提醒、未移入回收桶之記事與弱化顯示之已完成待辦／已觸發提醒。
+  - 更新 [CalendarScreen.kt](app/src/main/java/com/example/notepad/ui/screens/CalendarScreen.kt)：將原僅顯示待辦與提醒之 `4.dp` 圓點全面改為涵蓋記事／待辦／提醒三類事件之日期下方最多 `3` 條圓角長條色帶（`height = 3.dp`，當長條與底色 WCAG 對比度 `< 1.8` 時自動補上高對比細邊框），並將當日待辦／提醒篩選統一正規化至本地午夜。
+- **版本與測試驗證**：[app/build.gradle.kts](app/build.gradle.kts) 升版至 `versionName = "1.38.0"`（`versionCode = 13800`）；新增 [WidgetLayoutRemoteViewsContractTest.kt](app/src/test/java/com/example/notepad/widget/WidgetLayoutRemoteViewsContractTest.kt)（`2` 項）並擴充 [CalendarWidgetLogicTest.kt](app/src/test/java/com/example/notepad/widget/CalendarWidgetLogicTest.kt)（`+2` 項，共 `11` 項）。全專案達 **38 個測試套件、188 項單元測試**（`0` 失敗、`0` Kotlin 編譯警告、`0` Lint 錯誤、`TooManyViews = 0`、`UnusedResources = 0`、`.kt` 檔 `0` 筆警告、`compileDebugAndroidTestKotlin` 通過）。
+
+---
+
 ## [1.37.1] - 2026-12-20
 ### 新增與優化 (Added / Improved)
 - **待辦截止日期選擇彈窗改採「確定」鍵確認套用（`ToDoDatePickerDialog`）**：

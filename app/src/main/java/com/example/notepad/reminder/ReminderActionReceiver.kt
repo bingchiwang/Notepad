@@ -123,6 +123,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
             notificationsEnabled = notificationsEnabled
         )
         TodayScheduleWidgetUpdater.notifyDataChanged(context)
+        CalendarWidgetUpdater.notifyDataChanged(context)
 
         val feedback = ReminderActionLogic.formatSnoozeFeedback(
             title = snoozed.title,

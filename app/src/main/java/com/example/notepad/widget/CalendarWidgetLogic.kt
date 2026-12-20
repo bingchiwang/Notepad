@@ -2,17 +2,28 @@ package com.example.notepad.widget
 
 import com.example.notepad.calendar.LunarCalendarFacade
 import com.example.notepad.data.local.entity.Note
+import com.example.notepad.data.local.entity.Reminder
 import com.example.notepad.data.local.entity.ToDo
 import java.util.Calendar
 import java.util.Date
 
 /**
- * 月曆桌面小工具單筆行事曆事項類型（用於套用不同底色區分記事與待辦）
+ * 月曆桌面小工具與 App 內月曆單筆行事曆事項類型（用於區分記事、待辦與提醒事項）
  */
 enum class CalendarEventType {
     NOTE,
-    TODO
+    TODO,
+    REMINDER
 }
+
+/**
+ * App 內月曆日期格底部長條狀事件標記（整合待辦、提醒與記事色彩與完成／已觸發弱化狀態）
+ */
+data class CalendarDayBarMarker(
+    val type: CalendarEventType,
+    val colorLong: Long,
+    val isMuted: Boolean = false
+)
 
 /**
  * 月曆桌面小工具日期字體大小選項（同步調整國曆日號與農曆／節慶副標字級）
@@ -131,8 +142,8 @@ object CalendarWidgetLogic {
     }
 
     /**
-     * 建立完整 42 格月曆視圖資料：
-     * - 每個日期將同一天的記事（依 `createdAt` 歸類）與待辦（依 `dueDate` 歸類）彙整排序。
+     * 建立完整月曆視圖資料（依實際週數動態產生 4~6 週 x 7 天）：
+     * - 每個日期將同一天的記事（依 `createdAt` 歸類）、待辦（依 `dueDate` 歸類）與提醒（依 `triggerAt` 歸類）彙整排序。
      * - 每個日期格最多直接顯示 [MAX_VISIBLE_EVENTS] 筆事項；超過 2 筆時計算剩餘筆數並產生「＋N 項」標籤。
      */
     fun resolveMonthGrid(
@@ -140,6 +151,7 @@ object CalendarWidgetLogic {
         month: Int,
         notes: List<Note>,
         todos: List<ToDo>,
+        reminders: List<Reminder> = emptyList(),
         todayMillis: Long = System.currentTimeMillis(),
         showLunarDate: Boolean = false,
         dateFontSize: CalendarWidgetDateFontSize = CalendarWidgetDateFontSize.MEDIUM,
@@ -151,6 +163,7 @@ object CalendarWidgetLogic {
         val eventsByDay = buildEventsByDayMap(
             notes = notes,
             todos = todos,
+            reminders = reminders,
             dateNormalizer = dateNormalizer
         )
 
@@ -227,9 +240,85 @@ object CalendarWidgetLogic {
         )
     }
 
+    /**
+     * 彙整 App 內月曆每日長條狀標記清單（涵蓋待辦、提醒與未移入回收桶之記事）：
+     * - 排序順序：未完成待辦 → 待觸發提醒 → 記事 → 已完成待辦 → 已觸發提醒。
+     * - 已完成或已觸發項目以 `isMuted = true` 標記，供 UI 以柔和低飽和度長條顯示。
+     */
+    fun resolveDayBarMarkers(
+        notes: List<Note>,
+        todos: List<ToDo>,
+        reminders: List<Reminder>,
+        dateNormalizer: (Long) -> Long = ToDoWidgetLogic::normalizeToLocalMidnight
+    ): Map<Long, List<CalendarDayBarMarker>> {
+        val groupedTodos = HashMap<Long, MutableList<ToDo>>()
+        todos.forEach { todo ->
+            val dueDate = todo.dueDate ?: return@forEach
+            groupedTodos.getOrPut(dateNormalizer(dueDate)) { mutableListOf() }.add(todo)
+        }
+
+        val groupedReminders = reminders.groupBy { dateNormalizer(it.triggerAt) }
+
+        val groupedNotes = notes
+            .filterNot { it.isTrashed }
+            .groupBy { dateNormalizer(it.createdAt) }
+
+        val allDays = (groupedTodos.keys + groupedReminders.keys + groupedNotes.keys).distinct()
+        val result = HashMap<Long, List<CalendarDayBarMarker>>(allDays.size)
+
+        allDays.forEach { dayMillis ->
+            val dayTodos = groupedTodos[dayMillis].orEmpty()
+            val dayReminders = groupedReminders[dayMillis].orEmpty()
+            val dayNotes = groupedNotes[dayMillis].orEmpty()
+
+            val activeToDoBars = dayTodos
+                .filter { !it.isCompleted }
+                .sortedWith(
+                    compareByDescending<ToDo> { it.priority.level }
+                        .thenByDescending { it.createdAt }
+                        .thenByDescending { it.id }
+                )
+                .map { CalendarDayBarMarker(CalendarEventType.TODO, it.color, isMuted = false) }
+
+            val pendingReminderBars = dayReminders
+                .filter { !it.isFired }
+                .sortedWith(
+                    compareBy<Reminder> { it.triggerAt }
+                        .thenBy { it.id }
+                )
+                .map { CalendarDayBarMarker(CalendarEventType.REMINDER, it.color, isMuted = false) }
+
+            val noteBars = dayNotes
+                .sortedWith(
+                    compareByDescending<Note> { it.isPinned }
+                        .thenByDescending { it.updatedAt }
+                        .thenByDescending { it.id }
+                )
+                .map { CalendarDayBarMarker(CalendarEventType.NOTE, it.color, isMuted = false) }
+
+            val completedToDoBars = dayTodos
+                .filter { it.isCompleted }
+                .sortedByDescending { it.createdAt }
+                .map { CalendarDayBarMarker(CalendarEventType.TODO, it.color, isMuted = true) }
+
+            val firedReminderBars = dayReminders
+                .filter { it.isFired }
+                .sortedWith(
+                    compareByDescending<Reminder> { it.triggerAt }
+                        .thenByDescending { it.id }
+                )
+                .map { CalendarDayBarMarker(CalendarEventType.REMINDER, it.color, isMuted = true) }
+
+            result[dayMillis] = activeToDoBars + pendingReminderBars + noteBars + completedToDoBars + firedReminderBars
+        }
+
+        return result
+    }
+
     private fun buildEventsByDayMap(
         notes: List<Note>,
         todos: List<ToDo>,
+        reminders: List<Reminder>,
         dateNormalizer: (Long) -> Long
     ): Map<Long, List<CalendarDayEvent>> {
         val groupedTodos = HashMap<Long, MutableList<ToDo>>()
@@ -238,15 +327,19 @@ object CalendarWidgetLogic {
             groupedTodos.getOrPut(dateNormalizer(dueDate)) { mutableListOf() }.add(todo)
         }
 
+        val groupedReminders = reminders.groupBy { dateNormalizer(it.triggerAt) }
+
         val groupedNotes = notes
             .filterNot { it.isTrashed }
             .groupBy { dateNormalizer(it.createdAt) }
 
-        val allDays = (groupedTodos.keys + groupedNotes.keys).distinct()
+        val allDays = (groupedTodos.keys + groupedReminders.keys + groupedNotes.keys).distinct()
         val result = HashMap<Long, List<CalendarDayEvent>>(allDays.size)
 
         allDays.forEach { dayMillis ->
             val dayTodos = groupedTodos[dayMillis].orEmpty()
+            val dayReminders = groupedReminders[dayMillis].orEmpty()
+
             val activeToDoEvents = dayTodos
                 .filter { !it.isCompleted }
                 .sortedWith(
@@ -259,6 +352,21 @@ object CalendarWidgetLogic {
                         id = todo.id,
                         type = CalendarEventType.TODO,
                         title = todo.title.ifBlank { "未命名待辦" },
+                        isCompleted = false
+                    )
+                }
+
+            val pendingReminderEvents = dayReminders
+                .filter { !it.isFired }
+                .sortedWith(
+                    compareBy<Reminder> { it.triggerAt }
+                        .thenBy { it.id }
+                )
+                .map { reminder ->
+                    CalendarDayEvent(
+                        id = reminder.id,
+                        type = CalendarEventType.REMINDER,
+                        title = reminder.title.ifBlank { "提醒" },
                         isCompleted = false
                     )
                 }
@@ -290,7 +398,26 @@ object CalendarWidgetLogic {
                     )
                 }
 
-            result[dayMillis] = activeToDoEvents + noteEvents + completedToDoEvents
+            val firedReminderEvents = dayReminders
+                .filter { it.isFired }
+                .sortedWith(
+                    compareByDescending<Reminder> { it.triggerAt }
+                        .thenByDescending { it.id }
+                )
+                .map { reminder ->
+                    CalendarDayEvent(
+                        id = reminder.id,
+                        type = CalendarEventType.REMINDER,
+                        title = "✓ ${reminder.title.ifBlank { "提醒" }}",
+                        isCompleted = true
+                    )
+                }
+
+            result[dayMillis] = activeToDoEvents +
+                pendingReminderEvents +
+                noteEvents +
+                completedToDoEvents +
+                firedReminderEvents
         }
 
         return result

@@ -1,0 +1,149 @@
+package com.example.notepad.widget
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.w3c.dom.Element
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+
+/**
+ * 驗證所有桌面小工具佈局與預覽 XML 嚴格遵守 Android `@RemoteView` 白名單規範，
+ * 防止誤用 `<TableLayout>`、`<TableRow>`、`<View>` 等非 `@RemoteView` 元件造成系統小工具選單顯示「無法新增小工具」。
+ */
+class WidgetLayoutRemoteViewsContractTest {
+
+    private val allowedRemoteViewTags: Set<String> = setOf(
+        // RemoteViews 支援之容器與版面標籤
+        "FrameLayout",
+        "LinearLayout",
+        "RelativeLayout",
+        "GridLayout",
+        "AdapterViewFlipper",
+        "ListView",
+        "GridView",
+        "StackView",
+        "ViewFlipper",
+        "RadioGroup",
+        "include",
+        "merge",
+        // RemoteViews 支援之基礎控制項
+        "AnalogClock",
+        "Button",
+        "CheckBox",
+        "Chronometer",
+        "ImageButton",
+        "ImageView",
+        "ProgressBar",
+        "RadioButton",
+        "Switch",
+        "TextClock",
+        "TextView",
+        "ViewStub"
+    )
+
+    private fun locateResDir(): File {
+        val candidates = listOf(
+            File("src/main/res"),
+            File("app/src/main/res")
+        )
+        return candidates.firstOrNull { it.exists() && it.isDirectory }
+            ?: error("找不到 app/src/main/res 目錄")
+    }
+
+    private fun collectElementTags(root: Element): List<String> {
+        val tags = mutableListOf(root.tagName)
+        val children = root.childNodes
+        for (i in 0 until children.length) {
+            val child = children.item(i) as? Element ?: continue
+            tags.addAll(collectElementTags(child))
+        }
+        return tags
+    }
+
+    @Test
+    fun `所有小工具與預覽佈局僅使用RemoteViews白名單元件且預覽節點數未超限`() {
+        val resDir = locateResDir()
+        val layoutDirs = resDir.listFiles { file ->
+            file.isDirectory && (file.name == "layout" || file.name.startsWith("layout-"))
+        }.orEmpty()
+        assertTrue("應至少存在 res/layout 目錄", layoutDirs.isNotEmpty())
+
+        val widgetLayouts = layoutDirs
+            .flatMap { dir ->
+                dir.listFiles { f -> f.isFile && f.name.startsWith("widget_") && f.name.endsWith(".xml") }
+                    .orEmpty()
+                    .toList()
+            }
+            .sortedBy { it.name }
+
+        assertTrue("應找到至少 10 個小工具佈局檔", widgetLayouts.size >= 10)
+
+        val builder = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+        }.newDocumentBuilder()
+
+        val violations = mutableListOf<String>()
+        widgetLayouts.forEach { xmlFile ->
+            val doc = builder.parse(xmlFile)
+            val tags = collectElementTags(doc.documentElement)
+            val disallowed = tags.filterNot { it in allowedRemoteViewTags }.distinct()
+            if (disallowed.isNotEmpty()) {
+                violations.add("${xmlFile.parentFile?.name}/${xmlFile.name}: 不支援的 RemoteViews 元件 $disallowed")
+            }
+            if (xmlFile.name.startsWith("widget_preview_layout_")) {
+                assertTrue(
+                    "${xmlFile.name} 節點數為 ${tags.size}，不得超過 80 以避免 TooManyViews 警告與預覽膨脹失敗",
+                    tags.size <= 80
+                )
+            }
+        }
+
+        assertTrue(
+            "發現違反 RemoteViews 白名單之小工具佈局：\n${violations.joinToString("\n")}",
+            violations.isEmpty()
+        )
+    }
+
+    @Test
+    fun `所有小工具Provider宣告之initialLayout與previewLayout均指向合法佈局`() {
+        val resDir = locateResDir()
+        val xmlDir = File(resDir, "xml")
+        val layoutDir = File(resDir, "layout")
+        val providerXmls = xmlDir.listFiles { f ->
+            f.isFile && f.name.endsWith("_widget_info.xml")
+        }.orEmpty().sortedBy { it.name }
+
+        assertTrue("應找到所有桌面小工具 provider 設定檔（至少 5 個）", providerXmls.size >= 5)
+
+        val androidNs = "http://schemas.android.com/apk/res/android"
+        val builder = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+        }.newDocumentBuilder()
+
+        providerXmls.forEach { providerFile ->
+            val doc = builder.parse(providerFile)
+            val root = doc.documentElement
+            val initialLayout = root.getAttributeNS(androidNs, "initialLayout")
+            val previewLayout = root.getAttributeNS(androidNs, "previewLayout")
+
+            assertFalse("${providerFile.name} 缺少 android:initialLayout", initialLayout.isBlank())
+            assertFalse("${providerFile.name} 缺少 android:previewLayout", previewLayout.isBlank())
+
+            listOf("initialLayout" to initialLayout, "previewLayout" to previewLayout).forEach { (attr, ref) ->
+                assertTrue("${providerFile.name} 的 $attr 應為 @layout/...（實際：$ref）", ref.startsWith("@layout/"))
+                val targetName = ref.removePrefix("@layout/") + ".xml"
+                val targetFile = File(layoutDir, targetName)
+                assertTrue("${providerFile.name} 的 $attr 指向不存在的檔案：$targetName", targetFile.exists())
+
+                val layoutDoc = builder.parse(targetFile)
+                val tags = collectElementTags(layoutDoc.documentElement)
+                val disallowed = tags.filterNot { it in allowedRemoteViewTags }.distinct()
+                assertTrue(
+                    "${providerFile.name} 的 $attr ($targetName) 含有不支援的元件：$disallowed",
+                    disallowed.isEmpty()
+                )
+            }
+        }
+    }
+}

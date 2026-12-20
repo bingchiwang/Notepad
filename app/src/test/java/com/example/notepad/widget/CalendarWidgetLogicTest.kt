@@ -2,6 +2,7 @@ package com.example.notepad.widget
 
 import com.example.notepad.data.local.entity.Note
 import com.example.notepad.data.local.entity.Priority
+import com.example.notepad.data.local.entity.Reminder
 import com.example.notepad.data.local.entity.ToDo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -299,5 +300,179 @@ class CalendarWidgetLogicTest {
         )
         assertEquals(CalendarWidgetDateFontSize.EXTRA_LARGE, extraLargeState.dateFontSize)
         assertEquals(16f, extraLargeState.dateFontSize.dayNumberSp, 0.01f)
+    }
+
+    @Test
+    fun `提醒事項納入月曆網格排序並支援已觸發與空白標題及溢位計數`() {
+        val day12 = localMillis(2026, 11, 12, 0, 0)
+        val day13 = localMillis(2026, 11, 13, 0, 0)
+
+        val todos = listOf(
+            ToDo(
+                id = 1,
+                title = "提交週報",
+                isCompleted = false,
+                dueDate = day12,
+                priority = Priority.HIGH,
+                createdAt = 100L
+            )
+        )
+        val reminders = listOf(
+            Reminder(
+                id = 20,
+                title = "下午茶會",
+                triggerAt = localMillis(2026, 11, 12, 14, 0),
+                isFired = false
+            ),
+            Reminder(
+                id = 21,
+                title = "   ",
+                triggerAt = localMillis(2026, 11, 12, 9, 0),
+                isFired = false
+            ),
+            Reminder(
+                id = 22,
+                title = "已觸發早晨提醒",
+                triggerAt = localMillis(2026, 11, 12, 7, 30),
+                isFired = true
+            ),
+            Reminder(
+                id = 23,
+                title = "繳電費",
+                triggerAt = localMillis(2026, 11, 13, 10, 0),
+                isFired = false
+            ),
+            Reminder(
+                id = 24,
+                title = "量血壓",
+                triggerAt = localMillis(2026, 11, 13, 8, 0),
+                isFired = true
+            )
+        )
+        val notes = listOf(
+            Note(
+                id = 30,
+                title = "產品討論",
+                content = "重點整理",
+                createdAt = localMillis(2026, 11, 12, 11, 0),
+                updatedAt = 200L
+            )
+        )
+
+        val state = CalendarWidgetLogic.resolveMonthGrid(
+            year = 2026,
+            month = 11,
+            notes = notes,
+            todos = todos,
+            reminders = reminders,
+            todayMillis = day12
+        )
+
+        // 11/12 共有 5 筆事件：1 未完成待辦 + 2 待觸發提醒 + 1 記事 + 1 已觸發提醒
+        val cell12 = state.cells.first { it.isCurrentMonth && it.dayOfMonth == 12 }
+        assertEquals(2, cell12.visibleEvents.size)
+        assertEquals(3, cell12.overflowCount)
+        assertEquals("＋3 項", cell12.overflowLabel)
+        assertEquals(CalendarEventType.TODO, cell12.visibleEvents[0].type)
+        assertEquals("提交週報", cell12.visibleEvents[0].title)
+        assertEquals(CalendarEventType.REMINDER, cell12.visibleEvents[1].type)
+        assertEquals(21, cell12.visibleEvents[1].id)
+        assertEquals("提醒", cell12.visibleEvents[1].title)
+        assertFalse(cell12.visibleEvents[1].isCompleted)
+
+        // 11/13 僅有 1 待觸發與 1 已觸發提醒，待觸發應優先於已觸發並加上打勾前綴
+        val cell13 = state.cells.first { it.isCurrentMonth && it.dayOfMonth == 13 }
+        assertEquals(2, cell13.visibleEvents.size)
+        assertEquals(0, cell13.overflowCount)
+        assertEquals(CalendarEventType.REMINDER, cell13.visibleEvents[0].type)
+        assertEquals("繳電費", cell13.visibleEvents[0].title)
+        assertFalse(cell13.visibleEvents[0].isCompleted)
+        assertEquals(CalendarEventType.REMINDER, cell13.visibleEvents[1].type)
+        assertEquals("✓ 量血壓", cell13.visibleEvents[1].title)
+        assertTrue(cell13.visibleEvents[1].isCompleted)
+    }
+
+    @Test
+    fun `App內月曆長條標記整合待辦提醒與記事並排除回收桶記事`() {
+        val day10Midnight = localMillis(2026, 11, 10, 0, 0)
+        val notes = listOf(
+            Note(
+                id = 1,
+                title = "設計筆記",
+                content = "重點",
+                color = 0xFF336699L,
+                createdAt = localMillis(2026, 11, 10, 16, 45),
+                updatedAt = 500L
+            ),
+            Note(
+                id = 2,
+                title = "已移入回收桶記事",
+                content = "不應出現",
+                color = 0xFFAAAAAA,
+                deletedAt = localMillis(2026, 11, 10, 12, 30),
+                createdAt = localMillis(2026, 11, 10, 12, 0),
+                updatedAt = 600L
+            )
+        )
+        val todos = listOf(
+            ToDo(
+                id = 10,
+                title = "高優未完成待辦",
+                color = 0xFFE53935L,
+                isCompleted = false,
+                dueDate = localMillis(2026, 11, 10, 15, 30), // 非午夜時間戳亦應正規化至同日
+                priority = Priority.HIGH,
+                createdAt = 100L
+            ),
+            ToDo(
+                id = 11,
+                title = "已完成待辦",
+                color = 0xFF43A047L,
+                isCompleted = true,
+                dueDate = day10Midnight,
+                priority = Priority.LOW,
+                createdAt = 200L
+            ),
+            ToDo(
+                id = 12,
+                title = "無截止日待辦",
+                color = 0xFF8E24AAL,
+                isCompleted = false,
+                dueDate = null
+            )
+        )
+        val reminders = listOf(
+            Reminder(
+                id = 20,
+                title = "準時開會",
+                color = 0xFFFF9800L,
+                triggerAt = localMillis(2026, 11, 10, 10, 0),
+                isFired = false
+            ),
+            Reminder(
+                id = 21,
+                title = "過期提醒",
+                color = 0xFF00ACC1L,
+                triggerAt = localMillis(2026, 11, 10, 8, 0),
+                isFired = true
+            )
+        )
+
+        val markerMap = CalendarWidgetLogic.resolveDayBarMarkers(
+            notes = notes,
+            todos = todos,
+            reminders = reminders
+        )
+
+        assertEquals(setOf(day10Midnight), markerMap.keys)
+        val day10Markers = markerMap[day10Midnight].orEmpty()
+        assertEquals(5, day10Markers.size)
+
+        // 依序為：未完成待辦 → 待觸發提醒 → 記事 → 已完成待辦（弱化） → 已觸發提醒（弱化）
+        assertEquals(CalendarDayBarMarker(CalendarEventType.TODO, 0xFFE53935L, isMuted = false), day10Markers[0])
+        assertEquals(CalendarDayBarMarker(CalendarEventType.REMINDER, 0xFFFF9800L, isMuted = false), day10Markers[1])
+        assertEquals(CalendarDayBarMarker(CalendarEventType.NOTE, 0xFF336699L, isMuted = false), day10Markers[2])
+        assertEquals(CalendarDayBarMarker(CalendarEventType.TODO, 0xFF43A047L, isMuted = true), day10Markers[3])
+        assertEquals(CalendarDayBarMarker(CalendarEventType.REMINDER, 0xFF00ACC1L, isMuted = true), day10Markers[4])
     }
 }
