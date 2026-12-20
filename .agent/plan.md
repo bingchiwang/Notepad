@@ -610,6 +610,17 @@
   - 依賴與重複資源精簡、`!!` 與 `runBlocking` 歸零、記事小工具改為 `RemoteCollectionItems`、Material You 開關與待辦搜尋／標籤／排序正常運作
   - `./gradlew build compileDebugAndroidTestKotlin`（182 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_56_DayFlowVisualAndUiUpgrade: 全面升級外觀與介面（DayFlow 暖紙設計系統、5 套主題配色、頂部／底部導覽與微動效、記事雙欄網格與核心卡片精修、`ModalBottomSheet` 彈窗，`v1.37.0`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - **設計系統與 5 套主題配色**：新增 `AppColorPalette`（`DAYFLOW_PAPER` 預設、`MORNING_INDIGO`、`MATCHA_FOREST`、`AMBER_DUSK`、`MINIMAL_GRAPHITE`）完整深／淺色 M3 多層表面色（`surfaceContainerLowest`～`surfaceContainerHighest`）、`Shapes.kt`（`AppShapes`／`AppRadii`）與精修 `Type.kt`，納入 `ThemePreferences` 持久化與 `SyncDocumentMapper` 雲端同步往返（舊快照安全回退）。
+  - **頂部列、底部導覽與微動效**：`AppNavigation` 升級 DayFlow 暖金圓點品牌徽章、今日國曆／農曆副標、`AnimatedContent` 分頁轉場、膠囊快捷操作群與 `NavigationSuiteDefaults` 統一樣式；`AppSegmentedTabBar`、`DeadlineAlertCard`、`ReminderCard`、`ConfirmDeleteDialog`、`AppEmptyStateCard` 補齊顏色／進度動畫、左側色條與統一圓角層次。
+  - **核心頁排版與現代抽屜彈窗**：`NotesScreen` 新增清單／雙欄交錯網格切換（`LazyVerticalStaggeredGrid`＋`NoteGridCard`，本機 `notesGridLayoutFlow` 持久化）；`ScheduleScreen` 升級暖紙漸層摘要卡、動態進度條與時段膠囊卡片；`TaskScreen`／`CalendarScreen` 補齊 `animateItem()` 與選日轉場；`AppSettingsDialog`（含 5 款主題迷你紙卡預覽列）與 `CloudSyncDialog` 升級 M3 `ModalBottomSheet`，`GlobalSearchDialog` 與 `BackupRestoreConfirmDialog` 統一 `24.dp` 圓角與表面層次。
+  - **測試與版本**：升版 `1.37.0`（`13700`）；擴充 `ColorContrastUtilsTest`（全 5 套深淺 10 組 100 對 WCAG AA 檢查）、`ThemePreferencesTest`（配色與本機網格持久化）與 `P2ToDoFilterSortAndSyncTest`（配色同步往返）；全專案達 **37 套件、184 項單元測試** 0 失敗、0 Kotlin 編譯警告、0 Lint 錯誤（`.kt` 檔 0 筆警告）、`compileDebugAndroidTestKotlin` 通過。
+- **驗收標準 (Acceptance Criteria):**
+  - 5 套深淺主題皆達 WCAG AA 對比度，頂部／底部導覽、記事雙欄網格、核心卡片微動效與 `ModalBottomSheet` 彈窗完整運作且向下相容舊資料
+  - `./gradlew build compileDebugAndroidTestKotlin`（184 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

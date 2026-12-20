@@ -271,4 +271,39 @@ class ThemePreferencesTest {
         assertFalse(prefs2.personalizationFlow.first().dynamicColorEnabled)
         storeScope2.cancel()
     }
+
+    @Test
+    fun `colorPalette and local notesGridLayout persist independently and reset cleanly`() = runTest {
+        val file = File(tempFolder.root, "palette_and_grid_persist.preferences_pb")
+        val testDispatcher = UnconfinedTestDispatcher(testScheduler)
+        val storeScope1 = CoroutineScope(Job() + testDispatcher)
+        val prefs1 = ThemePreferences(
+            TestPreferenceDataStore.create(scope = storeScope1, produceFile = { file })
+        )
+
+        assertEquals(AppColorPalette.DAYFLOW_PAPER, prefs1.personalizationFlow.first().colorPalette)
+        assertFalse(prefs1.notesGridLayoutFlow.first())
+
+        prefs1.setColorPalette(AppColorPalette.MATCHA_FOREST)
+        prefs1.setNotesGridLayout(true)
+        storeScope1.cancel()
+
+        val storeScope2 = CoroutineScope(Job() + testDispatcher)
+        val prefs2 = ThemePreferences(
+            TestPreferenceDataStore.create(scope = storeScope2, produceFile = { file })
+        )
+        assertEquals(AppColorPalette.MATCHA_FOREST, prefs2.personalizationFlow.first().colorPalette)
+        assertTrue(prefs2.notesGridLayoutFlow.first())
+
+        prefs2.resetNavBarDefaults()
+        assertEquals(AppColorPalette.MATCHA_FOREST, prefs2.personalizationFlow.first().colorPalette)
+
+        prefs2.resetPersonalizationDefaults()
+        assertEquals(AppColorPalette.DAYFLOW_PAPER, prefs2.personalizationFlow.first().colorPalette)
+        assertTrue(prefs2.notesGridLayoutFlow.first())
+
+        assertEquals(AppColorPalette.AMBER_DUSK, AppColorPalette.fromString(" amber_dusk "))
+        assertEquals(AppColorPalette.DAYFLOW_PAPER, AppColorPalette.fromString("unknown"))
+        storeScope2.cancel()
+    }
 }

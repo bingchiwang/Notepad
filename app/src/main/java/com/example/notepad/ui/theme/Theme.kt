@@ -3,10 +3,8 @@ package com.example.notepad.ui.theme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -16,48 +14,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.example.notepad.data.preferences.PersonalizationSettings
-
-private val DarkColorScheme = darkColorScheme(
-    primary = BrandBlueDark,
-    onPrimary = BrandOnBlueDark,
-    primaryContainer = BrandBlueContainerDark,
-    onPrimaryContainer = BrandOnBlueContainerDark,
-    secondary = BrandSlateDark,
-    secondaryContainer = BrandSlateContainerDark,
-    onSecondaryContainer = BrandOnSlateContainerDark,
-    tertiary = BrandAmberDark,
-    tertiaryContainer = BrandAmberContainerDark,
-    onTertiaryContainer = BrandOnAmberContainerDark,
-    background = CanvasDark,
-    onBackground = OnSurfaceDark,
-    surface = SurfaceDark,
-    onSurface = OnSurfaceDark,
-    surfaceVariant = SurfaceVariantDark,
-    onSurfaceVariant = OnSurfaceVariantDark,
-    outline = OutlineDark,
-    outlineVariant = OutlineVariantDark
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = BrandBlueLight,
-    onPrimary = BrandOnBlueLight,
-    primaryContainer = BrandBlueContainerLight,
-    onPrimaryContainer = BrandOnBlueContainerLight,
-    secondary = BrandSlateLight,
-    secondaryContainer = BrandSlateContainerLight,
-    onSecondaryContainer = BrandOnSlateContainerLight,
-    tertiary = BrandAmberLight,
-    tertiaryContainer = BrandAmberContainerLight,
-    onTertiaryContainer = BrandOnAmberContainerLight,
-    background = CanvasLight,
-    onBackground = OnSurfaceLight,
-    surface = SurfaceLight,
-    onSurface = OnSurfaceLight,
-    surfaceVariant = SurfaceVariantLight,
-    onSurfaceVariant = OnSurfaceVariantLight,
-    outline = OutlineLight,
-    outlineVariant = OutlineVariantLight
-)
 
 /**
  * 實心按鈕客製化配色與自動高對比文字配置
@@ -137,8 +93,7 @@ fun NotepadTheme(
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+        else -> resolveAppColorScheme(personalization.colorPalette, darkTheme)
     }
 
     val (colorScheme, buttonColors) = buildPersonalizedThemeColors(
@@ -161,6 +116,7 @@ fun NotepadTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
+            shapes = AppShapes,
             content = content
         )
     }

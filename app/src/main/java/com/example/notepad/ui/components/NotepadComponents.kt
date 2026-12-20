@@ -1,6 +1,7 @@
 package com.example.notepad.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -51,6 +52,7 @@ import com.example.notepad.data.local.entity.Priority
 import com.example.notepad.data.local.entity.Subtask
 import com.example.notepad.data.local.entity.SubtaskLogic
 import com.example.notepad.reminder.SnoozeOption
+import com.example.notepad.ui.theme.AppRadii
 import com.example.notepad.ui.theme.ColorContrastUtils
 import com.example.notepad.ui.theme.LocalCustomButtonColors
 import java.text.SimpleDateFormat
@@ -342,6 +344,7 @@ fun DeadlineAlertCard(
 ) {
     val showImminentAlert = isDueTomorrow && !isCompleted
     var subtasksExpanded by remember { mutableStateOf(false) }
+    val accentRailColor = priority?.let { Color(it.colorLong) } ?: tagColor
 
     Box(modifier = modifier) {
         Card(
@@ -352,7 +355,7 @@ fun DeadlineAlertCard(
                     if (showImminentAlert) {
                         Modifier.breathingDashedBorder(
                             color = Color(0xFFFF3D00),
-                            cornerRadius = 16f,
+                            cornerRadius = 18f,
                             strokeWidth = 2.5f
                         )
                     } else Modifier
@@ -360,25 +363,43 @@ fun DeadlineAlertCard(
                 .then(
                     if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
                 ),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(AppRadii.card),
             border = if (!showImminentAlert) {
-                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
+                BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f))
             } else {
                 null
             },
             elevation = CardDefaults.cardElevation(defaultElevation = if (isCompleted) 0.dp else 1.dp),
             colors = CardDefaults.cardColors(
                 containerColor = if (isCompleted) {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    MaterialTheme.colorScheme.surfaceContainerLow
                 } else {
-                    MaterialTheme.colorScheme.surface
+                    MaterialTheme.colorScheme.surfaceContainerLowest
                 }
             )
         ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .fillMaxHeight()
+                        .heightIn(min = 38.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(
+                            if (isCompleted) accentRailColor.copy(alpha = 0.35f) else accentRailColor
+                        )
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -457,8 +478,8 @@ fun DeadlineAlertCard(
                         }
                         if (!recurrenceText.isNullOrEmpty()) {
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f)
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.8f)
                             ) {
                                 Text(
                                     text = recurrenceText,
@@ -482,6 +503,11 @@ fun DeadlineAlertCard(
                 // 子任務進度條與可展開直接勾選清單
                 if (subtasks.isNotEmpty()) {
                     val progress = remember(subtasks) { SubtaskLogic.computeProgress(subtasks) }
+                    val animatedFraction by animateFloatAsState(
+                        targetValue = progress.fraction,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        label = "subtask_progress"
+                    )
                     val progressTint = if (progress.isAllCompleted) {
                         Color(0xFF16A34A)
                     } else {
@@ -499,13 +525,13 @@ fun DeadlineAlertCard(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             LinearProgressIndicator(
-                                progress = { progress.fraction },
+                                progress = { animatedFraction },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(6.dp)
                                     .clip(RoundedCornerShape(3.dp)),
                                 color = progressTint,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                             )
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
@@ -591,6 +617,7 @@ fun DeadlineAlertCard(
                     }
                 }
             }
+            }
         }
 
         if (showImminentAlert) {
@@ -625,44 +652,73 @@ fun ReminderCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        shape = RoundedCornerShape(AppRadii.card),
+        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isFired) 0.dp else 1.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isFired) {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                MaterialTheme.colorScheme.surfaceContainerLow
             } else {
-                MaterialTheme.colorScheme.surface
+                MaterialTheme.colorScheme.surfaceContainerLowest
             }
         )
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .heightIn(min = 38.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(if (isFired) tagColor.copy(alpha = 0.35f) else tagColor)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = if (isFired) Icons.Default.Notifications else Icons.Default.NotificationsActive,
-                        contentDescription = "提醒狀態",
-                        tint = if (isFired) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Text(
-                        text = title.ifEmpty { "提醒" },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isFired) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface
-                    )
-                }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isFired) {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isFired) Icons.Default.Notifications else Icons.Default.NotificationsActive,
+                                contentDescription = "提醒狀態",
+                                tint = if (isFired) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                        Text(
+                            text = title.ifEmpty { "提醒" },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isFired) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -780,13 +836,28 @@ fun ReminderCard(
                 }
 
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (isFired) "已送達通知" else "等待提醒",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (isFired) MaterialTheme.colorScheme.outline else Color(0xFF388E3C),
-                    fontWeight = FontWeight.Bold
-                )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (isFired) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                    }
+                ) {
+                    Text(
+                        text = if (isFired) "已送達" else "等待提醒",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isFired) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        },
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                }
             }
+        }
         }
     }
 }
@@ -863,7 +934,7 @@ fun SwipeActionContainer(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(AppRadii.card))
                     .background(visual.bgColor)
                     .padding(horizontal = 20.dp),
                 contentAlignment = visual.alignment
@@ -906,18 +977,49 @@ fun ConfirmDeleteDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, fontWeight = FontWeight.Bold) },
+        shape = RoundedCornerShape(AppRadii.dialog),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.errorContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.DeleteOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        },
+        title = {
+            Text(
+                text = title,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+        },
         text = { Text(message ?: "確定要刪除「$itemName」嗎？此操作將無法復原。") },
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                shape = RoundedCornerShape(AppRadii.control),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                )
             ) {
                 Text(confirmText)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            FilledTonalButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(AppRadii.control)
+            ) {
                 Text("取消")
             }
         }
@@ -1007,8 +1109,8 @@ fun AppSegmentedTabBar(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
     ) {
         Row(
@@ -1019,16 +1121,50 @@ fun AppSegmentedTabBar(
         ) {
             items.forEachIndexed { index, item ->
                 val isSelected = index == selectedIndex
+                val pillContainer by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    animationSpec = tween(durationMillis = 180),
+                    label = "segmented_pill_bg"
+                )
+                val iconTint by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(durationMillis = 180),
+                    label = "segmented_icon_tint"
+                )
+                val labelColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(durationMillis = 180),
+                    label = "segmented_label_color"
+                )
+                val badgeBg by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    },
+                    animationSpec = tween(durationMillis = 180),
+                    label = "segmented_badge_bg"
+                )
+                val badgeInk by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = tween(durationMillis = 180),
+                    label = "segmented_badge_ink"
+                )
                 Surface(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable { onSelect(index) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.surface
+                    shape = RoundedCornerShape(12.dp),
+                    color = pillContainer,
+                    border = if (isSelected) {
+                        BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                     } else {
-                        Color.Transparent
+                        null
                     },
                     shadowElevation = if (isSelected) 1.5.dp else 0.dp
                 ) {
@@ -1042,11 +1178,7 @@ fun AppSegmentedTabBar(
                         Icon(
                             imageVector = item.icon,
                             contentDescription = null,
-                            tint = if (isSelected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            tint = iconTint,
                             modifier = Modifier.size(17.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -1054,11 +1186,7 @@ fun AppSegmentedTabBar(
                             text = item.label,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            color = labelColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1066,21 +1194,13 @@ fun AppSegmentedTabBar(
                             Spacer(modifier = Modifier.width(5.dp))
                             Surface(
                                 shape = CircleShape,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                                }
+                                color = badgeBg
                             ) {
                                 Text(
                                     text = item.badgeCount.toString(),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
+                                    color = badgeInk,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                 )
                             }
@@ -1113,17 +1233,25 @@ fun AppEmptyStateCard(
     ) {
         Box(
             modifier = Modifier
-                .size(64.dp)
+                .size(76.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
+                .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(30.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
         }
         Text(
             text = title,

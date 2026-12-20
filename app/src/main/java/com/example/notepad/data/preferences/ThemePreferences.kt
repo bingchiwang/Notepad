@@ -42,6 +42,66 @@ enum class ThemeMode(val label: String) {
 }
 
 /**
+ * 全應用整套主題配色列舉（皆具備完整 M3 多層表面色與深／淺色 WCAG AA 對比保護）
+ */
+enum class AppColorPalette(
+    val label: String,
+    val description: String,
+    val previewCanvasLong: Long,
+    val previewSurfaceLong: Long,
+    val previewPrimaryLong: Long,
+    val previewAccentLong: Long
+) {
+    DAYFLOW_PAPER(
+        label = "DayFlow 暖紙",
+        description = "米白柔紙底搭配深靛墨與暖金點綴",
+        previewCanvasLong = 0xFFF8F5EFL,
+        previewSurfaceLong = 0xFFFFFFFFL,
+        previewPrimaryLong = 0xFF1F4AB8L,
+        previewAccentLong = 0xFFFBBF24L
+    ),
+    MORNING_INDIGO(
+        label = "晨曦靛藍",
+        description = "清爽冷灰畫布與經典靛藍主色",
+        previewCanvasLong = 0xFFF6F8FCL,
+        previewSurfaceLong = 0xFFFFFFFFL,
+        previewPrimaryLong = 0xFF2563EBL,
+        previewAccentLong = 0xFFF59E0BL
+    ),
+    MATCHA_FOREST(
+        label = "森境抹茶",
+        description = "護眼微綠紙底與溫潤深松綠主色",
+        previewCanvasLong = 0xFFF4F7F3L,
+        previewSurfaceLong = 0xFFFFFFFFL,
+        previewPrimaryLong = 0xFF2B6A4BL,
+        previewAccentLong = 0xFFEAB308L
+    ),
+    AMBER_DUSK(
+        label = "暮色琥珀",
+        description = "暖杏暮光紙底與赤陶琥珀主色",
+        previewCanvasLong = 0xFFFAF5F0L,
+        previewSurfaceLong = 0xFFFFFFFFL,
+        previewPrimaryLong = 0xFFB45309L,
+        previewAccentLong = 0xFF2563EBL
+    ),
+    MINIMAL_GRAPHITE(
+        label = "極簡石墨",
+        description = "靜謐中性灰底與俐落石墨高對比",
+        previewCanvasLong = 0xFFF7F7F8L,
+        previewSurfaceLong = 0xFFFFFFFFL,
+        previewPrimaryLong = 0xFF27272AL,
+        previewAccentLong = 0xFFF59E0BL
+    );
+
+    companion object {
+        fun fromString(value: String?): AppColorPalette {
+            if (value.isNullOrBlank()) return DAYFLOW_PAPER
+            return entries.find { it.name.equals(value.trim(), ignoreCase = true) } ?: DAYFLOW_PAPER
+        }
+    }
+}
+
+/**
  * 個人化月曆外觀樣式
  */
 enum class CalendarStyle(val label: String, val description: String) {
@@ -251,7 +311,8 @@ data class PersonalizationSettings(
     val fontScale: AppFontScale = AppFontScale.MEDIUM,
     val showTimetableTab: Boolean = true,
     val navTabOrder: List<MainNavTab> = MainNavTab.DEFAULT_ORDER,
-    val dynamicColorEnabled: Boolean = false
+    val dynamicColorEnabled: Boolean = false,
+    val colorPalette: AppColorPalette = AppColorPalette.DAYFLOW_PAPER
 ) {
     /** 經正規化與課表開關過濾後，實際顯示於主介面底部導覽列的分頁順序 */
     val visibleNavTabs: List<MainNavTab>
@@ -285,6 +346,8 @@ class ThemePreferences(
         private val KEY_SHOW_TIMETABLE_TAB = booleanPreferencesKey("show_timetable_tab")
         private val KEY_NAV_TAB_ORDER = stringPreferencesKey("nav_tab_order")
         private val KEY_DYNAMIC_COLOR_ENABLED = booleanPreferencesKey("dynamic_color_enabled")
+        private val KEY_COLOR_PALETTE = stringPreferencesKey("color_palette")
+        private val KEY_NOTES_GRID_LAYOUT = booleanPreferencesKey("notes_grid_layout")
     }
 
     /**
@@ -306,8 +369,16 @@ class ThemePreferences(
             fontScale = AppFontScale.fromString(preferences[KEY_FONT_SCALE]),
             showTimetableTab = preferences[KEY_SHOW_TIMETABLE_TAB] ?: true,
             navTabOrder = MainNavTabLogic.decodeOrder(preferences[KEY_NAV_TAB_ORDER]),
-            dynamicColorEnabled = preferences[KEY_DYNAMIC_COLOR_ENABLED] ?: false
+            dynamicColorEnabled = preferences[KEY_DYNAMIC_COLOR_ENABLED] ?: false,
+            colorPalette = AppColorPalette.fromString(preferences[KEY_COLOR_PALETTE])
         )
+    }
+
+    /**
+     * 記事列表是否啟用雙欄網格檢視（僅保存於本機，不觸發雲端同步）
+     */
+    val notesGridLayoutFlow: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[KEY_NOTES_GRID_LAYOUT] ?: false
     }
 
     /**
@@ -325,6 +396,24 @@ class ThemePreferences(
     suspend fun setDynamicColorEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[KEY_DYNAMIC_COLOR_ENABLED] = enabled
+        }
+    }
+
+    /**
+     * 儲存整套主題配色方案
+     */
+    suspend fun setColorPalette(palette: AppColorPalette) {
+        dataStore.edit { preferences ->
+            preferences[KEY_COLOR_PALETTE] = palette.name
+        }
+    }
+
+    /**
+     * 設定記事頁是否使用雙欄網格檢視（本機介面偏好）
+     */
+    suspend fun setNotesGridLayout(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[KEY_NOTES_GRID_LAYOUT] = enabled
         }
     }
 
@@ -421,6 +510,7 @@ class ThemePreferences(
             preferences[KEY_SHOW_TIMETABLE_TAB] = settings.showTimetableTab
             preferences[KEY_NAV_TAB_ORDER] = MainNavTabLogic.encodeOrder(settings.navTabOrder)
             preferences[KEY_DYNAMIC_COLOR_ENABLED] = settings.dynamicColorEnabled
+            preferences[KEY_COLOR_PALETTE] = settings.colorPalette.name
         }
     }
 
@@ -436,6 +526,7 @@ class ThemePreferences(
             preferences[KEY_SHOW_TIMETABLE_TAB] = true
             preferences[KEY_NAV_TAB_ORDER] = MainNavTabLogic.encodeOrder(MainNavTab.DEFAULT_ORDER)
             preferences[KEY_DYNAMIC_COLOR_ENABLED] = false
+            preferences[KEY_COLOR_PALETTE] = AppColorPalette.DAYFLOW_PAPER.name
         }
     }
 }

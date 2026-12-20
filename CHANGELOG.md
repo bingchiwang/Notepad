@@ -4,6 +4,23 @@
 
 ---
 
+## [1.37.0] - 2026-12-20
+### 新增與優化 (Added / Improved)
+- **DayFlow 暖紙設計系統與 5 套整套主題配色（`Color.kt` / `Shapes.kt` / `Type.kt` / `Theme.kt` / `ThemePreferences` / `SyncDocumentMapper`）**：
+  - 於 [Color.kt](app/src/main/java/com/example/notepad/ui/theme/Color.kt) 與 [ThemePreferences.kt](app/src/main/java/com/example/notepad/data/preferences/ThemePreferences.kt) 新增 `AppColorPalette` 5 套深／淺色完整 M3 多層表面色（`surfaceContainerLowest`～`surfaceContainerHighest`）主題配色，預設改為呼應暖金彎月圖示之 **DayFlow 暖紙（`DAYFLOW_PAPER`）**，另內建 **晨曦靛藍**、**森境抹茶**、**暮色琥珀**、**極簡石墨**；保留既有色彩常數向下相容，並於 [SyncDocumentMapper.kt](app/src/main/java/com/example/notepad/data/sync/SyncDocumentMapper.kt) 納入雲端同步與本機備份往返（舊快照安全回退預設）。
+  - 新增 [Shapes.kt](app/src/main/java/com/example/notepad/ui/theme/Shapes.kt)（`AppRadii`／`AppShapes`）並於 [Theme.kt](app/src/main/java/com/example/notepad/ui/theme/Theme.kt) 注入 `MaterialTheme(shapes = AppShapes)`，同步精修 [Type.kt](app/src/main/java/com/example/notepad/ui/theme/Type.kt)（補齊 `displaySmall`、`headlineMedium` 與繁中字距行高）。
+- **頂部標題列、底部導覽與共用微動效升級（`AppNavigation` / `NotepadComponents`）**：
+  - 升級 [AppNavigation.kt](app/src/main/java/com/example/notepad/ui/app/AppNavigation.kt)：頂部列改採暖紙層次底色、DayFlow 右上暖金圓點品牌徽章、分頁切換 `AnimatedContent` 轉場、今日國曆與農曆副標題及膠囊化右側操作群；`NavigationSuiteScaffold` 導入 `NavigationSuiteDefaults.colors`／`itemColors` 統一底部導覽選中膠囊與表面色階。
+  - 升級 [NotepadComponents.kt](app/src/main/java/com/example/notepad/ui/components/NotepadComponents.kt)：`AppSegmentedTabBar` 加入平滑顏色動畫與高對比膠囊；`DeadlineAlertCard` 與 `ReminderCard` 補上左側色彩細條、統一 `18.dp` 圓角／多層表面色、子任務動態進度條（`animateFloatAsState`）與狀態徽章膠囊；`AppEmptyStateCard` 升級雙層暖金光暈徽章；`ConfirmDeleteDialog` 升級 M3 圓形警示圖示與 `24.dp` 現代對話框。
+- **記事雙欄網格與核心頁卡片排版精修（`NotesScreen` / `TaskScreen` / `ScheduleScreen` / `CalendarScreen`）**：
+  - 於 [NotesScreen.kt](app/src/main/java/com/example/notepad/ui/screens/NotesScreen.kt) 搜尋列旁新增「清單 ↔ 雙欄網格」切換鈕（經 `ThemePreferences.notesGridLayoutFlow` 本機持久化，不觸發雲端同步），以 `AnimatedContent` 切換 `LazyColumn` 與 2 欄 `LazyVerticalStaggeredGrid`（新增 `NoteGridCard` 頂部色條、封面縮圖、多行摘要與長按批次多選支援），全列表項目補齊 `Modifier.animateItem()`。
+  - 升級 [ScheduleScreen.kt](app/src/main/java/com/example/notepad/ui/screens/ScheduleScreen.kt)（DayFlow 暖紙漸層摘要卡、`animateFloatAsState` 動態進度條、圓角時段膠囊 `TimeBlockCard`、`FilledTonalButton` 快捷排程與 `animateItem()`）、[TaskScreen.kt](app/src/main/java/com/example/notepad/ui/screens/TaskScreen.kt)（待辦與提醒列表 `animateItem()` 與浮紙搜尋列）與 [CalendarScreen.kt](app/src/main/java/com/example/notepad/ui/screens/CalendarScreen.kt)（選日詳情 `AnimatedContent` 轉場、日記事／待辦／提醒卡片層次與 `animateItem()`）。
+- **設定中心與常用彈窗升級為現代 M3 `ModalBottomSheet`（`AppSettingsDialog` / `AppSettingsComponents` / `CloudSyncDialog` / `GlobalSearchDialog`）**：
+  - [AppSettingsDialog.kt](app/src/main/java/com/example/notepad/ui/components/AppSettingsDialog.kt) 與 [CloudSyncDialog.kt](app/src/main/java/com/example/notepad/ui/components/CloudSyncDialog.kt) 升級為 `28.dp` 頂部圓角 M3 `ModalBottomSheet`（含拖曳手把與系統導覽列安全內距）；於 [AppSettingsComponents.kt](app/src/main/java/com/example/notepad/ui/components/AppSettingsComponents.kt) 新增 5 款整套主題配色迷你紙卡預覽選取列（`ColorPalettePreviewRow`），並為摺疊分類加入平滑邊框／底色動畫與箭頭旋轉；同步升級 [GlobalSearchDialog.kt](app/src/main/java/com/example/notepad/ui/components/GlobalSearchDialog.kt) 與 `BackupRestoreConfirmDialog` 圓角與表面層次。
+- **版本與測試驗證**：[app/build.gradle.kts](app/build.gradle.kts) 升版 `versionName = "1.37.0"`（`versionCode = 13700`）；擴充 [ColorContrastUtilsTest.kt](app/src/test/java/com/example/notepad/ui/theme/ColorContrastUtilsTest.kt)（驗證全 5 套深／淺共 10 組主題 100 對 WCAG AA 對比度 `>= 4.5`）、[ThemePreferencesTest.kt](app/src/test/java/com/example/notepad/data/preferences/ThemePreferencesTest.kt)（`colorPalette` 與本機 `notesGridLayoutFlow` 持久化與重設隔離）與 [P2ToDoFilterSortAndSyncTest.kt](app/src/test/java/com/example/notepad/data/local/entity/P2ToDoFilterSortAndSyncTest.kt)（`colorPalette` 同步往返與舊快照回退）。全專案達 **37 個測試套件、184 項測試**（`0` 失敗、`0` Kotlin 編譯警告、`0` Lint 錯誤、`.kt` 檔 `0` 筆 Lint 警告、`compileDebugAndroidTestKotlin` 通過）。
+
+---
+
 ## [1.36.0] - 2026-12-17
 ### 新增與優化 (Added / Improved)
 - **依賴瘦身、Java 17 升級與品質強化（`libs.versions.toml` / `app/build.gradle.kts` / `QuickNoteWidgetProvider` / `res/`）**：

@@ -5,8 +5,16 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -27,6 +35,7 @@ import androidx.compose.material3.*
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -85,6 +94,9 @@ import com.example.notepad.widget.WidgetOpacityLogic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * 應用程式全局導航架構（遵循操作規範 1、6 & 系統欄安全防護）
@@ -115,7 +127,14 @@ fun AppNavigation(
     val personalization by themePreferences.personalizationFlow.collectAsState(
         initial = PersonalizationSettings()
     )
+    val isNotesGridLayout by themePreferences.notesGridLayoutFlow.collectAsState(initial = false)
     val currentThemeMode = personalization.themeMode
+    val todayHeaderSubtitle = remember(calendarFacade) {
+        val now = Date()
+        val solarPart = SimpleDateFormat("M月d日 E", Locale.TRADITIONAL_CHINESE).format(now)
+        val lunarPart = calendarFacade.getLunarDate(now).getFormattedString()
+        "$solarPart・農曆$lunarPart"
+    }
     val notificationSettings by notificationPreferences.settingsFlow.collectAsState(
         initial = NotificationSettings()
     )
@@ -349,6 +368,12 @@ fun AppNavigation(
                 },
                 onNoteClick = { noteId ->
                     navigator.navigate(NoteEditorRoute(noteId = noteId))
+                },
+                isGridView = isNotesGridLayout,
+                onToggleGridView = {
+                    coroutineScope.launch {
+                        themePreferences.setNotesGridLayout(!isNotesGridLayout)
+                    }
                 }
             )
         }
@@ -472,8 +497,24 @@ fun AppNavigation(
             .navigationBarsPadding()
             .displayCutoutPadding()
     ) {
+        val navigationSuiteColors = NavigationSuiteDefaults.colors(
+            navigationBarContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            navigationRailContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            navigationDrawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+        val navItemColors = NavigationSuiteDefaults.itemColors(
+            navigationBarItemColors = NavigationBarItemDefaults.colors(
+                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                selectedTextColor = MaterialTheme.colorScheme.primary,
+                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        )
+
         NavigationSuiteScaffold(
             modifier = Modifier.fillMaxSize(),
+            navigationSuiteColors = navigationSuiteColors,
             navigationSuiteItems = {
                 visibleNavTabs.forEach { tab ->
                     val route = tab.toNavRoute()
@@ -481,13 +522,14 @@ fun AppNavigation(
                         selected = currentTopRoute == route,
                         onClick = { navigator.navigate(route) },
                         icon = { Icon(tab.navIcon(), contentDescription = tab.label) },
-                        label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                        label = { Text(tab.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                        colors = navItemColors
                     )
                 }
             }
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // 所有頂層主畫面顯示一致的清爽現代化頂部列（分頁圖示徽章 + 雲端同步 + 一鍵切換主題 + 設定中心）
+                // 所有頂層主畫面顯示一致的 DayFlow 暖紙頂部列（品牌月暈徽章 + 今日農曆副標 + 膠囊快捷操作群）
                 if (!isDetailScreen) {
                     val (headerIcon, headerTitle) = when (currentTopRoute) {
                         NotesRoute -> Icons.Default.EditNote to "記事本"
@@ -499,7 +541,7 @@ fun AppNavigation(
                     }
 
                     Surface(
-                        color = MaterialTheme.colorScheme.surface,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -509,142 +551,183 @@ fun AppNavigation(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            AnimatedContent(
+                                targetState = headerIcon to headerTitle,
+                                transitionSpec = {
+                                    (fadeIn() + slideInVertically { it / 4 }) togetherWith
+                                        (fadeOut() + slideOutVertically { -it / 4 })
+                                },
+                                label = "header_title_transition",
                                 modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
-                                    contentAlignment = Alignment.Center
+                            ) { (animatedIcon, animatedTitle) ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = headerIcon,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Text(
-                                    text = headerTitle,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                // 0. 跨模組全域搜尋入口
-                                IconButton(
-                                    onClick = { showGlobalSearchDialog = true },
-                                    modifier = Modifier.size(38.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Search,
-                                        contentDescription = "全域搜尋",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(21.dp)
-                                    )
-                                }
-                                // 1. 雲端同步狀態指示與管理入口
-                                val syncIcon = when {
-                                    syncUiState.isSyncing -> Icons.Default.CloudSync
-                                    !syncUiState.syncSettings.syncEnabled ||
-                                        !syncUiState.isOnline ||
-                                        !syncUiState.isCloudConfigured -> Icons.Default.CloudOff
-                                    syncUiState.pendingCount > 0 -> Icons.Default.CloudUpload
-                                    else -> Icons.Default.CloudDone
-                                }
-                                val syncTint = when {
-                                    syncUiState.isSyncing -> MaterialTheme.colorScheme.primary
-                                    !syncUiState.isOnline || !syncUiState.isCloudConfigured -> MaterialTheme.colorScheme.error
-                                    syncUiState.pendingCount > 0 -> MaterialTheme.colorScheme.tertiary
-                                    syncUiState.syncSettings.syncEnabled -> MaterialTheme.colorScheme.primary
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                                IconButton(
-                                    onClick = { showCloudSyncDialog = true },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    BadgedBox(
-                                        badge = {
-                                            if (syncUiState.pendingCount > 0) {
-                                                Badge {
-                                                    val label = if (syncUiState.pendingCount > 99) {
-                                                        "99+"
-                                                    } else {
-                                                        syncUiState.pendingCount.toString()
-                                                    }
-                                                    Text(label)
-                                                }
-                                            }
+                                    Box(modifier = Modifier.size(38.dp)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = animatedIcon,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.size(21.dp)
+                                            )
                                         }
-                                    ) {
-                                        Icon(
-                                            imageVector = syncIcon,
-                                            contentDescription = "雲端同步狀態",
-                                            tint = syncTint,
-                                            modifier = Modifier.size(21.dp)
+                                        // 呼應 DayFlow 右上暖金彎月點綴
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(3.dp)
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.tertiary)
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = animatedTitle,
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = todayHeaderSubtitle,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
+                            }
 
-                                // 2. 一鍵循環切換外觀模式（跟隨系統 -> 淺色模式 -> 深色模式）
-                                val themeIcon = when (currentThemeMode) {
-                                    ThemeMode.LIGHT -> Icons.Default.LightMode
-                                    ThemeMode.DARK -> Icons.Default.DarkMode
-                                    ThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
-                                }
-                                IconButton(
-                                    onClick = {
-                                        val nextMode = when (currentThemeMode) {
-                                            ThemeMode.SYSTEM -> ThemeMode.LIGHT
-                                            ThemeMode.LIGHT -> ThemeMode.DARK
-                                            ThemeMode.DARK -> ThemeMode.SYSTEM
-                                        }
-                                        updatePersonalization("已切換為${nextMode.label}") {
-                                            themePreferences.setThemeMode(nextMode)
-                                        }
-                                    },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = themeIcon,
-                                        contentDescription = "一鍵切換主題模式",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(21.dp)
-                                    )
-                                }
+                            Spacer(modifier = Modifier.width(8.dp))
 
-                                // 3. 設定中心入口（若提醒總開關已關閉，於右上顯示紅點提醒）
-                                IconButton(
-                                    onClick = { showSettingsDialog = true },
-                                    modifier = Modifier.size(40.dp)
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(
+                                    width = 0.8.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(0.dp)
                                 ) {
-                                    BadgedBox(
-                                        badge = {
-                                            if (!notificationsEnabled) {
-                                                Badge(
-                                                    containerColor = MaterialTheme.colorScheme.error,
-                                                    modifier = Modifier.size(8.dp)
-                                                )
-                                            }
-                                        }
+                                    // 0. 跨模組全域搜尋入口
+                                    IconButton(
+                                        onClick = { showGlobalSearchDialog = true },
+                                        modifier = Modifier.size(36.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.Settings,
-                                            contentDescription = "設定中心",
+                                            imageVector = Icons.Default.Search,
+                                            contentDescription = "全域搜尋",
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(21.dp)
+                                            modifier = Modifier.size(19.dp)
                                         )
+                                    }
+                                    // 1. 雲端同步狀態指示與管理入口
+                                    val syncIcon = when {
+                                        syncUiState.isSyncing -> Icons.Default.CloudSync
+                                        !syncUiState.syncSettings.syncEnabled ||
+                                            !syncUiState.isOnline ||
+                                            !syncUiState.isCloudConfigured -> Icons.Default.CloudOff
+                                        syncUiState.pendingCount > 0 -> Icons.Default.CloudUpload
+                                        else -> Icons.Default.CloudDone
+                                    }
+                                    val syncTint = when {
+                                        syncUiState.isSyncing -> MaterialTheme.colorScheme.primary
+                                        !syncUiState.isOnline || !syncUiState.isCloudConfigured -> MaterialTheme.colorScheme.error
+                                        syncUiState.pendingCount > 0 -> MaterialTheme.colorScheme.tertiary
+                                        syncUiState.syncSettings.syncEnabled -> MaterialTheme.colorScheme.primary
+                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                    IconButton(
+                                        onClick = { showCloudSyncDialog = true },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        BadgedBox(
+                                            badge = {
+                                                if (syncUiState.pendingCount > 0) {
+                                                    Badge {
+                                                        val label = if (syncUiState.pendingCount > 99) {
+                                                            "99+"
+                                                        } else {
+                                                            syncUiState.pendingCount.toString()
+                                                        }
+                                                        Text(label)
+                                                    }
+                                                }
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = syncIcon,
+                                                contentDescription = "雲端同步狀態",
+                                                tint = syncTint,
+                                                modifier = Modifier.size(19.dp)
+                                            )
+                                        }
+                                    }
+
+                                    // 2. 一鍵循環切換外觀模式（跟隨系統 -> 淺色模式 -> 深色模式）
+                                    val themeIcon = when (currentThemeMode) {
+                                        ThemeMode.LIGHT -> Icons.Default.LightMode
+                                        ThemeMode.DARK -> Icons.Default.DarkMode
+                                        ThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            val nextMode = when (currentThemeMode) {
+                                                ThemeMode.SYSTEM -> ThemeMode.LIGHT
+                                                ThemeMode.LIGHT -> ThemeMode.DARK
+                                                ThemeMode.DARK -> ThemeMode.SYSTEM
+                                            }
+                                            updatePersonalization("已切換為${nextMode.label}") {
+                                                themePreferences.setThemeMode(nextMode)
+                                            }
+                                        },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = themeIcon,
+                                            contentDescription = "一鍵切換主題模式",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+
+                                    // 3. 設定中心入口（若提醒總開關已關閉，於右上顯示紅點提醒）
+                                    IconButton(
+                                        onClick = { showSettingsDialog = true },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        BadgedBox(
+                                            badge = {
+                                                if (!notificationsEnabled) {
+                                                    Badge(
+                                                        containerColor = MaterialTheme.colorScheme.error,
+                                                        modifier = Modifier.size(8.dp)
+                                                    )
+                                                }
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Settings,
+                                                contentDescription = "設定中心",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(19.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -652,7 +735,7 @@ fun AppNavigation(
                     }
                     HorizontalDivider(
                         thickness = 0.8.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
                     )
                 }
 
@@ -708,6 +791,11 @@ fun AppNavigation(
             onThemeModeSelected = { mode ->
                 updatePersonalization("已切換為${mode.label}") {
                     themePreferences.setThemeMode(mode)
+                }
+            },
+            onColorPaletteSelected = { palette ->
+                updatePersonalization("已套用「${palette.label}」主題配色") {
+                    themePreferences.setColorPalette(palette)
                 }
             },
             onDynamicColorChanged = { enabled ->

@@ -19,10 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.example.notepad.data.sync.BackupPreview
 import com.example.notepad.data.sync.BackupRestoreMode
 import com.example.notepad.data.sync.CloudSyncUiState
+import com.example.notepad.ui.theme.AppRadii
 import com.example.notepad.ui.theme.LocalCustomButtonColors
 
 /**
@@ -31,6 +31,7 @@ import com.example.notepad.ui.theme.LocalCustomButtonColors
  * 顯示網路連線狀態、Google 帳號綁定狀態、待同步異動筆數與最後同步時間，
  * 提供連結／切換／中斷 Google 帳號、自動同步開關、儲存設定與「立即雙向同步」操作。
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CloudSyncDialog(
     uiState: CloudSyncUiState,
@@ -44,20 +45,24 @@ fun CloudSyncDialog(
 ) {
     val initialSettings = uiState.syncSettings
     var syncEnabled by remember { mutableStateOf(initialSettings.syncEnabled) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = AppRadii.sheet, topEnd = AppRadii.sheet),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        dragHandle = { BottomSheetDefaults.DragHandle() }
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp),
-            shape = RoundedCornerShape(18.dp)
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
                 // 標題列
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -87,8 +92,9 @@ fun CloudSyncDialog(
 
                 // 同步狀態摘要卡片
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -331,13 +337,13 @@ fun CloudSyncDialog(
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         FilledTonalButton(
-                            onClick = { onSaveConfig(syncEnabled) }
+                            onClick = { onSaveConfig(syncEnabled) },
+                            shape = RoundedCornerShape(AppRadii.control)
                         ) {
                             Text("儲存設定")
                         }
                     }
                 }
-            }
         }
     }
 }
@@ -362,6 +368,8 @@ fun BackupRestoreConfirmDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isRestoring) onDismiss() },
+        shape = RoundedCornerShape(AppRadii.dialog),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
             Text(
                 text = "確認還原本機備份",

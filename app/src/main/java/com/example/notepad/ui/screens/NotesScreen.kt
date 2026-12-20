@@ -3,6 +3,10 @@ package com.example.notepad.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,11 +15,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredItems
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteForever
@@ -24,6 +32,7 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PushPin
@@ -60,6 +69,7 @@ import com.example.notepad.ui.components.PRESET_COLORS
 import com.example.notepad.ui.components.SwipeActionContainer
 import com.example.notepad.ui.components.VoiceInputHelper
 import com.example.notepad.ui.components.showFeedback
+import com.example.notepad.ui.theme.AppRadii
 import kotlinx.coroutines.launch
 
 /**
@@ -75,7 +85,9 @@ fun NotesScreen(
     noteDraftPreferences: NoteDraftPreferences,
     onAddNoteClick: () -> Unit,
     onNoteClick: (Int) -> Unit,
-    onVoiceQuickNoteClick: ((transcript: String, categoryId: Int?) -> Unit)? = null
+    onVoiceQuickNoteClick: ((transcript: String, categoryId: Int?) -> Unit)? = null,
+    isGridView: Boolean = false,
+    onToggleGridView: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -334,36 +346,79 @@ fun NotesScreen(
                     }
                 }
             } else {
-            // === 4.3 全文搜尋列（現代膠囊搜尋框，搜尋標題與內文） ===
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = {
-                    Text(if (isTrashMode) "搜尋回收桶記事..." else "搜尋記事標題或內文...")
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "搜尋",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                // === 4.3 全文搜尋列（現代膠囊搜尋框＋清單／雙欄網格檢視切換） ===
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = {
+                            Text(if (isTrashMode) "搜尋回收桶記事..." else "搜尋記事標題或內文...")
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "搜尋",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = "清除搜尋")
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(24.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier.weight(1f)
                     )
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "清除搜尋")
+                    if (!isTrashMode && onToggleGridView != null) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isGridView) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            border = BorderStroke(
+                                width = 0.9.dp,
+                                color = if (isGridView) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
+                                }
+                            )
+                        ) {
+                            IconButton(
+                                onClick = onToggleGridView,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isGridView) {
+                                        Icons.AutoMirrored.Filled.ViewList
+                                    } else {
+                                        Icons.Default.GridView
+                                    },
+                                    contentDescription = if (isGridView) "切換為清單檢視" else "切換為雙欄網格",
+                                    tint = if (isGridView) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
                         }
                     }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(24.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
+                }
             }
 
             // === 4.3 分類篩選晶片與分類管理入口 ===
@@ -590,58 +645,24 @@ fun NotesScreen(
                     )
                 }
 
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(displayedNotes, key = { it.id }) { note ->
-                        val category = note.categoryId?.let { categoryMap[it] }
-                        if (isTrashMode) {
-                            TrashedNoteCard(
-                                note = note,
-                                categoryName = category?.name,
-                                categoryColor = category?.color?.let { Color(it) },
-                                onRestore = {
-                                    coroutineScope.launch {
-                                        try {
-                                            noteRepository.restoreNoteFromTrash(note)
-                                            showFeedback(context, "已從回收桶還原記事")
-                                        } catch (e: Exception) {
-                                            showFeedback(context, "還原失敗: ${e.localizedMessage ?: "發生錯誤"}")
-                                        }
-                                    }
-                                },
-                                onPermanentDelete = { permanentlyDeletingNote = note }
-                            )
-                        } else {
-                            val isSelected = note.id in selectedNoteIds
-                            fun handleTogglePin() {
-                                coroutineScope.launch {
-                                    try {
-                                        noteRepository.toggleNotePinned(note)
-                                        showFeedback(
-                                            context,
-                                            if (!note.isPinned) "已釘選至列表前方" else "已取消釘選"
-                                        )
-                                    } catch (e: Exception) {
-                                        showFeedback(context, "操作失敗: ${e.localizedMessage ?: "發生錯誤"}")
-                                    }
-                                }
-                            }
-                            SwipeActionContainer(
-                                startToEndLabel = if (note.isPinned) "取消釘選" else "釘選",
-                                startToEndIcon = if (note.isPinned) Icons.Outlined.PushPin else Icons.Default.PushPin,
-                                startToEndContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                startToEndContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                endToStartLabel = "回收桶",
-                                endToStartIcon = Icons.Default.DeleteOutline,
-                                endToStartContainerColor = MaterialTheme.colorScheme.errorContainer,
-                                endToStartContentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                enabled = !isSelectionMode,
-                                onStartToEnd = ::handleTogglePin,
-                                onEndToStart = { deletingNote = note }
-                            ) {
-                                NoteCard(
+                AnimatedContent(
+                    targetState = isGridView && !isTrashMode,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "notes_view_mode",
+                    modifier = Modifier.fillMaxSize()
+                ) { useGrid ->
+                    if (useGrid) {
+                        LazyVerticalStaggeredGrid(
+                            columns = StaggeredGridCells.Fixed(2),
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalItemSpacing = 10.dp,
+                            contentPadding = PaddingValues(bottom = 84.dp)
+                        ) {
+                            staggeredItems(displayedNotes, key = { it.id }) { note ->
+                                val category = note.categoryId?.let { categoryMap[it] }
+                                val isSelected = note.id in selectedNoteIds
+                                NoteGridCard(
                                     note = note,
                                     categoryName = category?.name,
                                     categoryColor = category?.color?.let { Color(it) },
@@ -655,15 +676,89 @@ fun NotesScreen(
                                         }
                                     },
                                     onLongClick = { toggleNoteSelection(note.id) },
-                                    onTogglePin = ::handleTogglePin,
-                                    onDelete = { deletingNote = note }
+                                    modifier = Modifier.animateItem()
                                 )
                             }
                         }
-                    }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(displayedNotes, key = { it.id }) { note ->
+                                val category = note.categoryId?.let { categoryMap[it] }
+                                if (isTrashMode) {
+                                    TrashedNoteCard(
+                                        note = note,
+                                        categoryName = category?.name,
+                                        categoryColor = category?.color?.let { Color(it) },
+                                        onRestore = {
+                                            coroutineScope.launch {
+                                                try {
+                                                    noteRepository.restoreNoteFromTrash(note)
+                                                    showFeedback(context, "已從回收桶還原記事")
+                                                } catch (e: Exception) {
+                                                    showFeedback(context, "還原失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                                                }
+                                            }
+                                        },
+                                        onPermanentDelete = { permanentlyDeletingNote = note },
+                                        modifier = Modifier.animateItem()
+                                    )
+                                } else {
+                                    val isSelected = note.id in selectedNoteIds
+                                    fun handleTogglePin() {
+                                        coroutineScope.launch {
+                                            try {
+                                                noteRepository.toggleNotePinned(note)
+                                                showFeedback(
+                                                    context,
+                                                    if (!note.isPinned) "已釘選至列表前方" else "已取消釘選"
+                                                )
+                                            } catch (e: Exception) {
+                                                showFeedback(context, "操作失敗: ${e.localizedMessage ?: "發生錯誤"}")
+                                            }
+                                        }
+                                    }
+                                    SwipeActionContainer(
+                                        startToEndLabel = if (note.isPinned) "取消釘選" else "釘選",
+                                        startToEndIcon = if (note.isPinned) Icons.Outlined.PushPin else Icons.Default.PushPin,
+                                        startToEndContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        startToEndContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        endToStartLabel = "回收桶",
+                                        endToStartIcon = Icons.Default.DeleteOutline,
+                                        endToStartContainerColor = MaterialTheme.colorScheme.errorContainer,
+                                        endToStartContentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                        enabled = !isSelectionMode,
+                                        onStartToEnd = ::handleTogglePin,
+                                        onEndToStart = { deletingNote = note },
+                                        modifier = Modifier.animateItem()
+                                    ) {
+                                        NoteCard(
+                                            note = note,
+                                            categoryName = category?.name,
+                                            categoryColor = category?.color?.let { Color(it) },
+                                            isSelected = isSelected,
+                                            isSelectionMode = isSelectionMode,
+                                            onClick = {
+                                                if (isSelectionMode) {
+                                                    toggleNoteSelection(note.id)
+                                                } else {
+                                                    onNoteClick(note.id)
+                                                }
+                                            },
+                                            onLongClick = { toggleNoteSelection(note.id) },
+                                            onTogglePin = ::handleTogglePin,
+                                            onDelete = { deletingNote = note }
+                                        )
+                                    }
+                                }
+                            }
 
-                    item {
-                        Spacer(modifier = Modifier.height(76.dp))
+                            item {
+                                Spacer(modifier = Modifier.height(76.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -1016,45 +1111,47 @@ fun NoteCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(AppRadii.card))
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             ),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(AppRadii.card),
         border = BorderStroke(
             width = when {
                 isSelected -> 2.dp
                 note.isPinned -> 1.2.dp
-                else -> 1.dp
+                else -> 0.9.dp
             },
             color = when {
                 isSelected -> MaterialTheme.colorScheme.primary
                 note.isPinned -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
             }
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
-                isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                note.isPinned -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-                else -> MaterialTheme.colorScheme.surface
+                isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)
+                note.isPinned -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f)
+                else -> MaterialTheme.colorScheme.surfaceContainerLowest
             }
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(IntrinsicSize.Min)
                 .padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             // 記事左側色條
             Box(
                 modifier = Modifier
                     .width(4.dp)
+                    .fillMaxHeight()
                     .heightIn(min = 52.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(RoundedCornerShape(4.dp))
                     .background(Color(note.color))
             )
 
@@ -1217,6 +1314,147 @@ fun NoteCard(
 
                     Text(
                         text = "修改於 ${DateFormatter.formatDateTime(note.updatedAt)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 記事雙欄網格卡片元件（頂部色彩細條、多行摘要預覽、封面縮圖、釘選標記與長按多選支援）
+ */
+@Composable
+private fun NoteGridCard(
+    note: Note,
+    categoryName: String?,
+    categoryColor: Color?,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isSelected: Boolean = false,
+    isSelectionMode: Boolean = false
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(AppRadii.card))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
+        shape = RoundedCornerShape(AppRadii.card),
+        border = BorderStroke(
+            width = when {
+                isSelected -> 2.dp
+                note.isPinned -> 1.2.dp
+                else -> 0.9.dp
+            },
+            color = when {
+                isSelected -> MaterialTheme.colorScheme.primary
+                note.isPinned -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
+            }
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = when {
+                isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)
+                note.isPinned -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f)
+                else -> MaterialTheme.colorScheme.surfaceContainerLowest
+            }
+        )
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .background(Color(note.color))
+            )
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (note.isPinned) {
+                            Icon(
+                                imageVector = Icons.Default.PushPin,
+                                contentDescription = "已釘選",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        Text(
+                            text = note.title.ifBlank { "（無標題）" },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            color = if (note.title.isBlank()) {
+                                MaterialTheme.colorScheme.outline
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                    }
+                    if (isSelectionMode) {
+                        Checkbox(
+                            checked = isSelected,
+                            onCheckedChange = { onClick() },
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+
+                if (note.imagePaths.isNotEmpty()) {
+                    LocalNoteThumbnail(
+                        imagePath = note.imagePaths.first(),
+                        maxLongEdgePx = 320,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(88.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                    )
+                }
+
+                if (note.content.isNotBlank()) {
+                    Text(
+                        text = note.content,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = if (note.imagePaths.isNotEmpty()) 3 else 5,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (categoryName != null && categoryColor != null) {
+                        ColorTag(text = categoryName, tagColor = categoryColor)
+                    } else {
+                        Text(
+                            text = "未分類",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                    Text(
+                        text = DateFormatter.formatDate(note.updatedAt).substringAfter('/'),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline
                     )

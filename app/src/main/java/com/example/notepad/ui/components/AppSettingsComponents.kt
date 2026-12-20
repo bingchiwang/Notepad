@@ -7,6 +7,9 @@ import android.Manifest
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -25,7 +28,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Notifications
@@ -40,6 +42,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -47,12 +50,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.notepad.data.preferences.AppColorPalette
 import com.example.notepad.data.preferences.NotificationSettings
 import com.example.notepad.data.preferences.PERSONALIZATION_COLOR_PRESETS
 import com.example.notepad.data.preferences.QuietHoursBehavior
 import com.example.notepad.data.sync.CloudSyncUiState
 import com.example.notepad.reminder.NotificationChannelManager
 import com.example.notepad.reminder.NotificationExperienceLogic
+import com.example.notepad.ui.theme.AppRadii
 import com.example.notepad.ui.theme.ColorContrastUtils
 import com.example.notepad.ui.theme.LocalCustomButtonColors
 
@@ -764,36 +769,52 @@ internal fun SettingsCategorySection(
     iconTint: Color = MaterialTheme.colorScheme.primary,
     content: @Composable () -> Unit
 ) {
+    val borderColor by animateColorAsState(
+        targetValue = if (expanded) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "settings_section_border"
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (expanded) {
+            MaterialTheme.colorScheme.surfaceContainerLowest
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "settings_section_bg"
+    )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(durationMillis = 200),
+        label = "settings_chevron_rotation"
+    )
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(AppRadii.card),
         border = BorderStroke(
-            width = if (expanded) 1.5.dp else 1.dp,
-            color = if (expanded) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            }
+            width = if (expanded) 1.4.dp else 0.9.dp,
+            color = borderColor
         ),
-        color = if (expanded) {
-            MaterialTheme.colorScheme.surface
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-        }
+        color = containerColor
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onToggle)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(iconTint.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -821,13 +842,14 @@ internal fun SettingsCategorySection(
                 }
 
                 Icon(
-                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    imageVector = Icons.Default.ExpandMore,
                     contentDescription = if (expanded) "收合分類" else "展開分類",
                     tint = if (expanded) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    },
+                    modifier = Modifier.rotate(chevronRotation)
                 )
             }
 
@@ -847,6 +869,131 @@ internal fun SettingsCategorySection(
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
                     content()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 5 款整套主題配色視覺預覽選取列（以迷你紙卡預覽背景、浮卡、主色與點綴色）
+ */
+@Composable
+internal fun ColorPalettePreviewRow(
+    selectedPalette: AppColorPalette,
+    onPaletteSelected: (AppColorPalette) -> Unit
+) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        items(AppColorPalette.entries, key = { it.name }) { palette ->
+            val isSelected = palette == selectedPalette
+            val primaryColor = Color(palette.previewPrimaryLong)
+            val canvasColor = Color(palette.previewCanvasLong)
+            val cardColor = Color(palette.previewSurfaceLong)
+            val accentColor = Color(palette.previewAccentLong)
+
+            Surface(
+                modifier = Modifier
+                    .width(96.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onPaletteSelected(palette) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (isSelected) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLowest
+                },
+                border = BorderStroke(
+                    width = if (isSelected) 1.8.dp else 0.9.dp,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
+                    }
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(canvasColor)
+                            .border(0.6.dp, Color(0x22000000), RoundedCornerShape(9.dp))
+                            .padding(5.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(18.dp)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(primaryColor)
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(5.dp))
+                                    .background(cardColor)
+                                    .padding(4.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.75f)
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(primaryColor.copy(alpha = 0.55f))
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(accentColor)
+                                )
+                            }
+                        }
+                        if (isSelected) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(16.dp)
+                                    .clip(CircleShape)
+                                    .background(primaryColor),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = "已選取",
+                                    tint = ColorContrastUtils.bestOnBackgroundColor(primaryColor),
+                                    modifier = Modifier.size(11.dp)
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = palette.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    )
                 }
             }
         }

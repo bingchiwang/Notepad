@@ -286,8 +286,8 @@ fun TaskScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(24.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
                     ),
                     modifier = Modifier.fillMaxWidth()
@@ -517,7 +517,8 @@ fun TaskScreen(
                                 endToStartContainerColor = MaterialTheme.colorScheme.errorContainer,
                                 endToStartContentColor = MaterialTheme.colorScheme.onErrorContainer,
                                 onStartToEnd = { handleToggleToDoCompletion(toDo, !toDo.isCompleted) },
-                                onEndToStart = { deletingToDo = toDo }
+                                onEndToStart = { deletingToDo = toDo },
+                                modifier = Modifier.animateItem()
                             ) {
                                 DeadlineAlertCard(
                                     title = toDo.title,
@@ -612,6 +613,7 @@ fun TaskScreen(
                                 tag = reminder.tag,
                                 tagColor = Color(reminder.color),
                                 isFired = reminder.isFired,
+                                modifier = Modifier.animateItem(),
                                 recurrenceText = reminderRecurrence,
                                 onSnooze = { option ->
                                     coroutineScope.launch {

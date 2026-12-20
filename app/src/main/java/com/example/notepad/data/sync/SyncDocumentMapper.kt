@@ -14,6 +14,7 @@ import com.example.notepad.data.local.entity.SyncEntityType
 import com.example.notepad.data.local.entity.SyncStatus
 import com.example.notepad.data.local.entity.TimeBlock
 import com.example.notepad.data.local.entity.ToDo
+import com.example.notepad.data.preferences.AppColorPalette
 import com.example.notepad.data.preferences.AppFontScale
 import com.example.notepad.data.preferences.CalendarStyle
 import com.example.notepad.data.preferences.MainNavTabLogic
@@ -56,6 +57,7 @@ internal object SyncDocumentMapper {
         "showTimetableTab" to personalization.showTimetableTab,
         "navTabOrder" to MainNavTabLogic.encodeOrder(personalization.navTabOrder),
         "dynamicColorEnabled" to personalization.dynamicColorEnabled,
+        "colorPalette" to personalization.colorPalette.name,
         "notificationsEnabled" to notificationSettings.notificationsEnabled,
         "dailyDigestEnabled" to notificationSettings.dailyDigestEnabled,
         "dailyDigestHour" to notificationSettings.dailyDigestHour,
@@ -86,7 +88,10 @@ internal object SyncDocumentMapper {
                 ?.let { MainNavTabLogic.decodeOrder(it) }
                 ?: fallbackPersonalization.navTabOrder,
             dynamicColorEnabled = (payload["dynamicColorEnabled"] as? Boolean)
-                ?: fallbackPersonalization.dynamicColorEnabled
+                ?: fallbackPersonalization.dynamicColorEnabled,
+            colorPalette = (payload["colorPalette"] as? String)
+                ?.let { AppColorPalette.fromString(it) }
+                ?: fallbackPersonalization.colorPalette
         )
         val notificationSettings = NotificationSettings(
             notificationsEnabled = (payload["notificationsEnabled"] as? Boolean)

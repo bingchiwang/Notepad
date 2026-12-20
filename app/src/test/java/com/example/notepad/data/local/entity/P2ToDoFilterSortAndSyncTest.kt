@@ -1,5 +1,6 @@
 package com.example.notepad.data.local.entity
 
+import com.example.notepad.data.preferences.AppColorPalette
 import com.example.notepad.data.preferences.NotificationSettings
 import com.example.notepad.data.preferences.PersonalizationSettings
 import com.example.notepad.data.sync.SyncDocumentMapper
@@ -92,27 +93,39 @@ class P2ToDoFilterSortAndSyncTest {
     }
 
     @Test
-    fun `SyncDocumentMapper round-trips dynamicColorEnabled and falls back on legacy snapshots`() {
+    fun `SyncDocumentMapper round-trips dynamicColorEnabled and colorPalette with legacy fallbacks`() {
         val payload = SyncDocumentMapper.buildSettingsPayload(
-            personalization = PersonalizationSettings(dynamicColorEnabled = true),
+            personalization = PersonalizationSettings(
+                dynamicColorEnabled = true,
+                colorPalette = AppColorPalette.AMBER_DUSK
+            ),
             notificationSettings = NotificationSettings(),
             widgetGlobalOpacityPercent = 100
         )
         assertEquals(true, payload["dynamicColorEnabled"])
+        assertEquals("AMBER_DUSK", payload["colorPalette"])
 
         val parsed = SyncDocumentMapper.parseSettingsPayload(
             payload = payload,
-            fallbackPersonalization = PersonalizationSettings(dynamicColorEnabled = false),
+            fallbackPersonalization = PersonalizationSettings(
+                dynamicColorEnabled = false,
+                colorPalette = AppColorPalette.DAYFLOW_PAPER
+            ),
             fallbackNotifications = NotificationSettings()
         )
         assertTrue(parsed.personalization.dynamicColorEnabled)
+        assertEquals(AppColorPalette.AMBER_DUSK, parsed.personalization.colorPalette)
 
         val legacyParsed = SyncDocumentMapper.parseSettingsPayload(
             payload = mapOf("themeMode" to "DARK"),
-            fallbackPersonalization = PersonalizationSettings(dynamicColorEnabled = true),
+            fallbackPersonalization = PersonalizationSettings(
+                dynamicColorEnabled = true,
+                colorPalette = AppColorPalette.MATCHA_FOREST
+            ),
             fallbackNotifications = NotificationSettings()
         )
         assertTrue(legacyParsed.personalization.dynamicColorEnabled)
+        assertEquals(AppColorPalette.MATCHA_FOREST, legacyParsed.personalization.colorPalette)
 
         val legacyDefault = SyncDocumentMapper.parseSettingsPayload(
             payload = mapOf("themeMode" to "LIGHT"),
@@ -120,5 +133,6 @@ class P2ToDoFilterSortAndSyncTest {
             fallbackNotifications = NotificationSettings()
         )
         assertFalse(legacyDefault.personalization.dynamicColorEnabled)
+        assertEquals(AppColorPalette.DAYFLOW_PAPER, legacyDefault.personalization.colorPalette)
     }
 }

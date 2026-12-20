@@ -6,7 +6,7 @@
 - **開發語言與框架**：Kotlin 2.2.10、Jetpack Compose（Material Design 3）、Jetpack Navigation 3、Compose Material Adaptive
 - **SDK 支援範圍**：`minSdk = 31`（Android 12）、`compileSdk = 37`、`targetSdk = 37`
 - **架構設計模式**：輕量手動 DI 容器（`DayFlowApplication` / `AppContainer`）+ Facade Pattern（`LunarCalendarFacade`）+ Repository Pattern（`TaskRepository`、`NoteRepository`）+ DataStore Preferences + Offline-First Google Drive Cloud Sync（`CloudSyncManager` / `GoogleDriveRemoteDataSource`）
-- **目前應用版本**：`versionName = "1.36.0"`（`versionCode = 13600`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 9`
+- **目前應用版本**：`versionName = "1.37.0"`（`versionCode = 13700`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 9`
 
 ---
 
@@ -35,7 +35,7 @@
 ### 2.2 偏好設定持久化（DataStore Preferences）
 | 類別 | DataStore 檔名 | 儲存資料結構與預設狀態 | 功能說明 |
 | :--- | :--- | :--- | :--- |
-| `ThemePreferences` | `theme_preferences` | `PersonalizationSettings`（`themeMode = SYSTEM`, `buttonColorLong = null`, `calendarStyle = CLASSIC`, `calendarAccentColorLong = null`, `fontScale = MEDIUM`, `showTimetableTab = true`, `navTabOrder = MainNavTab.DEFAULT_ORDER`, `dynamicColorEnabled = false`） | 支援淺／深／系統模式、Android 12+ 系統桌布動態色彩（Material You）、自訂按鍵顏色、6 款月曆樣式／選色、全局字體大小倍率（`0.85x ~ 1.30x`）及主介面底部導覽列自訂（僅課表可移除／加回、全部 5 分頁皆可交換順序），跨頁面一致且重開 App 維持有效 |
+| `ThemePreferences` | `theme_preferences` | `PersonalizationSettings`（`themeMode = SYSTEM`, `buttonColorLong = null`, `calendarStyle = CLASSIC`, `calendarAccentColorLong = null`, `fontScale = MEDIUM`, `showTimetableTab = true`, `navTabOrder = MainNavTab.DEFAULT_ORDER`, `dynamicColorEnabled = false`, `colorPalette = AppColorPalette.DAYFLOW_PAPER`；另含本機不觸發雲端同步之 `notesGridLayoutFlow`） | 支援淺／深／系統模式、5 套內建深／淺 M3 多層表面色主題配色、Android 12+ 系統桌布動態色彩（Material You）、自訂按鍵顏色、6 款月曆樣式／選色、全局字體大小倍率（`0.85x ~ 1.30x`）及主介面底部導覽列自訂（僅課表可移除／加回、全部 5 分頁皆可交換順序），跨頁面一致且重開 App 維持有效 |
 | `NotificationPreferences` | `notification_preferences` | `NotificationSettings`（`notificationsEnabled = true`, `dailyDigestEnabled = false`, `dailyDigestHour = 8`, `dailyDigestMinute = 30`, `quietHoursEnabled = false`, `quietHoursStart = 22:00`, `quietHoursEnd = 07:00`, `quietHoursBehavior = SILENT`） | 全域通知總開關、每日摘要排程時刻與勿擾時段設定；關閉總開關時取消所有待觸發鬧鐘與每日摘要排程，並納入雲端雙向同步 |
 | `NoteDraftPreferences` | `note_draft_preferences` | `NoteDraft`（`hasActiveDraft`, `editingNoteId`, `title`, `content`, `categoryId`, `color`, `isPinned`, `imagePaths`） | 即時保存尚未儲存之記事編輯內容與圖片附件清單，避免切換分頁或系統回收遺失草稿 |
 | `TimetablePreferences` | `timetable_preferences` | `TimetableState`（多學期 `semesters`、`activeSemesterId`；各學期獨立保存 1～15 列可動態增減與自訂 `TimetablePeriod`、預設 12 列及週一至週五 `TimetableCourse`、`updatedAt`, `syncPending`） | 保存多學期可動態增減（1～15 列 × 7 欄）每週課表之自訂節數／時間與各節課程（名稱、地點、備註、底色），向下相容舊單學期資料，支援離線優先、桌面課表小工具即時刷新與 Google 雲端硬碟雙向同步 |
@@ -50,7 +50,7 @@
   - 每篇記事具唯一識別碼 `id`（Room 自動遞增主鍵）與 `syncId`（UUID）。
   - 標題與內文皆允許為空白，支援無阻礙快速記錄。
   - 修改記事時自動更新 `updatedAt` 時間戳記並標記 `SyncStatus.PENDING_UPLOAD`。
-  - 支援「釘選置頂」切換，列表依 `isPinned DESC, updatedAt DESC` 排序。
+  - 支援「釘選置頂」切換，列表依 `isPinned DESC, updatedAt DESC` 排序，並支援於搜尋列右側一鍵切換「清單檢視 ↔ 雙欄交錯網格檢視」（`LazyVerticalStaggeredGrid`＋`NoteGridCard`，狀態持久化於本機 `ThemePreferences.notesGridLayoutFlow` 不觸發雲端同步，且兩模式皆支援長按批次多選與 `animateItem()` 動畫）。
   - 刪除記事前必須經由 `ConfirmDeleteDialog` 二次確認並先移至「記事回收桶」（`deletedAt != null`、自動取消釘選且不顯示於主清單／搜尋／月曆與桌面小工具），保留 30 天後於啟動時自動永久清除；回收桶內支援一鍵還原、單篇永久刪除（寫入 `SyncTombstone`）與一鍵清空回收桶。
   - 編輯器自動保存未儲存變更至 `NoteDraftPreferences`，離開未儲存時於記事列表頂部顯示草稿恢復橫幅。
   - 支援 Markdown 風格內嵌核取方塊清單（`- [ ]` / `- [x]`）即時互動勾選、Enter 自動延續與結束清單，以及選取文字或清單項目一鍵「轉換為待辦事項 (`ToDo`)」或「排入今日時間規劃 (`TimeBlock`)」。
@@ -99,7 +99,7 @@
 
 ### 3.5 全局導航、現代化設計系統、系統欄安全防護與操作規範
 - **導航架構（`AppNavigation` / `MainNavTabLogic`）**：採用 Jetpack Navigation 3 與 `NavigationSuiteScaffold`，預設提供 5 項底部導覽（`記事`、`待辦`、`課表`、`月曆`、`時間規畫表`；番茄鐘內嵌於「時間規畫表」內部切換分頁），並支援於設定中心「主介面導覽列」自由決定是否顯示或移除「`課表`」分頁（其餘四項核心分頁不可移除；隱藏期間保留原課表資料與桌面小工具，且若正停留於課表頁會自動安全切換至首個可見分頁）以及將全部分頁（含課表）以「點選兩項互換」或 `↑`／`↓` 調整順序；頂部工具列統一呈現「圓角向量圖示徽章＋粗體頁面標題」及三項職責明確的快捷按鈕（雲端同步狀態與待同步徽章、一鍵循環切換淺／深／系統外觀模式、設定中心含通知關閉紅點提示）。
-- **現代化設計系統與共用元件（`Color.kt` / `Theme.kt` / `Type.kt` / `NotepadComponents.kt`）**：採用專屬「靛藍主色 × 柔和冷灰畫布 × 立體微邊框卡片」淺／深色系統與繁體中文優化字級行高；提供共用膠囊分段切換列（`AppSegmentedTabBar`）、空狀態卡片（`AppEmptyStateCard`）、膠囊搜尋列與時間規畫表「回到今天」快捷鍵，全面提升視覺層次與操作效率。
+- **現代化設計系統與共用元件（`Color.kt` / `Shapes.kt` / `Theme.kt` / `Type.kt` / `NotepadComponents.kt`）**：預設採呼應品牌圖示之「DayFlow 暖紙（米白柔紙底 × 深靛墨主色 × 暖金點綴）」與完整 M3 多層表面色（`surfaceContainerLowest`～`surfaceContainerHighest`），並內建 5 套深／淺主題配色（DayFlow 暖紙、晨曦靛藍、森境抹茶、暮色琥珀、極簡石墨）、統一圓角層級（`AppShapes`／`AppRadii`）與繁體中文優化字級行高；頂部列整合暖金點綴徽章、今日國曆／農曆副標、`AnimatedContent` 分頁轉場與膠囊操作群，底部導覽套用一致表面與選中膠囊配色；共用 `AppSegmentedTabBar`（平滑顏色轉場）、`DeadlineAlertCard`／`ReminderCard`／`TimeBlockCard`（左側色條、動態進度條、列表 `animateItem()`）、`AppEmptyStateCard`、`ConfirmDeleteDialog`（M3 警示圖示與 `24.dp` 圓角）以及 `ModalBottomSheet` 設定中心／雲端同步抽屜。
 - **系統欄、挖孔防護與預測性返回**：外層容器套用 `statusBarsPadding()`、`navigationBarsPadding()`、`displayCutoutPadding()`，編輯器套用 `imePadding()`，防止手機系統導覽列、狀態欄、鏡頭挖孔或鍵盤遮擋介面；`AndroidManifest.xml` 啟用 `android:enableOnBackInvokedCallback="true"`（搭配 `tools:targetApi="33"`）支援 Android 14+ 系統預測性返回手勢。
 - **操作反饋、手勢互動與二次確認**：所有新增、更新、刪除、狀態勾選、設定變更與雲端同步結果皆透過 `showFeedback` 提供清楚即時反饋，並於記事單筆／批次移至回收桶、待辦完成切換（含撤銷剛衍生的下期重複任務與提示已取消之關聯提醒）與排程區塊完成切換提供 `SnackbarHost`「復原」操作；共用 `SwipeActionContainer`（封裝 M3 `SwipeToDismissBox` 並於觸發後自動回彈）掛載於記事卡（右滑釘選、左滑移至回收桶確認）與待辦卡（右滑切換完成、左滑刪除確認）；`NotesScreen` 支援長按（`combinedClickable`）批次多選（`BackHandler` 退出，提供全選／清除、批次釘選、批次移分類與批次移至回收桶）；所有刪除操作皆維持經由 `ConfirmDeleteDialog` 二次確認防護；各主要畫面與 `AppSettingsDialog` 關鍵 UI 狀態皆改採 `rememberSaveable` 保留。
 
@@ -115,11 +115,11 @@
 9. **Android 系統自動備份與裝置移轉白名單（`data_extraction_rules.xml` / `backup_rules.xml`）**：`cloud-backup`（啟用 `disableIfNoEncryptionCapabilities="true"`）、`device-transfer` 與 `full-backup-content` 維持一致的嚴格白名單（僅含 `database/.`、`file/note_images`、`theme`/`notification`/`note_draft`/`timetable` 四份 DataStore 與 `dayflow_timetable_reminder_prefs.xml`），排除 `cloud_sync_preferences.preferences_pb`、`dayflow_pomodoro_prefs.xml`、4 份綁定 `appWidgetId` 的小工具 `SharedPreferences` 及第三方 SDK 內部偏好；另由 `BackupRulesContractTest` 鎖定契約。
 
 ### 3.7 個人化設定管理與 WCAG 防重色演算法（`AppSettingsDialog` / `ColorContrastUtils` / `CalendarThemeResolver`）
-- **摺疊式六大設定分類架構（點擊分類後展開設定）**：`AppSettingsDialog` 將所有設定歸納為六大摺疊分類卡片（`主題與按鍵外觀`、`主介面導覽列`、`月曆與桌面小工具`、`全局字體大小`、`提醒與系統通知`、`雲端同步與本機備份`），預設全數收合並於標題列下方顯示目前設定摘要，點擊分類後才透過 `AnimatedVisibility` 展開細部選項。
+- **摺疊式六大設定分類架構（M3 `ModalBottomSheet` 底部抽屜）**：`AppSettingsDialog` 與 `CloudSyncDialog` 採 `28.dp` 頂部圓角 M3 `ModalBottomSheet`（附拖曳手把與平滑箭頭／邊框轉場），將所有設定歸納為六大摺疊分類卡片（`主題與按鍵外觀`、`主介面導覽列`、`月曆與桌面小工具`、`全局字體大小`、`提醒與系統通知`、`雲端同步與本機備份`），預設全數收合並於標題列下方顯示目前設定摘要，點擊分類後才透過 `AnimatedVisibility` 展開細部選項。
 - **WCAG 2.1 相對明度與對比度公式**：
   - 對任意 RGB 色彩通道進行伽瑪線性化後計算相對明度 $L = 0.2126 R + 0.7152 G + 0.0722 B$，並以 $CR = \frac{\max(L_1, L_2) + 0.05}{\min(L_1, L_2) + 0.05}$ 計算對比度。
   - 當前景文字與背景色之對比度 $CR < 4.5$ 時，`ColorContrastUtils.ensureReadableTextColor` 自動將文字切換為高對比深墨色（`#121316`）或純白色（`#FFFFFF`）；當按鍵底色與卡片表面對比度 $CR < 1.6$ 時，自動啟用細邊框保護（`needsSubtleBorder`）。
-- **主題設定、Material You 動態色彩與按鍵顏色自訂**：支援淺色／深色／跟隨系統模式、Android 12+ 系統桌布動態色彩開關（`dynamicColorEnabled`，未設自訂按鍵色時套用，已設自訂按鍵色時顯示覆蓋提示並同步套用至主頁與小工具設定頁），以及自訂全應用按鍵顏色（12 款色票或 `#RRGGBB` 色碼，亦可恢復主題預設）。
+- **主題設定、5 套配色方案、Material You 動態色彩與按鍵顏色自訂**：支援淺色／深色／跟隨系統模式、5 套內建整套主題配色（透過 `ColorPalettePreviewRow` 迷你紙卡預覽選取）、Android 12+ 系統桌布動態色彩開關（`dynamicColorEnabled`，未設自訂按鍵色時套用，已設自訂按鍵色時顯示覆蓋提示並同步套用至主頁與小工具設定頁），以及自訂全應用按鍵顏色（12 款色票或 `#RRGGBB` 色碼，亦可恢復主題預設）。
 - **月曆樣式自訂**：支援 `CalendarStyle` 6 款視覺風格（`CLASSIC`, `INK_WASH`, `FOREST_ZEN`, `OCEAN_NIGHT`, `SUNSET_WARM`, `HIGH_CONTRAST`）與可選自訂選日底色，透過 `CalendarThemeResolver` 自動保護日期數字、週末標頭、節慶與節氣文字之可讀性。
 - **字體大小**：透過 `AppFontScale` 提供 `0.85x`、`1.0x`、`1.15x`、`1.30x` 四段即時縮放倍率，於 `NotepadTheme` 注入 `LocalDensity.fontScale` 一致生效至全頁面。
 - **通知開關與同步狀態統整**：於同一設定中心內直接切換全域通知總開關並檢視／觸發雲端同步，所有個人化偏好皆持久化至 `ThemePreferences` 並納入 `CloudSyncManager` 跨裝置同步。
@@ -169,7 +169,7 @@
 
 ## 4. 單元測試與驗證矩陣
 
-全專案共計 **37 個測試類別、182 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
+全專案共計 **37 個測試類別、184 項單元測試**，每次異動均透過 `./gradlew test` 與 `./gradlew build` 驗證通過：
 
 1. `LunarCalendarFacadeTest`（7 項）：驗證繁體中文農曆日期換算、2024–2028 年全部 120 個 VSOP87D 天文二十四節氣（對齊台灣中央氣象署 UTC+8）、2026 全年農曆初一、閏月初一「閏」字顯示、2060 年位元表修正、範圍邊界防護、台灣節慶與明日判定。
 2. `PriorityAndConvertersTest`（5 項）：驗證優先級權重與 Room 型別轉換器（含 `RecurrenceType`）。
@@ -181,7 +181,7 @@
 8. `SubtaskAndTrashLogicTest`（4 項）：驗證 30 天回收桶到期計算與剩餘天數標籤、子任務增刪改排序進度與下期重置、`SubtaskCodec` R8 安全編解碼與小工具排除回收桶／顯示子任務進度。
 9. `ReminderSchedulerLogicTest`（8 項）：驗證過期時間攔截、通知總開關、開機／更新後重排篩選、系統廣播動作白名單、延後 15 分／1 小時／明早 09:00 時間計算、`buildSnoozedReminder` 狀態重置與無碰撞通知動作 requestCode。
 10. `NotificationExperienceLogicTest`（8 項）：驗證跨午夜與同日勿擾時段邊界、勿擾順延至結束時間計算、每日摘要下次排程時間與逾期／今日／行程彙整（含子步驟進度）、關聯待辦優先級與子步驟豐富內文及設定摘要格式化。
-11. `ThemePreferencesTest`（9 項）：驗證主題模式、Material You 動態色彩（預設關閉、持久化、`resetNavBarDefaults` 不誤重設、`resetPersonalizationDefaults` 重設）、按鍵色、月曆樣式、字體大小、主介面課表分頁顯示開關（僅課表可移除約束）與全部分頁位置交換／排序持久化及重設預設值。
+11. `ThemePreferencesTest`（10 項）：驗證主題模式、5 套整套主題配色（`AppColorPalette`）、本機記事雙欄網格偏好（不隨個人化重設）、Material You 動態色彩（預設關閉、持久化、`resetNavBarDefaults` 不誤重設、`resetPersonalizationDefaults` 重設）、按鍵色、月曆樣式、字體大小、主介面課表分頁顯示開關（僅課表可移除約束）與全部分頁位置交換／排序持久化及重設預設值。
 12. `NotificationPreferencesTest`（1 項）：驗證通知總開關 DataStore 持久化。
 13. `NoteDraftPreferencesTest`（1 項）：驗證未儲存記事草稿（含 `imagePaths`）保存、讀取與清除。
 14. `SyncConflictResolverTest`（8 項）：驗證 LWW 雙向合併與刪除墓碑衝突決策。
@@ -189,7 +189,7 @@
 16. `TimetableLogicAndCodecTest`（12 項）：驗證預設 12 節課表、1～15 列動態增減／最上方與列間插入（`insertPeriod` 保留原標籤、空缺序號回補、課程與 `groupId` 自動下移、多學期隔離與上限越界保護）及刪列課程遞補、一門課同日／跨日多選節次與群組同步編輯／衝突偵測／批次清除、多學期新增保留原學期／切換／重新命名／刪除保護與舊版單學期無損升級、自訂節數／時間編輯、課程新增檢核／清空／重設隔離、時間兩行拆行與星期索引、R8 安全 JSON／雲端 Payload 編解碼、`TimetablePreferences` 持久化與時間欄折疊偏好不觸發雲端 `syncPending`。
 17. `GoogleDriveSyncPayloadSerializerTest`（2 項）：驗證 Google 雲端硬碟快照 JSON 之 64 位元整數、空值、各實體與墓碑來回序列化與異常防護。
 18. `GoogleDriveRemoteDataSourceTest`（3 項）：驗證 Google Drive `appDataFolder` 建立與增量更新合併保留未異動文件、HTTP 401 提示，以及二進位圖片附件分頁列舉、非 UTF-8 原始位元組無損讀寫、`spaceKey` 前綴隔離與 404 安全刪除。
-19. `ColorContrastUtilsTest`（5 項）：驗證 WCAG 對比度計算、同色防隱形文字翻轉、Hex 解析、6 款月曆樣式對比度與星期日紅字保持。
+19. `ColorContrastUtilsTest`（6 項）：驗證 WCAG 對比度計算、同色防隱形文字翻轉、Hex 解析、6 款月曆樣式對比度與星期日紅字保持，以及全 5 套 `AppColorPalette` 深／淺共 10 組主題配色之 WCAG AA（`>= 4.5`）對比度檢查。
 20. `ExampleUnitTest`（1 項）：驗證基礎測試框架運作。
 21. `QuickNoteWidgetLogicTest`（7 項）：驗證桌面記事小工具分類篩選編解碼、釘選與更新時間排序、分類遺失安全退回、空白標題／多行摘要格式化與新增／編輯深度連結解析。
 22. `ToDoWidgetLogicTest`（5 項）：驗證待辦小工具未完成任務過濾、高中低優先級與截止日排序、徽章與標籤格式、逾期／今日／明日／未來截止日判別與深度連結解析。
@@ -207,7 +207,7 @@
 34. `IcsCalendarExporterTest`（3 項）：驗證課表同日連堂合併（`groupId` 與忽略大小寫課名）、首個對應星期對齊、`RRULE` 週數夾限（`1..52`）、RFC 5545 跳脫／CRLF／75-octet UTF-8 安全折行、無結束時間預設 `+50` 分鐘回退、空學期處理與預設檔名淨化。
 35. `BackupRulesContractTest`（2 項）：驗證 `data_extraction_rules.xml`（`cloud-backup`／`device-transfer`）與 `backup_rules.xml` 維持一致的嚴格白名單、`disableIfNoEncryptionCapabilities="true"`，且不含 `file/.`／`sharedpref/.`／`root/.` 萬用規則與敏感／裝置專屬檔案。
 36. `P1TimetableScheduleAndReminderTest`（4 項）：驗證課表週末切換隱藏並保留既有課程與 JSON／雲端／小工具／課前提醒／ICS（`SA`／`SU`）連動、排程半開區間重疊偵測／複製前一天／3 組內建範本與時間區間檢核、提醒獨立重複規則（含月底／閏日與農曆每年及閏月／小月回退）以及 `SyncDocumentMapper` 重複欄位往返與舊版快照預設回退。
-37. `P2ToDoFilterSortAndSyncTest`（3 項）：驗證 `ToDoFilterAndSortLogic` 標籤萃取去重排序、多關鍵字跨欄位搜尋／標籤與優先級篩選／三種排序（優先級／到期日／建立時間，未設到期日與已完成置後）以及 `SyncDocumentMapper` `dynamicColorEnabled` 往返與舊版快照預設回退。
+37. `P2ToDoFilterSortAndSyncTest`（3 項）：驗證 `ToDoFilterAndSortLogic` 標籤萃取去重排序、多關鍵字跨欄位搜尋／標籤與優先級篩選／三種排序（優先級／到期日／建立時間，未設到期日與已完成置後）以及 `SyncDocumentMapper` `dynamicColorEnabled` 與 `colorPalette` 往返與舊版快照預設回退。
 
 ---
 

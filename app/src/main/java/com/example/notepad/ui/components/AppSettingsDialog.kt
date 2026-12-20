@@ -41,10 +41,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.notepad.data.preferences.AppColorPalette
 import com.example.notepad.data.preferences.AppFontScale
 import com.example.notepad.data.preferences.CalendarStyle
 import com.example.notepad.data.preferences.MainNavTab
@@ -57,6 +57,7 @@ import com.example.notepad.data.sync.CloudSyncUiState
 import com.example.notepad.reminder.NotificationExperienceLogic
 import com.example.notepad.reminder.ReminderScheduler
 import com.example.notepad.ui.app.navIcon
+import com.example.notepad.ui.theme.AppRadii
 import com.example.notepad.ui.theme.CalendarThemeResolver
 import com.example.notepad.ui.theme.ColorContrastUtils
 import com.example.notepad.ui.theme.LocalCustomButtonColors
@@ -87,12 +88,14 @@ private enum class SettingsCategory {
  * 5. 提醒與系統通知（通知總開關與 Android 8.0+ / 13+ 權限狀態檢查）
  * 6. Google 雲端硬碟同步（連線狀態檢視、一鍵同步與連線設定入口）
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSettingsDialog(
     personalization: PersonalizationSettings,
     notificationSettings: NotificationSettings,
     syncUiState: CloudSyncUiState,
     onThemeModeSelected: (ThemeMode) -> Unit,
+    onColorPaletteSelected: (AppColorPalette) -> Unit = {},
     onDynamicColorChanged: (Boolean) -> Unit = {},
     onButtonColorSelected: (Long?) -> Unit,
     onCalendarStyleSelected: (CalendarStyle) -> Unit,
@@ -225,7 +228,8 @@ fun AppSettingsDialog(
     val hasCustomNavBar = !personalization.showTimetableTab ||
         normalizedNavOrder != MainNavTab.DEFAULT_ORDER
 
-    val hasAnyCustomStyle = personalization.dynamicColorEnabled ||
+    val hasAnyCustomStyle = personalization.colorPalette != AppColorPalette.DAYFLOW_PAPER ||
+        personalization.dynamicColorEnabled ||
         personalization.buttonColorLong != null ||
         personalization.calendarStyle != CalendarStyle.CLASSIC ||
         personalization.calendarAccentColorLong != null ||
@@ -243,7 +247,7 @@ fun AppSettingsDialog(
         } else if (personalization.dynamicColorEnabled) {
             append("系統桌布動態色彩")
         } else {
-            append("預設按鍵色")
+            append(personalization.colorPalette.label)
         }
     }
     val navBarSummary = MainNavTabLogic.buildSettingsSummary(
@@ -271,49 +275,77 @@ fun AppSettingsDialog(
         else -> "尚未連結 Google 帳號"
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = AppRadii.sheet, topEnd = AppRadii.sheet),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        dragHandle = { BottomSheetDefaults.DragHandle() }
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 10.dp),
-            shape = RoundedCornerShape(18.dp)
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp)
+                .padding(bottom = 18.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(18.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            // 頂部標題與一鍵重設
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // 頂部標題與一鍵重設
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Palette,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
                         Text(
-                            text = "⚙️ 設定中心",
+                            text = "設定中心",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "請點選下方分類展開並調整設定",
+                            text = "點選下方分類展開並個人化您的 DayFlow",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    if (hasAnyCustomStyle) {
-                        TextButton(onClick = onResetPersonalization) {
-                            Icon(
-                                imageVector = Icons.Default.RestartAlt,
-                                contentDescription = "重設個人化設定",
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("重設", style = MaterialTheme.typography.labelMedium)
-                        }
+                }
+                if (hasAnyCustomStyle) {
+                    FilledTonalButton(
+                        onClick = onResetPersonalization,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.RestartAlt,
+                            contentDescription = "重設個人化設定",
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("重設", style = MaterialTheme.typography.labelMedium)
                     }
                 }
+            }
 
                 Spacer(modifier = Modifier.height(2.dp))
 
@@ -439,6 +471,37 @@ fun AppSettingsDialog(
                                 Switch(
                                     checked = personalization.dynamicColorEnabled,
                                     onCheckedChange = onDynamicColorChanged
+                                )
+                            }
+                        }
+
+                        // 1A-3. 整套主題配色方案（5 款內建高質感色盤預覽）
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "整套主題配色",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                ColorPalettePreviewRow(
+                                    selectedPalette = personalization.colorPalette,
+                                    onPaletteSelected = onColorPaletteSelected
+                                )
+                                Text(
+                                    text = if (personalization.dynamicColorEnabled && personalization.buttonColorLong == null) {
+                                        "目前由「系統桌布動態色彩」主導；關閉動態色彩後即套用所選配色"
+                                    } else {
+                                        "${personalization.colorPalette.label}：${personalization.colorPalette.description}"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -1278,6 +1341,7 @@ fun AppSettingsDialog(
                 ) {
                     Button(
                         onClick = onDismiss,
+                        shape = RoundedCornerShape(AppRadii.control),
                         colors = AppButtonThemeDefaults.filledColors(),
                         border = AppButtonThemeDefaults.filledBorder()
                     ) {
@@ -1285,6 +1349,5 @@ fun AppSettingsDialog(
                     }
                 }
             }
-        }
     }
 }

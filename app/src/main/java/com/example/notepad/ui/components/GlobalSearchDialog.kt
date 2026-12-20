@@ -1,5 +1,6 @@
 package com.example.notepad.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,6 +34,7 @@ import com.example.notepad.data.local.entity.ToDo
 import com.example.notepad.search.GlobalSearchLogic
 import com.example.notepad.search.GlobalSearchResult
 import com.example.notepad.search.GlobalSearchScope
+import com.example.notepad.ui.theme.AppRadii
 
 /**
  * 跨模組全域搜尋對話框（一次搜尋記事、待辦與子任務、提醒、課表與時間規劃）
@@ -79,8 +81,9 @@ fun GlobalSearchDialog(
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 28.dp)
                 .fillMaxHeight(0.84f),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(AppRadii.dialog),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
             tonalElevation = 4.dp
         ) {
             Column(
@@ -206,10 +209,15 @@ fun GlobalSearchDialog(
                                     GlobalSearchScope.ALL -> Icons.Default.Schedule
                                 }
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    border = BorderStroke(
+                                        width = 0.8.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                                    ),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .animateItem()
                                         .clickable { onResultClick(item) }
                                 ) {
                                     Row(

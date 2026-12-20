@@ -1,5 +1,9 @@
 package com.example.notepad.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,6 +49,7 @@ import com.example.notepad.data.repository.TaskRepository
 import com.example.notepad.reminder.ReminderActionLogic
 import com.example.notepad.reminder.ReminderScheduler
 import com.example.notepad.ui.components.*
+import com.example.notepad.ui.theme.AppRadii
 import com.example.notepad.ui.theme.CalendarThemeResolver
 import com.example.notepad.ui.theme.LocalPersonalizationSettings
 import com.example.notepad.widget.CalendarWidgetUpdater
@@ -280,9 +285,10 @@ fun CalendarScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = calendarPalette.cardBgColor),
-                border = calendarPalette.cardBorderColor?.let { BorderStroke(1.dp, it) },
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                shape = RoundedCornerShape(16.dp)
+                border = calendarPalette.cardBorderColor?.let { BorderStroke(1.dp, it) }
+                    ?: BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp),
+                shape = RoundedCornerShape(AppRadii.card)
             ) {
                 Column(modifier = Modifier.padding(8.dp)) {
                     val weekdays = listOf("日", "一", "二", "三", "四", "五", "六")
@@ -466,49 +472,55 @@ fun CalendarScreen(
                 colors = CardDefaults.cardColors(containerColor = calendarPalette.detailCardBgColor),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                AnimatedContent(
+                    targetState = Triple(currentYear, currentMonth, selectedDay),
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "calendar_day_detail"
+                ) { (displayYear, displayMonth, displayDay) ->
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = "${currentYear}年${currentMonth}月${selectedDay}日",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = calendarPalette.detailTextColor
-                        )
-                        Text(
-                            text = "農曆 ${selectedDateInfo.lunarDate.getFormattedString()}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontFamily = FontFamily.SansSerif,
-                            color = calendarPalette.detailPrimaryColor,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        if (!selectedDateInfo.displayFestival.isNullOrEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = "🏮 節慶：${selectedDateInfo.displayFestival}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = calendarPalette.detailFestivalColor,
-                                fontWeight = FontWeight.Bold
+                                text = "${displayYear}年${displayMonth}月${displayDay}日",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = calendarPalette.detailTextColor
+                            )
+                            Text(
+                                text = "農曆 ${selectedDateInfo.lunarDate.getFormattedString()}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontFamily = FontFamily.SansSerif,
+                                color = calendarPalette.detailPrimaryColor,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
-                        if (!selectedDateInfo.solarTerm.isNullOrEmpty()) {
-                            Text(
-                                text = "🌿 節氣：${selectedDateInfo.solarTerm}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = calendarPalette.detailSolarTermColor,
-                                fontWeight = FontWeight.Bold
-                            )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (!selectedDateInfo.displayFestival.isNullOrEmpty()) {
+                                Text(
+                                    text = "🏮 節慶：${selectedDateInfo.displayFestival}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = calendarPalette.detailFestivalColor,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            if (!selectedDateInfo.solarTerm.isNullOrEmpty()) {
+                                Text(
+                                    text = "🌿 節氣：${selectedDateInfo.solarTerm}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = calendarPalette.detailSolarTermColor,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
@@ -554,10 +566,13 @@ fun CalendarScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .animateItem()
                             .clickable { onNoteClick(note.id) },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(AppRadii.card),
+                        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                         )
                     ) {
                         Row(
@@ -657,6 +672,7 @@ fun CalendarScreen(
                     tag = toDo.tag,
                     tagColor = Color(toDo.color),
                     isDueTomorrow = isTomorrow,
+                    modifier = Modifier.animateItem(),
                     priority = toDo.priority,
                     isCompleted = toDo.isCompleted,
                     dueDateText = "📅 ${currentMonth}月${selectedDay}日 到期",
@@ -752,6 +768,7 @@ fun CalendarScreen(
                     tag = reminder.tag,
                     tagColor = Color(reminder.color),
                     isFired = reminder.isFired,
+                    modifier = Modifier.animateItem(),
                     recurrenceText = reminderRecurrence,
                     onSnooze = { option ->
                         coroutineScope.launch {

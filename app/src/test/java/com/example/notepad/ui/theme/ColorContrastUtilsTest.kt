@@ -3,6 +3,7 @@ package com.example.notepad.ui.theme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import com.example.notepad.data.preferences.AppColorPalette
 import com.example.notepad.data.preferences.CalendarStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -135,5 +136,33 @@ class ColorContrastUtilsTest {
         assertNull(ColorContrastUtils.parseHexColorOrNull("#12345"))
         assertNull(ColorContrastUtils.parseHexColorOrNull("GGGGGG"))
         assertEquals("#2196F3", ColorContrastUtils.formatHexColor(0xFF2196F3L))
+    }
+
+    @Test
+    fun `all five app color palettes pass WCAG AA contrast in both light and dark themes`() {
+        for (palette in AppColorPalette.entries) {
+            for (dark in listOf(false, true)) {
+                val scheme = resolveAppColorScheme(palette, darkTheme = dark)
+                val pairs = listOf(
+                    "onSurface/surface" to (scheme.onSurface to scheme.surface),
+                    "onBackground/background" to (scheme.onBackground to scheme.background),
+                    "onSurfaceVariant/surface" to (scheme.onSurfaceVariant to scheme.surface),
+                    "onSurfaceVariant/surfaceVariant" to (scheme.onSurfaceVariant to scheme.surfaceVariant),
+                    "primary/surface" to (scheme.primary to scheme.surface),
+                    "onPrimary/primary" to (scheme.onPrimary to scheme.primary),
+                    "onPrimaryContainer/primaryContainer" to (scheme.onPrimaryContainer to scheme.primaryContainer),
+                    "onSecondaryContainer/secondaryContainer" to (scheme.onSecondaryContainer to scheme.secondaryContainer),
+                    "onTertiaryContainer/tertiaryContainer" to (scheme.onTertiaryContainer to scheme.tertiaryContainer),
+                    "tertiary/surface" to (scheme.tertiary to scheme.surface)
+                )
+                pairs.forEach { (label, pair) ->
+                    val ratio = ColorContrastUtils.contrastRatio(pair.first, pair.second)
+                    assertTrue(
+                        "${palette.name} (dark=$dark) $label contrast=$ratio < 4.5",
+                        ratio >= 4.5f
+                    )
+                }
+            }
+        }
     }
 }
