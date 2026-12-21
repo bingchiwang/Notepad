@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 課表桌面小工具課程卡片邊框（6dp 圓角＋2dp 課程主題色外框，搭配 backgroundTint 著色，對齊 App 內 TimetableCourseCell） -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="@android:color/transparent" />
-    <stroke
-        android:width="2dp"
-        android:color="#FFFFFFFF" />
-    <corners android:radius="6dp" />
-</shape>
+<!-- 課表桌面小工具課程框線（內嵌 1dp 與格線留白，1.5dp 課程主題色細圓角框，透明內底相容淺／深色與霧面透明度） -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="1dp">
+    <shape android:shape="rectangle">
+        <solid android:color="@android:color/transparent" />
+        <stroke
+            android:width="1.5dp"
+            android:color="#FFFFFFFF" />
+        <corners android:radius="4dp" />
+    </shape>
+</inset>

@@ -4,6 +4,16 @@
 
 ---
 
+## [1.40.0] - 2026-12-21
+### 重新設計 (Redesigned)
+- **課表桌面小工具全面重新製作：無外框靜態完整格網＋自適應字級（`TimetableWidgetProvider` / `TimetableWidgetLogic` / `widget_timetable*`）**：
+  - **靜態完整格網取代整週 `ListView`**：重寫 [widget_timetable.xml](app/src/main/res/layout/widget_timetable.xml)（內建 `widget_tt_row_0`～`widget_tt_row_14` 共 15 組均分高度靜態列槽，共 `40` 節點）、[widget_timetable_week_row.xml](app/src/main/res/layout/widget_timetable_week_row.xml)（精簡至僅 `10` 個 View）與 [TimetableWidgetProvider.kt](app/src/main/java/com/example/notepad/widget/TimetableWidgetProvider.kt)（`bindStaticWeekGrid`／`bindTodayList` 分離），整週課表一屏完整顯示全部節次並隨小工具尺寸自動縮放，無 `ListView` 捲動與載入延遲，並完整保留「整週 ↔ 今日清單」雙模式切換。
+  - **無外框純縱橫分隔線與內嵌細邊框課程格**：移除表格外框資源（刪除 `widget_timetable_grid_frame_bg.xml`、`widget_timetable_header_fill.xml`、`widget_timetable_cell_surface_bg.xml` 與未用底色色票），僅以清晰 `1dp` 縱橫分隔線（`showDividers="middle"`）區隔表頭（`節數`｜`時間`｜`週一`～`週五`／週末 `一`～`日`）與各欄列；更新 [widget_timetable_cell_bg.xml](app/src/main/res/drawable/widget_timetable_cell_bg.xml) 為 `1dp` 內嵌 `1.5dp` 課程主題色細圓角框線並同步更新 [widget_preview_layout_timetable.xml](app/src/main/res/layout/widget_preview_layout_timetable.xml)（`47` 節點）。
+  - **自適應字級密度與緊湊清晰排版**：於 [TimetableWidgetLogic.kt](app/src/main/java/com/example/notepad/widget/TimetableWidgetLogic.kt) 新增 `TimetableWidgetGridDensity` 與 `resolveGridDensity(periodCount, dayCount)`，依實際節數（`<= 8`、`9..12`、`13..15`）與天數（5／7 天）動態縮放課名／節數／時間字級與副標顯示策略，搭配全面開啟 `includeFontPadding="false"` 確保密集節次下文字依然清晰不裁切。
+  - [app/build.gradle.kts](app/build.gradle.kts) 升版至 `versionName = "1.40.0"`（`versionCode = 14000`）；更新 [WidgetLayoutRemoteViewsContractTest.kt](app/src/test/java/com/example/notepad/widget/WidgetLayoutRemoteViewsContractTest.kt) 並於 [TimetableWidgetLogicTest.kt](app/src/test/java/com/example/notepad/widget/TimetableWidgetLogicTest.kt) 補上 `resolveGridDensity` 測試（共 `5` 項）；全專案達 `39` 套件、`194` 項單元測試全數通過，`0` Gradle 與 Kotlin 編譯警告，`0` Lint 錯誤（`.kt` 檔 `0` 筆、`UnusedResources = 0`、`TooManyViews = 0`）、`compileDebugAndroidTestKotlin` 通過。
+
+---
+
 ## [1.39.2] - 2026-12-20
 ### 優化 (Improved)
 - **課表桌面小工具與選單預覽全面對齊 APP 內課表視覺樣式（`TimetableWidgetProvider` / `TimetableWidgetLogic` / `widget_timetable*`）**：

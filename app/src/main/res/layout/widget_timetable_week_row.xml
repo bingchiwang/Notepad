@@ -1,271 +1,149 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 課表桌面小工具單節列（對齊 App 內 TimetablePeriodRow：節數／時間淡底、1dp 縱向格線與內嵌 2dp 圓角課程邊框卡） -->
+<!-- 課表桌面小工具靜態單節列（僅 10 個 View，以 1dp 縱向線條與表頭像素對齊，填滿動態列槽高度） -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_tt_week_row_root"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:divider="@drawable/widget_timetable_grid_vdivider"
     android:gravity="center_vertical"
-    android:minHeight="48dp"
     android:orientation="horizontal"
     android:showDividers="middle">
 
-    <!-- 第 1 欄：節數（淡底色對齊 App 內 surfaceVariant 28%） -->
+    <!-- 第 1 欄：節數 -->
     <TextView
         android:id="@+id/widget_tt_row_period"
-        android:layout_width="28dp"
+        android:layout_width="24dp"
         android:layout_height="match_parent"
-        android:background="@color/widget_timetable_period_bg"
         android:ellipsize="end"
         android:gravity="center"
+        android:includeFontPadding="false"
         android:maxLines="2"
-        android:minHeight="48dp"
-        android:paddingHorizontal="2dp"
+        android:paddingHorizontal="1dp"
         android:text="1"
         android:textColor="@color/widget_text_primary"
-        android:textSize="9.5sp"
+        android:textSize="8.5sp"
         android:textStyle="bold" />
 
-    <!-- 第 2 欄：時間（柔和淡底色對齊 App 內 surfaceVariant 16%） -->
+    <!-- 第 2 欄：時間（可與 App 同步折疊隱藏） -->
     <TextView
         android:id="@+id/widget_tt_row_time"
-        android:layout_width="38dp"
+        android:layout_width="34dp"
         android:layout_height="match_parent"
-        android:background="@color/widget_timetable_time_bg"
         android:ellipsize="end"
         android:gravity="center"
-        android:lineSpacingExtra="-1dp"
+        android:includeFontPadding="false"
+        android:lineSpacingMultiplier="0.9"
         android:maxLines="2"
-        android:minHeight="48dp"
-        android:paddingHorizontal="2dp"
+        android:paddingHorizontal="1dp"
         android:text="08:10\n09:00"
         android:textColor="@color/widget_text_secondary"
-        android:textSize="8sp" />
+        android:textSize="7.5sp" />
 
-    <!-- 第 3～9 欄：週一～週日方格（內嵌 2dp 留白之 6dp 圓角表面卡＋2dp 彩色邊框） -->
-    <FrameLayout
-        android:id="@+id/widget_tt_cell_mon_box"
+    <!-- 第 3～9 欄：週一～週日方格 -->
+    <TextView
+        android:id="@+id/widget_tt_cell_mon"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:minHeight="48dp"
-        android:padding="2dp">
+        android:ellipsize="end"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:lineSpacingMultiplier="0.92"
+        android:maxLines="2"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="1dp"
+        android:textColor="@color/widget_text_primary"
+        android:textSize="9sp" />
 
-        <TextView
-            android:id="@+id/widget_tt_cell_mon"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_timetable_cell_surface_bg"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:lineSpacingExtra="-1dp"
-            android:maxLines="4"
-            android:paddingHorizontal="3dp"
-            android:paddingVertical="3dp"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="9sp"
-            android:visibility="gone" />
-
-        <ImageView
-            android:id="@+id/widget_tt_cell_mon_border"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_timetable_cell_bg"
-            android:contentDescription="@null"
-            android:visibility="gone" />
-    </FrameLayout>
-
-    <FrameLayout
-        android:id="@+id/widget_tt_cell_tue_box"
+    <TextView
+        android:id="@+id/widget_tt_cell_tue"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:minHeight="48dp"
-        android:padding="2dp">
+        android:ellipsize="end"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:lineSpacingMultiplier="0.92"
+        android:maxLines="2"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="1dp"
+        android:textColor="@color/widget_text_primary"
+        android:textSize="9sp" />
 
-        <TextView
-            android:id="@+id/widget_tt_cell_tue"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_timetable_cell_surface_bg"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:lineSpacingExtra="-1dp"
-            android:maxLines="4"
-            android:paddingHorizontal="3dp"
-            android:paddingVertical="3dp"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="9sp"
-            android:visibility="gone" />
-
-        <ImageView
-            android:id="@+id/widget_tt_cell_tue_border"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_timetable_cell_bg"
-            android:contentDescription="@null"
-            android:visibility="gone" />
-    </FrameLayout>
-
-    <FrameLayout
-        android:id="@+id/widget_tt_cell_wed_box"
+    <TextView
+        android:id="@+id/widget_tt_cell_wed"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:minHeight="48dp"
-        android:padding="2dp">
+        android:ellipsize="end"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:lineSpacingMultiplier="0.92"
+        android:maxLines="2"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="1dp"
+        android:textColor="@color/widget_text_primary"
+        android:textSize="9sp" />
 
-        <TextView
-            android:id="@+id/widget_tt_cell_wed"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_timetable_cell_surface_bg"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:lineSpacingExtra="-1dp"
-            android:maxLines="4"
-            android:paddingHorizontal="3dp"
-            android:paddingVertical="3dp"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="9sp"
-            android:visibility="gone" />
-
-        <ImageView
-            android:id="@+id/widget_tt_cell_wed_border"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_timetable_cell_bg"
-            android:contentDescription="@null"
-            android:visibility="gone" />
-    </FrameLayout>
-
-    <FrameLayout
-        android:id="@+id/widget_tt_cell_thu_box"
+    <TextView
+        android:id="@+id/widget_tt_cell_thu"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:minHeight="48dp"
-        android:padding="2dp">
+        android:ellipsize="end"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:lineSpacingMultiplier="0.92"
+        android:maxLines="2"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="1dp"
+        android:textColor="@color/widget_text_primary"
+        android:textSize="9sp" />
 
-        <TextView
-            android:id="@+id/widget_tt_cell_thu"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_timetable_cell_surface_bg"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:lineSpacingExtra="-1dp"
-            android:maxLines="4"
-            android:paddingHorizontal="3dp"
-            android:paddingVertical="3dp"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="9sp"
-            android:visibility="gone" />
-
-        <ImageView
-            android:id="@+id/widget_tt_cell_thu_border"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_timetable_cell_bg"
-            android:contentDescription="@null"
-            android:visibility="gone" />
-    </FrameLayout>
-
-    <FrameLayout
-        android:id="@+id/widget_tt_cell_fri_box"
+    <TextView
+        android:id="@+id/widget_tt_cell_fri"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:minHeight="48dp"
-        android:padding="2dp">
+        android:ellipsize="end"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:lineSpacingMultiplier="0.92"
+        android:maxLines="2"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="1dp"
+        android:textColor="@color/widget_text_primary"
+        android:textSize="9sp" />
 
-        <TextView
-            android:id="@+id/widget_tt_cell_fri"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_timetable_cell_surface_bg"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:lineSpacingExtra="-1dp"
-            android:maxLines="4"
-            android:paddingHorizontal="3dp"
-            android:paddingVertical="3dp"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="9sp"
-            android:visibility="gone" />
-
-        <ImageView
-            android:id="@+id/widget_tt_cell_fri_border"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_timetable_cell_bg"
-            android:contentDescription="@null"
-            android:visibility="gone" />
-    </FrameLayout>
-
-    <FrameLayout
-        android:id="@+id/widget_tt_cell_sat_box"
+    <TextView
+        android:id="@+id/widget_tt_cell_sat"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:minHeight="48dp"
-        android:padding="2dp"
-        android:visibility="gone">
+        android:ellipsize="end"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:lineSpacingMultiplier="0.92"
+        android:maxLines="2"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="1dp"
+        android:textColor="@color/widget_text_primary"
+        android:textSize="9sp"
+        android:visibility="gone" />
 
-        <TextView
-            android:id="@+id/widget_tt_cell_sat"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_timetable_cell_surface_bg"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:lineSpacingExtra="-1dp"
-            android:maxLines="4"
-            android:paddingHorizontal="3dp"
-            android:paddingVertical="3dp"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="9sp"
-            android:visibility="gone" />
-
-        <ImageView
-            android:id="@+id/widget_tt_cell_sat_border"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_timetable_cell_bg"
-            android:contentDescription="@null"
-            android:visibility="gone" />
-    </FrameLayout>
-
-    <FrameLayout
-        android:id="@+id/widget_tt_cell_sun_box"
+    <TextView
+        android:id="@+id/widget_tt_cell_sun"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:minHeight="48dp"
-        android:padding="2dp"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/widget_tt_cell_sun"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_timetable_cell_surface_bg"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:lineSpacingExtra="-1dp"
-            android:maxLines="4"
-            android:paddingHorizontal="3dp"
-            android:paddingVertical="3dp"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="9sp"
-            android:visibility="gone" />
-
-        <ImageView
-            android:id="@+id/widget_tt_cell_sun_border"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/widget_timetable_cell_bg"
-            android:contentDescription="@null"
-            android:visibility="gone" />
-    </FrameLayout>
+        android:ellipsize="end"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:lineSpacingMultiplier="0.92"
+        android:maxLines="2"
+        android:paddingHorizontal="2dp"
+        android:paddingVertical="1dp"
+        android:textColor="@color/widget_text_primary"
+        android:textSize="9sp"
+        android:visibility="gone" />
 </LinearLayout>

@@ -165,5 +165,27 @@ class TimetableWidgetLogicTest {
         assertNotNull(cell)
         assertEquals("王教授", cell?.subtitle)
         assertEquals("作業系統\n王教授", cell?.displayText)
+        assertEquals("08:10", resolved.weekRows[0].startTimeLine)
+    }
+
+    @Test
+    fun `resolveGridDensity adapts font size and subtitle across period and day counts`() {
+        val compact8x5 = TimetableWidgetLogic.resolveGridDensity(periodCount = 8, dayCount = 5)
+        val standard12x5 = TimetableWidgetLogic.resolveGridDensity(periodCount = 12, dayCount = 5)
+        val standard12x7 = TimetableWidgetLogic.resolveGridDensity(periodCount = 12, dayCount = 7)
+        val dense15x5 = TimetableWidgetLogic.resolveGridDensity(periodCount = 15, dayCount = 5)
+        val dense15x7 = TimetableWidgetLogic.resolveGridDensity(periodCount = 15, dayCount = 7)
+
+        assertTrue(compact8x5.courseTextSp > standard12x5.courseTextSp)
+        assertTrue(standard12x5.courseTextSp > dense15x5.courseTextSp)
+        assertTrue(standard12x5.courseTextSp > standard12x7.courseTextSp)
+        assertTrue(dense15x5.courseTextSp > dense15x7.courseTextSp)
+
+        assertTrue(compact8x5.showSubtitle)
+        assertTrue(compact8x5.showTwoLineTime)
+        assertTrue(standard12x5.showSubtitle)
+        assertTrue(!standard12x7.showSubtitle)
+        assertTrue(!dense15x5.showSubtitle)
+        assertTrue(!dense15x5.showTwoLineTime)
     }
 }

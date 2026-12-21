@@ -50,13 +50,25 @@ data class TimetableWidgetGridCell(
 )
 
 /**
- * 整週網格模式中的單一節次列模型（1 列含節數、兩行時間與週一～週五共 5 格）
+ * 整週靜態格網依實際節數與天數自動調整之字級與顯示密度配置（確保 1～15 節於一屏內清晰可讀不裁切）
+ */
+data class TimetableWidgetGridDensity(
+    val courseTextSp: Float,
+    val periodTextSp: Float,
+    val timeTextSp: Float,
+    val showSubtitle: Boolean,
+    val showTwoLineTime: Boolean
+)
+
+/**
+ * 整週網格模式中的單一節次列模型（1 列含節數、時間與週一～週五／日共 5 或 7 格）
  */
 data class TimetableWidgetGridRow(
     val periodIndex: Int,
     val periodLabel: String,
     val timeDisplay: String,
-    val cells: List<TimetableWidgetGridCell?>
+    val cells: List<TimetableWidgetGridCell?>,
+    val startTimeLine: String = timeDisplay.substringBefore('\n')
 )
 
 /**
@@ -151,7 +163,8 @@ object TimetableWidgetLogic {
                 periodIndex = period.index,
                 periodLabel = period.periodLabel,
                 timeDisplay = timeDisplay,
-                cells = cells
+                cells = cells,
+                startTimeLine = startLine
             )
         }
 
@@ -221,6 +234,36 @@ object TimetableWidgetLogic {
             TimetableLogic.ALL_DAY_SINGLE_CHAR_LABELS
         } else {
             TimetableLogic.WEEKDAY_SHORT_LABELS
+        }
+    }
+
+    /**
+     * 依實際顯示節數（1..15）與天數（5 或 7）計算靜態完整格網之自適應字級與副標顯示策略
+     */
+    fun resolveGridDensity(periodCount: Int, dayCount: Int): TimetableWidgetGridDensity {
+        val isWeekendWide = dayCount >= TimetableLogic.MAX_DAY_COUNT
+        return when {
+            periodCount <= 8 -> TimetableWidgetGridDensity(
+                courseTextSp = if (isWeekendWide) 9f else 10f,
+                periodTextSp = 9.5f,
+                timeTextSp = 8f,
+                showSubtitle = true,
+                showTwoLineTime = true
+            )
+            periodCount <= 12 -> TimetableWidgetGridDensity(
+                courseTextSp = if (isWeekendWide) 8f else 9f,
+                periodTextSp = 8.5f,
+                timeTextSp = 7.5f,
+                showSubtitle = !isWeekendWide,
+                showTwoLineTime = true
+            )
+            else -> TimetableWidgetGridDensity(
+                courseTextSp = if (isWeekendWide) 7.5f else 8.2f,
+                periodTextSp = 8f,
+                timeTextSp = 7f,
+                showSubtitle = false,
+                showTwoLineTime = false
+            )
         }
     }
 

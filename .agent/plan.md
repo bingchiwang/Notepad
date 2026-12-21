@@ -672,6 +672,16 @@
   - 課表桌面小工具與選單預覽呈現與 APP 內課表一致之圓角外框、縱橫方格格線、節數／時間／今日底色階層、內嵌圓角課程邊框卡與粗體／次要副標排版，並相容時間欄折疊、週末開關與霧面透明度
   - `./gradlew build compileDebugAndroidTestKotlin`（193 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_62_RebuildTimetableWidgetStaticGrid: 全面重新製作課表桌面小工具（無外框靜態完整格網、純 `1dp` 縱橫分隔線與自適應字級密度，`v1.40.0`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - **靜態完整格網架構**：重寫 `widget_timetable.xml`（內建 15 組均分高度靜態列槽 `widget_tt_row_0..14` 與獨立今日清單 `widget_tt_day_list`，共 `40` 節點）、`widget_timetable_week_row.xml`（精簡至僅 `10` 個 View）與 `TimetableWidgetProvider.kt`（`bindStaticWeekGrid`／`bindTodayList` 分離），整週模式不依賴 `ListView`，一屏完整顯示全部節次並隨尺寸自動縮放，保留「整週 ↔ 今日」雙模式切換。
+  - **無外框純分隔線與內嵌課程框**：刪除不再需要之 `widget_timetable_grid_frame_bg.xml`、`widget_timetable_header_fill.xml`、`widget_timetable_cell_surface_bg.xml` 與未用底色色票，改以純 `1dp` 縱橫線條分隔欄與列；更新 `widget_timetable_cell_bg.xml`（`1dp` 內嵌 `1.5dp` 課程主題色細圓角框線）與 `widget_preview_layout_timetable.xml`（`47` 節點）。
+  - **自適應字級密度與測試**：於 `TimetableWidgetLogic.kt` 新增 `TimetableWidgetGridDensity`／`resolveGridDensity` 依節數（`<= 8`、`9..12`、`13..15`）與天數（5／7 天）自動縮放字級與副標顯示策略並開啟 `includeFontPadding="false"`；升版 `1.40.0`（`14000`），更新 `WidgetLayoutRemoteViewsContractTest.kt` 並擴充 `TimetableWidgetLogicTest.kt`（共 5 項），全專案達 **39 套件、194 項單元測試** 0 失敗、0 Gradle 與 Kotlin 編譯警告、0 Lint 錯誤（`KT_HITS = 0`、`UnusedResources = 0`、`TooManyViews = 0`）與 `compileDebugAndroidTestKotlin` 通過。
+- **驗收標準 (Acceptance Criteria):**
+  - 課表桌面小工具與預覽呈現無外框純縱橫分隔線之靜態完整格網，一屏顯示所有節次並自動縮放字級，同時完整保留「整週 ↔ 今日」切換、時間欄折疊、週末顯示與霧面透明度
+  - `./gradlew build compileDebugAndroidTestKotlin`（194 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

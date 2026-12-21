@@ -14,10 +14,11 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
-import androidx.core.net.toUri
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.example.notepad.R
 import com.example.notepad.data.local.entity.TimetableLogic
 import com.example.notepad.data.preferences.TimetablePreferences
@@ -28,11 +29,12 @@ import kotlinx.coroutines.launch
 /**
  * 每週課表桌面小工具提供者（AppWidgetProvider）
  *
- * 支援功能：
- * - 雙模式一鍵切換：預設顯示「整週 N×7 課表網格（節數｜時間｜週一～週五，最多 15 列可捲動）」，
- *   點擊頂部按鈕可即時切換為「今日課表清單（含星期一～週五切換箭頭）」
- * - 點擊標題、統計膠囊或任一課程格皆直達主程式「課表」分頁
- * - 課表增減列、編輯課程或雲端同步完成時自動即時刷新
+ * 重新設計架構：
+ * - **整週模式（預設）**：採仿月曆小工具之無外框靜態完整格網（15 組動態列槽均分高度、不依賴 ListView 捲動），
+ *   僅以清晰 `1dp` 縱橫線條分隔欄與列，一屏完整顯示全部節次並隨小工具尺寸自動縮放與自適應字級；
+ *   課程格以內嵌 `1.5dp` 課程主題色細圓角框線搭配粗體主色課名與較小次要色教室／備註副標呈現。
+ * - **今日模式**：點擊頂部「今日／整週」按鈕切換至單日課程卡片清單（支援左右切換星期與週末預覽）。
+ * - 完整支援時間欄折疊同步、週六／週日欄位切換、多學期名稱顯示與霧面背景透明度調節。
  */
 class TimetableWidgetProvider : AppWidgetProvider() {
 
@@ -56,7 +58,6 @@ class TimetableWidgetProvider : AppWidgetProvider() {
                     ACTION_TOGGLE_MODE -> {
                         val nextMode = widgetPrefs.getMode(appWidgetId).toggled()
                         widgetPrefs.setMode(appWidgetId, nextMode)
-                        // 切換回今日模式時重置為自動對應今天星期
                         if (nextMode == TimetableWidgetMode.TODAY) {
                             widgetPrefs.setSelectedDayOverride(appWidgetId, null)
                         }
@@ -125,14 +126,22 @@ class TimetableWidgetProvider : AppWidgetProvider() {
             R.id.widget_tt_header_sun
         )
 
-        private val WEEK_ROW_BOX_IDS = intArrayOf(
-            R.id.widget_tt_cell_mon_box,
-            R.id.widget_tt_cell_tue_box,
-            R.id.widget_tt_cell_wed_box,
-            R.id.widget_tt_cell_thu_box,
-            R.id.widget_tt_cell_fri_box,
-            R.id.widget_tt_cell_sat_box,
-            R.id.widget_tt_cell_sun_box
+        private val WEEK_ROW_SLOT_IDS = intArrayOf(
+            R.id.widget_tt_row_0,
+            R.id.widget_tt_row_1,
+            R.id.widget_tt_row_2,
+            R.id.widget_tt_row_3,
+            R.id.widget_tt_row_4,
+            R.id.widget_tt_row_5,
+            R.id.widget_tt_row_6,
+            R.id.widget_tt_row_7,
+            R.id.widget_tt_row_8,
+            R.id.widget_tt_row_9,
+            R.id.widget_tt_row_10,
+            R.id.widget_tt_row_11,
+            R.id.widget_tt_row_12,
+            R.id.widget_tt_row_13,
+            R.id.widget_tt_row_14
         )
 
         private val WEEK_ROW_CELL_IDS = intArrayOf(
@@ -143,16 +152,6 @@ class TimetableWidgetProvider : AppWidgetProvider() {
             R.id.widget_tt_cell_fri,
             R.id.widget_tt_cell_sat,
             R.id.widget_tt_cell_sun
-        )
-
-        private val WEEK_ROW_BORDER_IDS = intArrayOf(
-            R.id.widget_tt_cell_mon_border,
-            R.id.widget_tt_cell_tue_border,
-            R.id.widget_tt_cell_wed_border,
-            R.id.widget_tt_cell_thu_border,
-            R.id.widget_tt_cell_fri_border,
-            R.id.widget_tt_cell_sat_border,
-            R.id.widget_tt_cell_sun_border
         )
 
         /**
@@ -197,214 +196,269 @@ class TimetableWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_timetable)
             val opacityPercent = WidgetAppearancePreferences(context).getOpacityPercent(appWidgetId)
             WidgetAppearanceHelper.applySurfaceOpacity(views, opacityPercent)
-            WidgetAppearanceHelper.applyCardBackgroundOpacity(
-                context = context,
-                views = views,
-                viewId = R.id.widget_tt_week_header,
-                opacityPercent = opacityPercent
+
+            views.setTextViewText(R.id.widget_tt_title, resolved.headerTitle)
+            views.setTextViewText(R.id.widget_tt_badge, resolved.headerBadgeText)
+            views.setTextViewText(R.id.widget_tt_mode_toggle, resolved.toggleButtonText)
+
+            val openTimetablePendingIntent = buildOpenTimetablePendingIntent(context, appWidgetId, 0)
+            views.setOnClickPendingIntent(R.id.widget_tt_title_area, openTimetablePendingIntent)
+            views.setOnClickPendingIntent(R.id.widget_tt_badge, openTimetablePendingIntent)
+            views.setOnClickPendingIntent(
+                R.id.widget_tt_mode_toggle,
+                buildBroadcastPendingIntent(context, appWidgetId, ACTION_TOGGLE_MODE, 1)
             )
+
+            if (resolved.mode == TimetableWidgetMode.WEEK) {
+                bindStaticWeekGrid(
+                    context = context,
+                    views = views,
+                    appWidgetId = appWidgetId,
+                    resolved = resolved,
+                    isTimeColumnCollapsed = isTimeColumnCollapsed,
+                    openTimetablePendingIntent = openTimetablePendingIntent
+                )
+            } else {
+                bindTodayList(
+                    context = context,
+                    views = views,
+                    appWidgetId = appWidgetId,
+                    resolved = resolved,
+                    opacityPercent = opacityPercent,
+                    openTimetablePendingIntent = openTimetablePendingIntent
+                )
+            }
+
+            return views
+        }
+
+        /**
+         * 繪製無外框靜態完整課表格網（直接透過 15 個均分高度列槽呈現，不依賴 ListView）
+         */
+        private fun bindStaticWeekGrid(
+            context: Context,
+            views: RemoteViews,
+            appWidgetId: Int,
+            resolved: ResolvedTimetableWidgetState,
+            isTimeColumnCollapsed: Boolean,
+            openTimetablePendingIntent: PendingIntent
+        ) {
+            views.setViewVisibility(R.id.widget_tt_week_grid, View.VISIBLE)
+            views.setViewVisibility(R.id.widget_tt_day_nav_bar, View.GONE)
+            views.setViewVisibility(R.id.widget_tt_day_list, View.GONE)
+
+            views.setViewVisibility(
+                R.id.widget_tt_header_time,
+                if (isTimeColumnCollapsed) View.GONE else View.VISIBLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_tt_week_header, openTimetablePendingIntent)
+
+            val chipTextColor = ContextCompat.getColor(context, R.color.widget_chip_text)
+            val secondaryTextColor = ContextCompat.getColor(context, R.color.widget_text_secondary)
+            val primaryTextColor = ContextCompat.getColor(context, R.color.widget_text_primary)
+            val headerLabels = TimetableWidgetLogic.headerDayLabels(resolved.dayCount)
+
+            WEEK_HEADER_DAY_IDS.forEachIndexed { idx, viewId ->
+                val dayOfWeek = idx + 1
+                if (dayOfWeek > resolved.dayCount) {
+                    views.setViewVisibility(viewId, View.GONE)
+                    return@forEachIndexed
+                }
+                views.setViewVisibility(viewId, View.VISIBLE)
+                views.setTextViewText(viewId, headerLabels.getOrElse(idx) { "" })
+                val isToday = resolved.todayWeekday == dayOfWeek
+                if (isToday) {
+                    views.setInt(viewId, "setBackgroundResource", R.drawable.widget_timetable_today_header_bg)
+                    views.setTextColor(viewId, chipTextColor)
+                } else {
+                    views.setInt(viewId, "setBackgroundColor", Color.TRANSPARENT)
+                    views.setTextColor(viewId, secondaryTextColor)
+                }
+            }
+
+            val density = TimetableWidgetLogic.resolveGridDensity(
+                periodCount = resolved.periodCount,
+                dayCount = resolved.dayCount
+            )
+
+            WEEK_ROW_SLOT_IDS.forEachIndexed { rowIdx, slotId ->
+                views.removeAllViews(slotId)
+                val row = resolved.weekRows.getOrNull(rowIdx)
+                if (row == null) {
+                    views.setViewVisibility(slotId, View.GONE)
+                    return@forEachIndexed
+                }
+
+                views.setViewVisibility(slotId, View.VISIBLE)
+                val rowViews = RemoteViews(context.packageName, R.layout.widget_timetable_week_row)
+
+                rowViews.setTextViewText(R.id.widget_tt_row_period, row.periodLabel)
+                rowViews.setTextViewTextSize(
+                    R.id.widget_tt_row_period,
+                    TypedValue.COMPLEX_UNIT_SP,
+                    density.periodTextSp
+                )
+
+                if (isTimeColumnCollapsed) {
+                    rowViews.setViewVisibility(R.id.widget_tt_row_time, View.GONE)
+                } else {
+                    rowViews.setViewVisibility(R.id.widget_tt_row_time, View.VISIBLE)
+                    rowViews.setTextViewText(
+                        R.id.widget_tt_row_time,
+                        if (density.showTwoLineTime) row.timeDisplay else row.startTimeLine
+                    )
+                    rowViews.setTextViewTextSize(
+                        R.id.widget_tt_row_time,
+                        TypedValue.COMPLEX_UNIT_SP,
+                        density.timeTextSp
+                    )
+                }
+
+                WEEK_ROW_CELL_IDS.forEachIndexed { dayIdx, cellViewId ->
+                    val dayOfWeek = dayIdx + 1
+                    if (dayOfWeek > resolved.dayCount) {
+                        rowViews.setViewVisibility(cellViewId, View.GONE)
+                        return@forEachIndexed
+                    }
+                    rowViews.setViewVisibility(cellViewId, View.VISIBLE)
+                    rowViews.setTextViewTextSize(
+                        cellViewId,
+                        TypedValue.COMPLEX_UNIT_SP,
+                        density.courseTextSp
+                    )
+
+                    val cell = row.cells.getOrNull(dayIdx)
+                    if (cell != null) {
+                        rowViews.setTextViewText(
+                            cellViewId,
+                            formatCourseCellText(
+                                cell = cell,
+                                primaryColor = primaryTextColor,
+                                secondaryColor = secondaryTextColor,
+                                includeSubtitle = density.showSubtitle
+                            )
+                        )
+                        rowViews.setInt(
+                            cellViewId,
+                            "setBackgroundResource",
+                            R.drawable.widget_timetable_cell_bg
+                        )
+                        rowViews.setColorStateList(
+                            cellViewId,
+                            "setBackgroundTintList",
+                            ColorStateList.valueOf(cell.borderColorInt)
+                        )
+                    } else {
+                        val isTodayCol = resolved.todayWeekday == dayOfWeek
+                        rowViews.setTextViewText(cellViewId, "")
+                        rowViews.setInt(
+                            cellViewId,
+                            "setBackgroundResource",
+                            if (isTodayCol) R.drawable.widget_timetable_today_empty_bg else 0
+                        )
+                        rowViews.setColorStateList(cellViewId, "setBackgroundTintList", null)
+                    }
+                }
+
+                rowViews.setOnClickPendingIntent(
+                    R.id.widget_tt_week_row_root,
+                    buildOpenTimetablePendingIntent(context, appWidgetId, 100 + row.periodIndex)
+                )
+                views.addView(slotId, rowViews)
+            }
+        }
+
+        /**
+         * 繪製今日模式單日課程清單（保留左右切換星期與卡片霧面透明度）
+         */
+        private fun bindTodayList(
+            context: Context,
+            views: RemoteViews,
+            appWidgetId: Int,
+            resolved: ResolvedTimetableWidgetState,
+            opacityPercent: Int,
+            openTimetablePendingIntent: PendingIntent
+        ) {
+            views.setViewVisibility(R.id.widget_tt_week_grid, View.GONE)
+            views.setViewVisibility(R.id.widget_tt_day_nav_bar, View.VISIBLE)
+            views.setViewVisibility(R.id.widget_tt_day_list, View.VISIBLE)
+
             WidgetAppearanceHelper.applyCardBackgroundOpacity(
                 context = context,
                 views = views,
                 viewId = R.id.widget_tt_day_nav_bar,
                 opacityPercent = opacityPercent
             )
-
-            views.setTextViewText(R.id.widget_tt_title, resolved.headerTitle)
-            views.setTextViewText(R.id.widget_tt_badge, resolved.headerBadgeText)
-            views.setTextViewText(R.id.widget_tt_mode_toggle, resolved.toggleButtonText)
-
-            // 點擊標題區或統計膠囊 -> 開啟主程式「課表」分頁
-            val openTimetablePendingIntent = buildOpenTimetablePendingIntent(context, appWidgetId, 0)
-            views.setOnClickPendingIntent(R.id.widget_tt_title_area, openTimetablePendingIntent)
-            views.setOnClickPendingIntent(R.id.widget_tt_badge, openTimetablePendingIntent)
-
-            // 點擊右上雙模式切換鈕 -> 整週 <-> 今日
+            views.setTextViewText(R.id.widget_tt_day_label, resolved.dayHeaderText)
             views.setOnClickPendingIntent(
-                R.id.widget_tt_mode_toggle,
-                buildBroadcastPendingIntent(context, appWidgetId, ACTION_TOGGLE_MODE, 1)
+                R.id.widget_tt_day_prev,
+                buildBroadcastPendingIntent(context, appWidgetId, ACTION_PREV_DAY, 2)
             )
+            views.setOnClickPendingIntent(
+                R.id.widget_tt_day_next,
+                buildBroadcastPendingIntent(context, appWidgetId, ACTION_NEXT_DAY, 3)
+            )
+            views.setOnClickPendingIntent(R.id.widget_tt_day_label, openTimetablePendingIntent)
 
-            // 切換表頭與外框顯示：整週方格表（含外框與縱橫格線） vs 今日星期切換列（無外框卡片清單）
-            if (resolved.mode == TimetableWidgetMode.WEEK) {
-                views.setInt(
-                    R.id.widget_tt_grid_container,
-                    "setBackgroundResource",
-                    R.drawable.widget_timetable_grid_frame_bg
-                )
-                views.setViewVisibility(R.id.widget_tt_week_header, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_tt_header_divider, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_tt_day_nav_bar, View.GONE)
-                views.setViewVisibility(
-                    R.id.widget_tt_header_time,
-                    if (isTimeColumnCollapsed) View.GONE else View.VISIBLE
-                )
-
-                val chipTextColor = ContextCompat.getColor(context, R.color.widget_chip_text)
-                val normalHeaderColor = ContextCompat.getColor(context, R.color.widget_text_secondary)
-                val headerLabels = TimetableWidgetLogic.headerDayLabels(resolved.dayCount)
-                WEEK_HEADER_DAY_IDS.forEachIndexed { idx, viewId ->
-                    val dayOfWeek = idx + 1
-                    if (dayOfWeek > resolved.dayCount) {
-                        views.setViewVisibility(viewId, View.GONE)
-                        return@forEachIndexed
-                    }
-                    views.setViewVisibility(viewId, View.VISIBLE)
-                    views.setTextViewText(viewId, headerLabels.getOrElse(idx) { "" })
-                    val isToday = resolved.todayWeekday == dayOfWeek
-                    if (isToday) {
-                        views.setInt(viewId, "setBackgroundResource", R.drawable.widget_timetable_today_header_bg)
-                        views.setTextColor(viewId, chipTextColor)
-                    } else {
-                        views.setInt(viewId, "setBackgroundColor", Color.TRANSPARENT)
-                        views.setTextColor(viewId, normalHeaderColor)
-                    }
-                }
-            } else {
-                views.setInt(R.id.widget_tt_grid_container, "setBackgroundResource", 0)
-                views.setViewVisibility(R.id.widget_tt_week_header, View.GONE)
-                views.setViewVisibility(R.id.widget_tt_header_divider, View.GONE)
-                views.setViewVisibility(R.id.widget_tt_day_nav_bar, View.VISIBLE)
-                views.setTextViewText(R.id.widget_tt_day_label, resolved.dayHeaderText)
-
-                views.setOnClickPendingIntent(
-                    R.id.widget_tt_day_prev,
-                    buildBroadcastPendingIntent(context, appWidgetId, ACTION_PREV_DAY, 2)
-                )
-                views.setOnClickPendingIntent(
-                    R.id.widget_tt_day_next,
-                    buildBroadcastPendingIntent(context, appWidgetId, ACTION_NEXT_DAY, 3)
-                )
-                views.setOnClickPendingIntent(R.id.widget_tt_day_label, openTimetablePendingIntent)
-            }
-
-            // Android 12+（minSdk = 31）使用 RemoteCollectionItems 直接建構捲動清單
             val collectionBuilder = RemoteViews.RemoteCollectionItems.Builder()
-            if (resolved.mode == TimetableWidgetMode.WEEK) {
-                val primaryTextColor = ContextCompat.getColor(context, R.color.widget_text_primary)
-                val secondaryTextColor = ContextCompat.getColor(context, R.color.widget_text_secondary)
-                resolved.weekRows.forEach { row ->
-                    val rowViews = RemoteViews(context.packageName, R.layout.widget_timetable_week_row)
-                    rowViews.setTextViewText(R.id.widget_tt_row_period, row.periodLabel)
-                    rowViews.setViewVisibility(
-                        R.id.widget_tt_row_time,
-                        if (isTimeColumnCollapsed) View.GONE else View.VISIBLE
+            if (resolved.dayItems.isEmpty()) {
+                val emptyViews = RemoteViews(context.packageName, R.layout.widget_timetable_empty_row).apply {
+                    setTextViewText(R.id.widget_tt_empty_text, resolved.dayEmptyMessage)
+                    setOnClickPendingIntent(
+                        R.id.widget_tt_empty_root,
+                        buildOpenTimetablePendingIntent(context, appWidgetId, 200)
                     )
-                    rowViews.setTextViewText(R.id.widget_tt_row_time, row.timeDisplay)
-
-                    WEEK_ROW_BOX_IDS.forEachIndexed { dayIdx, boxViewId ->
-                        val dayOfWeek = dayIdx + 1
-                        if (dayOfWeek > resolved.dayCount) {
-                            rowViews.setViewVisibility(boxViewId, View.GONE)
-                            return@forEachIndexed
-                        }
-                        rowViews.setViewVisibility(boxViewId, View.VISIBLE)
-                        val isTodayCol = resolved.todayWeekday == dayOfWeek
-                        rowViews.setInt(
-                            boxViewId,
-                            "setBackgroundResource",
-                            if (isTodayCol) R.drawable.widget_timetable_today_empty_bg else 0
-                        )
-
-                        val cellViewId = WEEK_ROW_CELL_IDS[dayIdx]
-                        val borderViewId = WEEK_ROW_BORDER_IDS[dayIdx]
-                        val cell = row.cells.getOrNull(dayIdx)
-                        if (cell != null) {
-                            rowViews.setViewVisibility(cellViewId, View.VISIBLE)
-                            rowViews.setViewVisibility(borderViewId, View.VISIBLE)
-                            rowViews.setTextViewText(
-                                cellViewId,
-                                formatCourseCellText(
-                                    cell = cell,
-                                    primaryColor = primaryTextColor,
-                                    secondaryColor = secondaryTextColor
-                                )
-                            )
-                            WidgetAppearanceHelper.applyCardBackgroundOpacity(
-                                context = context,
-                                views = rowViews,
-                                viewId = cellViewId,
-                                opacityPercent = opacityPercent
-                            )
-                            rowViews.setColorStateList(
-                                borderViewId,
-                                "setBackgroundTintList",
-                                ColorStateList.valueOf(cell.borderColorInt)
-                            )
-                        } else {
-                            rowViews.setViewVisibility(cellViewId, View.GONE)
-                            rowViews.setViewVisibility(borderViewId, View.GONE)
-                        }
-                    }
-
-                    rowViews.setOnClickPendingIntent(
-                        R.id.widget_tt_week_row_root,
-                        buildOpenTimetablePendingIntent(context, appWidgetId, 100 + row.periodIndex)
-                    )
-                    collectionBuilder.addItem(1_000L + row.periodIndex, rowViews)
                 }
+                collectionBuilder.addItem(2_000L, emptyViews)
                 collectionBuilder.setHasStableIds(true).setViewTypeCount(1)
             } else {
-                if (resolved.dayItems.isEmpty()) {
-                    val emptyViews = RemoteViews(context.packageName, R.layout.widget_timetable_empty_row).apply {
-                        setTextViewText(R.id.widget_tt_empty_text, resolved.dayEmptyMessage)
+                resolved.dayItems.forEach { item ->
+                    val itemViews = RemoteViews(context.packageName, R.layout.widget_timetable_day_item).apply {
+                        WidgetAppearanceHelper.applyCardBackgroundOpacity(
+                            context = context,
+                            views = this,
+                            viewId = R.id.widget_tt_day_card,
+                            opacityPercent = opacityPercent
+                        )
+                        setInt(R.id.widget_tt_day_color_bar, "setBackgroundColor", item.accentColorInt)
+                        setTextViewText(R.id.widget_tt_day_period_chip, item.periodLabel)
+                        setTextViewText(R.id.widget_tt_day_time, item.timeLabel)
+                        setTextViewText(R.id.widget_tt_day_course_name, item.courseName)
+                        if (item.detailLine.isNotEmpty()) {
+                            setViewVisibility(R.id.widget_tt_day_detail, View.VISIBLE)
+                            setTextViewText(R.id.widget_tt_day_detail, item.detailLine)
+                        } else {
+                            setViewVisibility(R.id.widget_tt_day_detail, View.GONE)
+                        }
                         setOnClickPendingIntent(
-                            R.id.widget_tt_empty_root,
-                            buildOpenTimetablePendingIntent(context, appWidgetId, 200)
+                            R.id.widget_tt_day_item_root,
+                            buildOpenTimetablePendingIntent(context, appWidgetId, 300 + item.periodIndex)
                         )
                     }
-                    collectionBuilder.addItem(2_000L, emptyViews)
-                    collectionBuilder.setHasStableIds(true).setViewTypeCount(1)
-                } else {
-                    resolved.dayItems.forEach { item ->
-                        val itemViews = RemoteViews(context.packageName, R.layout.widget_timetable_day_item).apply {
-                            WidgetAppearanceHelper.applyCardBackgroundOpacity(
-                                context = context,
-                                views = this,
-                                viewId = R.id.widget_tt_day_card,
-                                opacityPercent = opacityPercent
-                            )
-                            setInt(R.id.widget_tt_day_color_bar, "setBackgroundColor", item.accentColorInt)
-                            setTextViewText(R.id.widget_tt_day_period_chip, item.periodLabel)
-                            setTextViewText(R.id.widget_tt_day_time, item.timeLabel)
-                            setTextViewText(R.id.widget_tt_day_course_name, item.courseName)
-                            if (item.detailLine.isNotEmpty()) {
-                                setViewVisibility(R.id.widget_tt_day_detail, View.VISIBLE)
-                                setTextViewText(R.id.widget_tt_day_detail, item.detailLine)
-                            } else {
-                                setViewVisibility(R.id.widget_tt_day_detail, View.GONE)
-                            }
-                            setOnClickPendingIntent(
-                                R.id.widget_tt_day_item_root,
-                                buildOpenTimetablePendingIntent(context, appWidgetId, 300 + item.periodIndex)
-                            )
-                        }
-                        collectionBuilder.addItem(3_000L + item.periodIndex, itemViews)
-                    }
-                    collectionBuilder.setHasStableIds(true).setViewTypeCount(1)
+                    collectionBuilder.addItem(3_000L + item.periodIndex, itemViews)
                 }
+                collectionBuilder.setHasStableIds(true).setViewTypeCount(1)
             }
-
-            views.setRemoteAdapter(R.id.widget_tt_list, collectionBuilder.build())
-            return views
+            views.setRemoteAdapter(R.id.widget_tt_day_list, collectionBuilder.build())
         }
 
         /**
-         * 格式化單格課程文字（對齊 App 內 TimetableCourseCell：粗體主色課名＋較小次要色教室／備註副標）
+         * 格式化單格課程文字：粗體主色課名，空間充裕時附帶較小次要色教室／備註副標
          */
         private fun formatCourseCellText(
             cell: TimetableWidgetGridCell,
             primaryColor: Int,
-            secondaryColor: Int
+            secondaryColor: Int,
+            includeSubtitle: Boolean
         ): CharSequence {
             val builder = SpannableStringBuilder(cell.courseName)
             builder.setSpan(StyleSpan(Typeface.BOLD), 0, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             builder.setSpan(ForegroundColorSpan(primaryColor), 0, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            if (cell.subtitle.isNotBlank()) {
+            if (includeSubtitle && cell.subtitle.isNotBlank()) {
                 val subStart = builder.length
                 builder.append('\n').append(cell.subtitle)
                 builder.setSpan(StyleSpan(Typeface.NORMAL), subStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                builder.setSpan(RelativeSizeSpan(0.84f), subStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                builder.setSpan(RelativeSizeSpan(0.82f), subStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 builder.setSpan(ForegroundColorSpan(secondaryColor), subStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             return builder

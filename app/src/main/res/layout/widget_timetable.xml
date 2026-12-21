@@ -10,15 +10,17 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="10dp">
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="7dp">
 
-        <!-- 頂部標題、統計膠囊與雙模式切換按鈕 -->
+        <!-- 頂部標題、統計膠囊與「整週 ↔ 今日」雙模式切換按鈕 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingBottom="6dp">
+            android:paddingHorizontal="2dp"
+            android:paddingBottom="5dp">
 
             <LinearLayout
                 android:id="@+id/widget_tt_title_area"
@@ -28,8 +30,8 @@
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
+                    android:layout_width="17dp"
+                    android:layout_height="17dp"
                     android:contentDescription="@string/widget_timetable_name"
                     android:src="@drawable/ic_widget_timetable" />
 
@@ -38,9 +40,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="5dp"
+                    android:includeFontPadding="false"
                     android:text="每週課表"
                     android:textColor="@color/widget_text_primary"
-                    android:textSize="14sp"
+                    android:textSize="13.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -54,6 +57,7 @@
                 android:background="@drawable/widget_chip_bg"
                 android:ellipsize="end"
                 android:gravity="center_vertical"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="3dp"
@@ -68,15 +72,171 @@
                 android:layout_height="wrap_content"
                 android:background="@drawable/widget_button_bg"
                 android:gravity="center"
+                android:includeFontPadding="false"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="4dp"
                 android:text="今日"
                 android:textColor="@color/widget_on_accent"
-                android:textSize="11sp"
+                android:textSize="10.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 今日模式星期切換列（預設隱藏，切換至今日模式時顯示） -->
+        <!-- 整週模式：無外框靜態完整格網（僅以 1dp 縱橫線條分隔欄與列，一屏自動縮放 1～15 節） -->
+        <LinearLayout
+            android:id="@+id/widget_tt_week_grid"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:divider="@drawable/widget_timetable_grid_hdivider"
+            android:orientation="vertical"
+            android:showDividers="middle">
+
+            <!-- 表頭列（節數｜時間｜週一～週五，開啟週末切為單字 一～日） -->
+            <LinearLayout
+                android:id="@+id/widget_tt_week_header"
+                android:layout_width="match_parent"
+                android:layout_height="22dp"
+                android:divider="@drawable/widget_timetable_grid_vdivider"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:showDividers="middle">
+
+                <TextView
+                    android:layout_width="24dp"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="節數"
+                    android:textColor="@color/widget_text_secondary"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_tt_header_time"
+                    android:layout_width="34dp"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="時間"
+                    android:textColor="@color/widget_text_secondary"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_tt_header_mon"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="週一"
+                    android:textColor="@color/widget_text_secondary"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_tt_header_tue"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="週二"
+                    android:textColor="@color/widget_text_secondary"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_tt_header_wed"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="週三"
+                    android:textColor="@color/widget_text_secondary"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_tt_header_thu"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="週四"
+                    android:textColor="@color/widget_text_secondary"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_tt_header_fri"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="週五"
+                    android:textColor="@color/widget_text_secondary"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_tt_header_sat"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="六"
+                    android:textColor="@color/widget_text_secondary"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/widget_tt_header_sun"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="日"
+                    android:textColor="@color/widget_text_secondary"
+                    android:textSize="9.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- 1～15 節靜態列槽（依實際節數動態顯示與均分高度，隱藏列自動不繪製分隔線） -->
+            <FrameLayout android:id="@+id/widget_tt_row_0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/widget_tt_row_1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/widget_tt_row_2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/widget_tt_row_3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/widget_tt_row_4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/widget_tt_row_5" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/widget_tt_row_6" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/widget_tt_row_7" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/widget_tt_row_8" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/widget_tt_row_9" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/widget_tt_row_10" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/widget_tt_row_11" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/widget_tt_row_12" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:visibility="gone" />
+            <FrameLayout android:id="@+id/widget_tt_row_13" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:visibility="gone" />
+            <FrameLayout android:id="@+id/widget_tt_row_14" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- 今日模式：星期切換列（預設隱藏） -->
         <LinearLayout
             android:id="@+id/widget_tt_day_nav_bar"
             android:layout_width="match_parent"
@@ -124,166 +284,15 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 整週模式圓角外框與完整方格課表容器（對齊 App 內圓角課表卡片；今日模式自動移除外框） -->
-        <RelativeLayout
-            android:id="@+id/widget_tt_grid_container"
+        <!-- 今日模式：單日課程卡片清單（預設隱藏，僅於今日模式啟用） -->
+        <ListView
+            android:id="@+id/widget_tt_day_list"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:background="@drawable/widget_timetable_grid_frame_bg"
-            android:clipToOutline="true"
-            android:padding="1dp">
-
-            <!-- 整週模式固定表頭（節數｜時間｜週一～週五，開啟週末時改為單字 一～日） -->
-            <LinearLayout
-                android:id="@+id/widget_tt_week_header"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_alignParentTop="true"
-                android:background="@drawable/widget_timetable_header_fill"
-                android:divider="@drawable/widget_timetable_grid_vdivider"
-                android:gravity="center_vertical"
-                android:minHeight="28dp"
-                android:orientation="horizontal"
-                android:showDividers="middle">
-
-                <TextView
-                    android:layout_width="28dp"
-                    android:layout_height="match_parent"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:minHeight="28dp"
-                    android:text="節數"
-                    android:textColor="@color/widget_text_secondary"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/widget_tt_header_time"
-                    android:layout_width="38dp"
-                    android:layout_height="match_parent"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:minHeight="28dp"
-                    android:text="時間"
-                    android:textColor="@color/widget_text_secondary"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/widget_tt_header_mon"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:minHeight="28dp"
-                    android:text="週一"
-                    android:textColor="@color/widget_text_secondary"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/widget_tt_header_tue"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:minHeight="28dp"
-                    android:text="週二"
-                    android:textColor="@color/widget_text_secondary"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/widget_tt_header_wed"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:minHeight="28dp"
-                    android:text="週三"
-                    android:textColor="@color/widget_text_secondary"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/widget_tt_header_thu"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:minHeight="28dp"
-                    android:text="週四"
-                    android:textColor="@color/widget_text_secondary"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/widget_tt_header_fri"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:minHeight="28dp"
-                    android:text="週五"
-                    android:textColor="@color/widget_text_secondary"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/widget_tt_header_sat"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:minHeight="28dp"
-                    android:text="六"
-                    android:textColor="@color/widget_text_secondary"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/widget_tt_header_sun"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:minHeight="28dp"
-                    android:text="日"
-                    android:textColor="@color/widget_text_secondary"
-                    android:textSize="9.5sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-            </LinearLayout>
-
-            <!-- 表頭與課表主體間之 1dp 橫向格線 -->
-            <ImageView
-                android:id="@+id/widget_tt_header_divider"
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_below="@id/widget_tt_week_header"
-                android:contentDescription="@null"
-                android:src="@drawable/widget_timetable_grid_hdivider" />
-
-            <!-- 整週 1～15 列方格課表網格 或 今日課表清單 -->
-            <ListView
-                android:id="@+id/widget_tt_list"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_alignWithParentIfMissing="true"
-                android:layout_below="@id/widget_tt_header_divider"
-                android:divider="@color/widget_timetable_grid_line"
-                android:dividerHeight="1dp"
-                android:footerDividersEnabled="true"
-                android:scrollbars="none" />
-        </RelativeLayout>
+            android:divider="@android:color/transparent"
+            android:dividerHeight="0dp"
+            android:scrollbars="none"
+            android:visibility="gone" />
     </LinearLayout>
 </FrameLayout>

@@ -148,7 +148,7 @@ class WidgetLayoutRemoteViewsContractTest {
     }
 
     @Test
-    fun `課表桌面小工具與預覽對齊App內課表圓角外框與縱橫方格及圓角課程卡契約`() {
+    fun `課表桌面小工具與預覽維持無外框靜態完整格網與縱橫分隔線契約`() {
         val resDir = locateResDir()
         val layoutDir = File(resDir, "layout")
         val drawableDir = File(resDir, "drawable")
@@ -157,37 +157,37 @@ class WidgetLayoutRemoteViewsContractTest {
         val rowLayout = File(layoutDir, "widget_timetable_week_row.xml").readText()
         val previewLayout = File(layoutDir, "widget_preview_layout_timetable.xml").readText()
 
+        // 15 組靜態均分列槽（無需 ListView 捲動整週課表）
+        for (i in 0 until 15) {
+            assertTrue("widget_timetable.xml 應宣告靜態列槽 widget_tt_row_$i", "widget_tt_row_$i" in mainLayout)
+        }
+
+        // 僅以 1dp 縱橫線條分隔欄與列，不加外框
         listOf(
             "widget_timetable.xml" to mainLayout,
             "widget_timetable_week_row.xml" to rowLayout,
             "widget_preview_layout_timetable.xml" to previewLayout
         ).forEach { (name, xml) ->
-            assertTrue("$name 應使用縱向格線 widget_timetable_grid_vdivider", "@drawable/widget_timetable_grid_vdivider" in xml)
+            assertTrue("$name 應使用縱向分隔線 widget_timetable_grid_vdivider", "@drawable/widget_timetable_grid_vdivider" in xml)
             assertTrue("$name 應開啟 showDividers=\"middle\"", "android:showDividers=\"middle\"" in xml)
+            assertTrue("$name 應關閉字體額外上下留白以維持緊湊清晰", "android:includeFontPadding=\"false\"" in xml)
+            assertFalse("$name 不應套用表格外框", "widget_timetable_grid_frame_bg" in xml)
         }
 
         listOf(
             "widget_timetable.xml" to mainLayout,
             "widget_preview_layout_timetable.xml" to previewLayout
         ).forEach { (name, xml) ->
-            assertTrue("$name 應包含圓角外框 widget_timetable_grid_frame_bg", "@drawable/widget_timetable_grid_frame_bg" in xml)
-            assertTrue("$name 應包含橫向格線 widget_timetable_grid_hdivider", "@drawable/widget_timetable_grid_hdivider" in xml)
-            assertTrue("$name 表頭第 1 欄應對齊 App 顯示「節數」", "android:text=\"節數\"" in xml)
-            assertTrue("$name 表頭 5 天模式應對齊 App 顯示「週一」", "android:text=\"週一\"" in xml)
+            assertTrue("$name 應使用橫向分隔線 widget_timetable_grid_hdivider", "@drawable/widget_timetable_grid_hdivider" in xml)
+            assertTrue("$name 表頭第 1 欄應顯示「節數」", "android:text=\"節數\"" in xml)
+            assertTrue("$name 表頭 5 天模式應顯示「週一」", "android:text=\"週一\"" in xml)
         }
 
-        assertTrue("單節列應套用節數淡底色", "@color/widget_timetable_period_bg" in rowLayout)
-        assertTrue("單節列應套用時間淡底色", "@color/widget_timetable_time_bg" in rowLayout)
-        assertTrue("單節列應使用圓角課程卡內底", "@drawable/widget_timetable_cell_surface_bg" in rowLayout)
-
-        val outerFrameDrawable = File(drawableDir, "widget_timetable_grid_frame_bg.xml").readText()
         val courseCellDrawable = File(drawableDir, "widget_timetable_cell_bg.xml").readText()
-        val courseSurfaceDrawable = File(drawableDir, "widget_timetable_cell_surface_bg.xml").readText()
         val todayEmptyDrawable = File(drawableDir, "widget_timetable_today_empty_bg.xml").readText()
-        assertTrue("課表外框應對齊 App 維持圓角", "android:radius=\"12dp\"" in outerFrameDrawable)
-        assertTrue("課程邊框卡應對齊 App 維持 6dp 圓角", "android:radius=\"6dp\"" in courseCellDrawable)
-        assertTrue("課程邊框卡應維持 2dp 框線", "android:width=\"2dp\"" in courseCellDrawable)
-        assertTrue("課程表面內底應維持 6dp 圓角", "android:radius=\"6dp\"" in courseSurfaceDrawable)
+        assertTrue("課程框線應內嵌留白不緊貼分隔線", "<inset" in courseCellDrawable)
+        assertTrue("課程框線應維持 1.5dp 細邊框", "android:width=\"1.5dp\"" in courseCellDrawable)
         assertTrue("今日欄位淡底應填滿整格無圓角留白", "android:radius=\"0dp\"" in todayEmptyDrawable)
+        assertFalse("已移除之外框 drawable 不應殘留", File(drawableDir, "widget_timetable_grid_frame_bg.xml").exists())
     }
 }
