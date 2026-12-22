@@ -5,6 +5,7 @@ import com.example.notepad.data.local.entity.Reminder
 import com.example.notepad.data.local.entity.TimeBlock
 import com.example.notepad.data.local.entity.TimetableState
 import com.example.notepad.data.local.entity.ToDo
+import com.example.notepad.data.repository.NoteEditorLogic
 
 /**
  * 跨模組全域搜尋範圍篩選
@@ -85,8 +86,9 @@ object GlobalSearchLogic {
                 .filter { !it.isTrashed }
                 .forEach { note ->
                     val displayTitle = note.title.trim().ifEmpty { "無標題記事" }
-                    val score = scoreMatch(note.title, listOf(note.content)) ?: return@forEach
-                    val snippet = buildSnippet(note.content, tokens)
+                    val plainContent = NoteEditorLogic.toPlainPreviewText(note.content)
+                    val score = scoreMatch(note.title, listOf(note.content, plainContent)) ?: return@forEach
+                    val snippet = buildSnippet(plainContent, tokens)
                     results += GlobalSearchResult(
                         scope = GlobalSearchScope.NOTE,
                         stableKey = "note_${note.id}",

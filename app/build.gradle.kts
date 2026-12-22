@@ -49,9 +49,9 @@ android {
         applicationId = "com.example.notepad"
         minSdk = 31
         targetSdk = 37
-        // 版本碼採 major * 10000 + minor * 100 + patch 單調遞增（1.40.0 -> 14000）
-        versionCode = 14000
-        versionName = "1.40.0"
+        // 版本碼採 major * 10000 + minor * 100 + patch 單調遞增（1.40.1 -> 14001）
+        versionCode = 14001
+        versionName = "1.40.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

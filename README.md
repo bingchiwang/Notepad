@@ -6,7 +6,7 @@
 [![Navigation 3](https://img.shields.io/badge/Navigation-3.0-orange.svg)](https://developer.android.com/guide/navigation)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-31%20(Android%2012)-teal.svg)](https://developer.android.com)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-37-brightgreen.svg)](https://developer.android.com)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-194%20Passed-success.svg)](app/src/test/java/com/example/notepad)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-197%20Passed-success.svg)](app/src/test/java/com/example/notepad)
 
 ---
 
@@ -253,7 +253,7 @@ com.example.notepad/
 
 ## 🧪 測試覆蓋與品質保證 (Testing & QA)
 
-本專案包含 **39 個單元測試套件、共 194 項自動化測試案例**（並於 `androidTest` 配置 Room 遷移測試與 `CoreDialogsComposeUiTest`、`TimetableAndNotesComposeUiTest` 兩份 Compose UI 測試），涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與 Markdown 分享、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒與 RFC 5545 `.ics` 匯出、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v9` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算、五大桌面小工具邏輯（含背景透明度換算與 `@RemoteView` 佈局白名單契約）及 `UiTestTags`／大檔拆分架構維護契約：
+本專案包含 **39 個單元測試套件、共 197 項自動化測試案例**（並於 `androidTest` 配置 Room 遷移測試與 `CoreDialogsComposeUiTest`、`TimetableAndNotesComposeUiTest` 兩份 Compose UI 測試），涵蓋所有核心演算法、記事回收桶、圖片附件與語音插入、記事編輯復原重做與粗體斜體巢狀 Markdown 解析切換、跨模組全域搜尋與捷徑、待辦子任務拆解、自動化重複任務與快捷截止日計算、記事核取方塊解析、多學期動態 1～15 列與多節課表邏輯與編解碼、課表課前提醒與 RFC 5545 `.ics` 匯出、主介面導覽列自訂排序邏輯、每日摘要與勿擾邏輯、番茄鐘持久計時狀態機與近 7 日統計、Room `v3→v9` 真實 SQLite 遷移與 Schema 比對、資料倉儲、偏好設定、雲端同步衝突解決、Google Drive API 序列化／合併／二進位附件、本機 ZIP 備份與還原、WCAG 色彩對比計算、五大桌面小工具邏輯（含背景透明度換算與 `@RemoteView` 佈局白名單契約）及 `UiTestTags`／大檔拆分架構維護契約：
 
 | 測試套件類別 | 測試數量 | 驗證範圍說明 |
 | :--- | :---: | :--- |
@@ -286,7 +286,7 @@ com.example.notepad/
 | `LocalBackupManagerTest` | 4 | 本機 ZIP 備份匯出與預覽、合併（LWW）與完整覆蓋還原、刪除墓碑與孤兒圖檔清理、防 ZIP-Slip 與毀損檔保護 |
 | `PomodoroTimerLogicTest` | 4 | 番茄鐘牆上時間狀態轉換、回撥夾限與進位秒數、跨午夜歸日與 `sessionId` 冪等防重、自訂時長與通知深層連結 |
 | `AppDatabaseSchemaAndMigrationTest` | 3 | Room `8.json` 匯出與 `ALL_MIGRATIONS` 連續性、真實 SQLite `v3→v8` 無損遷移與欄位／索引／外鍵比對、全新建表驗證 |
-| `NoteEditorLogicTest` | 3 | 記事 Undo／Redo 合併快照與分支清除、字數與核取統計、Markdown 格式切換與純文字／Markdown 分享輸出 |
+| `NoteEditorLogicTest` | 6 | 記事 Undo／Redo 合併快照與分支清除、字數與核取統計、粗體／斜體智慧開關與疊加防碰撞、CommonMark 巢狀／緊鄰／`## - [ ]` 解析與純文字／Markdown 分享輸出 |
 | `GlobalSearchLogicTest` | 2 | 跨五大模組全域搜尋（排除回收桶、子任務命中、連堂課去重、多關鍵字）與語音快記捷徑深層連結 |
 | `TimetableReminderAndStatsLogicTest` | 2 | 課表課前提醒（時間解析、連堂去重、跨週末）與近 7 日專注時長／待辦完成統計 |
 | `IcsCalendarExporterTest` | 3 | RFC 5545 `.ics` 課表匯出（連堂合併、首日對齊、跳脫／CRLF／75-octet 折行、預設時長與檔名淨化） |

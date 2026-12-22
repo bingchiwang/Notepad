@@ -4,6 +4,16 @@
 
 ---
 
+## [1.40.1] - 2026-12-22
+### 修復與優化 (Fixed & Improved)
+- **記事粗體／斜體智慧切換、巢狀語法解析、編輯即時樣式與全站卡片格式化渲染（`NoteMarkdownParser` / `NoteEditorLogic` / `NoteMarkdownPreview` / `NoteEditorScreen` / `NotesScreenComponents`）**：
+  - **CommonMark 游程堆疊行內解析器**：新增純 Kotlin [NoteMarkdownParser.kt](app/src/main/java/com/example/notepad/data/repository/NoteMarkdownParser.kt)，以分隔符游程堆疊與 3 的倍數規則完整解析 `*斜體*`、`**粗體**`、`***粗斜體***`、巢狀組合（`**555*AAA*SSS**`、`*555**AAA**SSS*`）、緊鄰組合（`**555***AAA*`、`*AAA***555**`）、中文標點包夾與行內程式碼保護，同時支援 `## - [ ]`「標題＋核取清單」複合行解析與純文字清理。
+  - **粗體／斜體防碰撞智慧切換與工具列狀態高亮**：重構 [NoteEditorLogic.kt](app/src/main/java/com/example/notepad/data/repository/NoteEditorLogic.kt)（新增 `toggleBold`、`toggleItalic`、`detectActiveFormats` 並升級 `wrapSelection`），點選粗體／斜體可正常開關反套用、自由疊加為 `***...***` 與獨立解除、於巢狀區段內乾淨拆分／合併、防游標相鄰產生 `****` 或 `*a**b*` 碰撞、支援跨行逐行套用，並在 [NoteEditorScreen.kt](app/src/main/java/com/example/notepad/ui/screens/NoteEditorScreen.kt) 工具列即時高亮啟用中之標題／粗體／斜體按鈕；同步更新 [NoteChecklistLogic.kt](app/src/main/java/com/example/notepad/data/repository/NoteChecklistLogic.kt) 相容 `## - [ ]` 並於轉待辦標題時剝除行內星號。
+  - **編輯即時視覺回饋與全站卡片格式化呈現**：於 [NoteMarkdownPreview.kt](app/src/main/java/com/example/notepad/ui/components/NoteMarkdownPreview.kt) 實作無損 1:1 `MarkdownVisualTransformation`（`OffsetMapping.Identity`）掛載於 [NoteEditorScreen.kt](app/src/main/java/com/example/notepad/ui/screens/NoteEditorScreen.kt) 編輯輸入框，輸入當下即時顯示粗體、斜體、粗斜體、程式碼與淡化語法符號；同步於 [NotesScreenComponents.kt](app/src/main/java/com/example/notepad/ui/screens/NotesScreenComponents.kt)（列表卡片、雙欄網格、回收桶卡片）、[CalendarScreen.kt](app/src/main/java/com/example/notepad/ui/screens/CalendarScreen.kt)（當日記事）、[NotesScreen.kt](app/src/main/java/com/example/notepad/ui/screens/NotesScreen.kt)（草稿橫幅）、[GlobalSearchLogic.kt](app/src/main/java/com/example/notepad/search/GlobalSearchLogic.kt) 與 [QuickNoteWidgetLogic.kt](app/src/main/java/com/example/notepad/widget/QuickNoteWidgetLogic.kt) 移除原始 `**`／`*`／`##` 雜訊並正確呈現粗斜體樣式。
+  - [app/build.gradle.kts](app/build.gradle.kts) 升版至 `versionName = "1.40.1"`（`versionCode = 14001`）；於 [NoteEditorLogicTest.kt](app/src/test/java/com/example/notepad/data/repository/NoteEditorLogicTest.kt) 擴充 3 組粗體／斜體開關、巢狀拆分合併、游標移出與複合語法解析測試（共 `6` 項）；全專案達 `39` 套件、`197` 項單元測試全數通過，`0` Kotlin 編譯警告，`0` Lint 錯誤（`.kt` 檔 `0` 筆、`UnusedResources = 0`）、`compileDebugAndroidTestKotlin` 通過。
+
+---
+
 ## [1.40.0] - 2026-12-21
 ### 重新設計 (Redesigned)
 - **課表桌面小工具全面重新製作：無外框靜態完整格網＋自適應字級（`TimetableWidgetProvider` / `TimetableWidgetLogic` / `widget_timetable*`）**：

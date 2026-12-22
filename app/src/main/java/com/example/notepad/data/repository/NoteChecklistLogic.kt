@@ -18,8 +18,8 @@ data class NoteChecklistItem(
  */
 object NoteChecklistLogic {
 
-    private val CHECKLIST_LINE_REGEX = Regex("""^(\s*)([-*])\s+\[([ xX])](?:\s+(.*)|\s*)$""")
-    private val MARKDOWN_PREFIX_REGEX = Regex("""^(?:\s*[-*+]\s+\[[ xX]]\s*|\s*[-*+]\s+|\s*#+\s*|\s*\d+\.\s+)""")
+    private val CHECKLIST_LINE_REGEX = Regex("""^(\s*(?:#{1,6}\s+)?)([-*])\s+\[([ xX])](?:\s+(.*)|\s*)$""")
+    private val MARKDOWN_PREFIX_REGEX = Regex("""^(?:\s*#+\s+|\s*[-*+]\s+\[[ xX]]\s*|\s*[-*+]\s+|\s*\d+\.\s+)""")
 
     /**
      * 解析記事內容中的所有核取清單項目
@@ -47,7 +47,7 @@ object NoteChecklistLogic {
         if (lineIndex !in lines.indices) return content
 
         val match = CHECKLIST_LINE_REGEX.matchEntire(lines[lineIndex]) ?: return content
-        val indent = match.groupValues[1]
+        val indent = match.groupValues[1].takeWhile { it == ' ' || it == '\t' }
         val bullet = match.groupValues[2]
         val wasChecked = match.groupValues[3].equals("x", ignoreCase = true)
         val itemBody = match.groupValues[4]
@@ -137,7 +137,7 @@ object NoteChecklistLogic {
         val prevLine = newContent.substring(prevLineStart, insertedIndex)
         val match = CHECKLIST_LINE_REGEX.matchEntire(prevLine) ?: return null
 
-        val indent = match.groupValues[1]
+        val indent = match.groupValues[1].takeWhile { it == ' ' || it == '\t' }
         val bullet = match.groupValues[2]
         val itemBody = match.groupValues[4].trim()
 
@@ -174,16 +174,22 @@ object NoteChecklistLogic {
 
         return rawSlice
             .lineSequence()
-            .map { stripMarkdownPrefixes(it).trim() }
+            .map { NoteMarkdownParser.stripInlineMarkdown(stripMarkdownPrefixes(it)).trim() }
             .filter { it.isNotEmpty() }
             .joinToString(" ")
             .trim()
     }
 
     /**
-     * 移除單行前端的 Markdown 核取標記、項目符號或標題符號
+     * 移除單行前端的 Markdown 核取標記、項目符號或標題符號（支援 `## - [ ] ` 複合前綴）
      */
     fun stripMarkdownPrefixes(line: String): String {
-        return line.replaceFirst(MARKDOWN_PREFIX_REGEX, "").trimStart()
+        var current = line
+        while (true) {
+            val next = current.replaceFirst(MARKDOWN_PREFIX_REGEX, "")
+            if (next == current) break
+            current = next
+        }
+        return current.trimStart()
     }
 }

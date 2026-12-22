@@ -6,7 +6,7 @@
 - **開發語言與框架**：Kotlin 2.2.10、Jetpack Compose（Material Design 3）、Jetpack Navigation 3、Compose Material Adaptive
 - **SDK 支援範圍**：`minSdk = 31`（Android 12）、`compileSdk = 37`、`targetSdk = 37`
 - **架構設計模式**：輕量手動 DI 容器（`DayFlowApplication` / `AppContainer`）+ Facade Pattern（`LunarCalendarFacade`）+ Repository Pattern（`TaskRepository`、`NoteRepository`）+ DataStore Preferences + Offline-First Google Drive Cloud Sync（`CloudSyncManager` / `GoogleDriveRemoteDataSource`）
-- **目前應用版本**：`versionName = "1.40.0"`（`versionCode = 14000`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 9`
+- **目前應用版本**：`versionName = "1.40.1"`（`versionCode = 14001`，採 `major * 10000 + minor * 100 + patch` 遞增）／Room 資料庫版本：`version = 9`
 
 ---
 
@@ -201,7 +201,7 @@
 28. `LocalBackupManagerTest`（4 項）：驗證本機 ZIP 備份匯出與預覽（含略過遺失圖檔）、合併還原（LWW 與清除較舊未採用備份圖檔）、完整覆蓋還原（外鍵重建、寫入刪除墓碑、課表／設定與舊圖檔清理），以及防 ZIP-Slip、錯誤 `manifest` 與毀損檔拒絕還原且不改動本機資料。
 29. `PomodoroTimerLogicTest`（4 項）：驗證番茄鐘牆上時間開始／暫停／恢復／重設／跳過轉換、系統時間回撥夾限與無條件進位秒數、跨午夜歸日與 `sessionId` 冪等防重結算、自訂時長邊界與 `OpenPomodoroTab` 深層連結解析。
 30. `AppDatabaseSchemaAndMigrationTest`（3 項）：驗證 KSP 匯出之 `9.json`（`version = 9`、`identityHash`）與 `ALL_MIGRATIONS` 連續鏈（`3→9`），以真實 SQLite 執行 `MIGRATION_3_4`～`MIGRATION_8_9` 確認舊資料保留／預設值回填並逐表比對欄位、索引與外鍵，以及驗證全新 `9.json` 建表 SQL（另於 `androidTest` 提供 `AppDatabaseMigrationTest` 供裝置端原生 `onValidateSchema` 驗證）。
-31. `NoteEditorLogicTest`（3 項）：驗證記事 Undo／Redo 連續輸入合併與強制快照／分支清除、即時字數／行數／核取進度統計、Markdown 包裹與行首切換、預覽核取切換及純文字／Markdown 分享輸出。
+31. `NoteEditorLogicTest`（6 項）：驗證記事 Undo／Redo 連續輸入合併與強制快照／分支清除、即時字數／行數／核取進度統計、粗體／斜體智慧切換與疊加反套用（含防星號碰撞、巢狀拆分合併與游標移出）、CommonMark 游程堆疊解析（粗斜體／巢狀／緊鄰／中文標點／行內程式碼／`## - [ ]` 複合行）、預覽核取切換及純文字／Markdown 分享輸出。
 32. `GlobalSearchLogicTest`（2 項）：驗證跨五大模組全域搜尋（排除回收桶、命中待辦子任務、依 `groupId` 去重多節課程、多關鍵字與範圍篩選）及語音快記捷徑深層連結解析。
 33. `TimetableReminderAndStatsLogicTest`（2 項）：驗證課表起始時間解析（含全形冒號）、連堂同課去重與跨週末排程，以及近 7 日專注時長與待辦完成統計彙總。
 34. `IcsCalendarExporterTest`（3 項）：驗證課表同日連堂合併（`groupId` 與忽略大小寫課名）、首個對應星期對齊、`RRULE` 週數夾限（`1..52`）、RFC 5545 跳脫／CRLF／75-octet UTF-8 安全折行、無結束時間預設 `+50` 分鐘回退、空學期處理與預設檔名淨化。

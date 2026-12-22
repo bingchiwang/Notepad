@@ -2,6 +2,7 @@ package com.example.notepad.widget
 
 import com.example.notepad.data.local.entity.Category
 import com.example.notepad.data.local.entity.Note
+import com.example.notepad.data.repository.NoteEditorLogic
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -157,7 +158,7 @@ object QuickNoteWidgetLogic {
      * 將記事內文摺疊整理為適合桌面小工具卡片顯示的簡潔摘要
      */
     fun formatContentPreview(content: String, maxLength: Int = 90): String {
-        val normalized = content
+        val normalized = NoteEditorLogic.toPlainPreviewText(content)
             .replace('\n', ' ')
             .replace('\r', ' ')
             .replace(Regex("\\s+"), " ")

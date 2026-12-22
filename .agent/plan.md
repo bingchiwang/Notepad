@@ -682,6 +682,17 @@
   - 課表桌面小工具與預覽呈現無外框純縱橫分隔線之靜態完整格網，一屏顯示所有節次並自動縮放字級，同時完整保留「整週 ↔ 今日」切換、時間欄折疊、週末顯示與霧面透明度
   - `./gradlew build compileDebugAndroidTestKotlin`（194 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
 
+### Task_63_NoteBoldItalicMarkdownFix: 修復記事粗體／斜體切換碰撞、巢狀 Markdown 解析、編輯器即時樣式與全站記事卡片渲染（`v1.40.1`）。
+- **狀態 (Status):** COMPLETED (已完成)
+- **更新記錄 (Updates):**
+  - **CommonMark 游程堆疊解析器**：新增 `NoteMarkdownParser.kt`，完整支援 `*斜體*`、`**粗體**`、`***粗斜體***`、巢狀（`**555*AAA*SSS**`、`*555**AAA**SSS*`）、緊鄰（`**555***AAA*`、`*AAA***555**`）、中文標點包夾、行內程式碼防誤拆與 `## - [ ]` 複合行解析。
+  - **智慧粗體／斜體切換與即時編輯樣式**：升級 `NoteEditorLogic.kt`（`toggleBold`、`toggleItalic`、`detectActiveFormats`、智慧 `wrapSelection` 與相鄰／巢狀拆分合併防碰撞），於 `NoteMarkdownPreview.kt` 實作無損 1:1 `MarkdownVisualTransformation` 與 `buildNotePreviewAnnotatedString`，並套用至 `NoteEditorScreen.kt`（即時編輯樣式、工具列格式高亮與核取清單卡片）、`NotesScreenComponents.kt`（列表／雙欄網格／回收桶卡片）、`CalendarScreen.kt`、`NotesScreen.kt`（草稿橫幅）、`GlobalSearchLogic.kt`、`NoteChecklistLogic.kt` 與 `QuickNoteWidgetLogic.kt`。
+  - **測試與建置驗證**：`app/build.gradle.kts` 升版至 `1.40.1`（`14001`）；於 `NoteEditorLogicTest.kt` 新增 3 項測試（共 6 項），全專案達 **39 套件、197 項單元測試** 0 失敗、0 Kotlin 編譯警告、0 Lint 錯誤（`KT_HITS = 0`、`UnusedResources = 0`）、`compileDebugAndroidTestKotlin` 通過並完成 Release APK 對齊與簽章。
+- **驗收標準 (Acceptance Criteria):**
+  - 編輯器點選粗體／斜體可正確開關、疊加粗斜體、拆分合併與游標移出，且輸入當下即時呈現粗體／斜體樣式並淡化星號標記
+  - 預覽卡片、記事列表／網格／回收桶卡片、月曆記事、全域搜尋與記事小工具皆正確渲染或清理 Markdown 粗體／斜體／核取／標題，不再暴露原始 `**`／`*`／`##` 符號
+  - `./gradlew build compileDebugAndroidTestKotlin`（197 項測試）、Lint 檢查、Release APK 對齊簽署驗證通過並同步更新文件推送至 GitHub
+
 ---
 
 ## 專案規範索引 (Guidelines Reference)

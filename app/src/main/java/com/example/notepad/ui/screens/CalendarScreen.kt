@@ -638,8 +638,18 @@ fun CalendarScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (note.content.isNotBlank()) {
+                                    val codeBg = MaterialTheme.colorScheme.surfaceVariant
+                                    val muted = MaterialTheme.colorScheme.outline
+                                    val formattedPreview = remember(note.content, codeBg, muted) {
+                                        buildNotePreviewAnnotatedString(
+                                            content = note.content,
+                                            codeBackground = codeBg,
+                                            mutedColor = muted,
+                                            collapseLinesToSpace = true
+                                        )
+                                    }
                                     Text(
-                                        text = note.content.replace('\n', ' '),
+                                        text = formattedPreview,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2,

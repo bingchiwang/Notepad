@@ -77,4 +77,160 @@ class NoteEditorLogicTest {
         val plain = NoteEditorLogic.buildShareText("清單", "## 標題\n**重點** `code`\n- [x] 已做\n- [ ] 未做", asMarkdown = false)
         assertEquals("清單\n\n標題\n重點 code\n☑ 已做\n☐ 未做", plain)
     }
+
+    @Test
+    fun `toggleBold and toggleItalic unwrap cleanly and stack into bold-italic without star collisions`() {
+        // 1. 粗體開關往返：hello world -> hello **world** -> hello world
+        val bolded = NoteEditorLogic.toggleBold("hello world", 6, 11)
+        assertEquals("hello **world**", bolded.text)
+        assertEquals(8, bolded.selectionStart)
+        assertEquals(13, bolded.selectionEnd)
+        assertTrue(NoteEditorLogic.detectActiveFormats(bolded.text, bolded.selectionStart, bolded.selectionEnd).isBold)
+        assertFalse(NoteEditorLogic.detectActiveFormats(bolded.text, bolded.selectionStart, bolded.selectionEnd).isItalic)
+
+        val unbolded = NoteEditorLogic.toggleBold(bolded.text, bolded.selectionStart, bolded.selectionEnd)
+        assertEquals("hello world", unbolded.text)
+        assertEquals(6, unbolded.selectionStart)
+        assertEquals(11, unbolded.selectionEnd)
+
+        // 2. 斜體開關往返：不再誤變為 **world**
+        val italicized = NoteEditorLogic.toggleItalic("hello world", 6, 11)
+        assertEquals("hello *world*", italicized.text)
+        val unitalicized = NoteEditorLogic.toggleItalic(italicized.text, italicized.selectionStart, italicized.selectionEnd)
+        assertEquals("hello world", unitalicized.text)
+
+        // 3. 粗體＋斜體自由疊加與獨立解除：world -> **world** -> ***world*** -> *world* -> world
+        val bothFromBold = NoteEditorLogic.toggleItalic(bolded.text, bolded.selectionStart, bolded.selectionEnd)
+        assertEquals("hello ***world***", bothFromBold.text)
+        val bothFormats = NoteEditorLogic.detectActiveFormats(
+            bothFromBold.text,
+            bothFromBold.selectionStart,
+            bothFromBold.selectionEnd
+        )
+        assertTrue(bothFormats.isBold)
+        assertTrue(bothFormats.isItalic)
+
+        val onlyItalic = NoteEditorLogic.toggleBold(bothFromBold.text, bothFromBold.selectionStart, bothFromBold.selectionEnd)
+        assertEquals("hello *world*", onlyItalic.text)
+        val backPlain = NoteEditorLogic.toggleItalic(onlyItalic.text, onlyItalic.selectionStart, onlyItalic.selectionEnd)
+        assertEquals("hello world", backPlain.text)
+
+        // 4. 反向順序疊加：world -> *world* -> ***world*** -> **world** -> world
+        val bothFromItalic = NoteEditorLogic.toggleBold(italicized.text, italicized.selectionStart, italicized.selectionEnd)
+        assertEquals("hello ***world***", bothFromItalic.text)
+        val onlyBold = NoteEditorLogic.toggleItalic(bothFromItalic.text, bothFromItalic.selectionStart, bothFromItalic.selectionEnd)
+        assertEquals("hello **world**", onlyBold.text)
+        assertEquals("hello world", NoteEditorLogic.toggleBold(onlyBold.text, onlyBold.selectionStart, onlyBold.selectionEnd).text)
+
+        // 5. 使用者連同星號一起框選 `**world**` 再點粗體也能正常解除
+        val unwrapIncludedMarkers = NoteEditorLogic.toggleBold("hello **world**", 6, 15)
+        assertEquals("hello world", unwrapIncludedMarkers.text)
+    }
+
+    @Test
+    fun `nested bold-italic toggle splits merges and exits cursor cleanly`() {
+        // 1. 於粗體中間區段加斜體並再次取消：**555AAASSS** -> **555*AAA*SSS** -> **555AAASSS**
+        val nestedItalic = NoteEditorLogic.toggleItalic("**555AAASSS**", 5, 8)
+        assertEquals("**555*AAA*SSS**", nestedItalic.text)
+        val nestedUnitalic = NoteEditorLogic.toggleItalic(
+            nestedItalic.text,
+            nestedItalic.selectionStart,
+            nestedItalic.selectionEnd
+        )
+        assertEquals("**555AAASSS**", nestedUnitalic.text)
+
+        // 2. 於粗體中間區段解除粗體（保留斜體）後再加回粗體：精準可逆、不產生 *****
+        val splitBold = NoteEditorLogic.toggleBold(
+            nestedItalic.text,
+            nestedItalic.selectionStart,
+            nestedItalic.selectionEnd
+        )
+        assertEquals("**555***AAA***SSS**", splitBold.text)
+        val remergedBold = NoteEditorLogic.toggleBold(
+            splitBold.text,
+            splitBold.selectionStart,
+            splitBold.selectionEnd
+        )
+        assertEquals("**555*AAA*SSS**", remergedBold.text)
+
+        // 3. 游標停在閉合星號前（`**555|**`）再點粗體應順暢移出粗體，而非插入重疊星號
+        val exitedBold = NoteEditorLogic.toggleBold("**555**", 5, 5)
+        assertEquals("**555**", exitedBold.text)
+        assertEquals(7, exitedBold.selectionStart)
+        assertEquals(7, exitedBold.selectionEnd)
+
+        // 4. 游標緊貼閉合星號後（`*AAA*|`）再點斜體應安全併入區段，避免產生 `*AAA**斜體*` 碰撞
+        val mergedCollapsed = NoteEditorLogic.toggleItalic("*AAA*", 5, 5, placeholder = "斜體")
+        assertEquals("*AAA斜體*", mergedCollapsed.text)
+        assertEquals(4, mergedCollapsed.selectionStart)
+        assertEquals(6, mergedCollapsed.selectionEnd)
+    }
+
+    @Test
+    fun `markdownParser handles bold italic bold-italic nesting adjacency code and combined heading checklist`() {
+        fun visibleTextAndStyles(input: String): List<Triple<String, Boolean, Boolean>> {
+            return NoteMarkdownParser.parseInline(input)
+                .filterNot { it.isSyntaxMarker }
+                .map { seg -> Triple(input.substring(seg.startIndex, seg.endIndex), seg.isBold, seg.isItalic) }
+        }
+
+        // 粗斜體 ***AAA***
+        assertEquals(
+            listOf(Triple("AAA", true, true)),
+            visibleTextAndStyles("***AAA***")
+        )
+
+        // 巢狀粗體包斜體 **555*AAA*SSS**
+        assertEquals(
+            listOf(
+                Triple("555", true, false),
+                Triple("AAA", true, true),
+                Triple("SSS", true, false)
+            ),
+            visibleTextAndStyles("**555*AAA*SSS**")
+        )
+
+        // 巢狀斜體包粗體 *555**AAA**SSS*
+        assertEquals(
+            listOf(
+                Triple("555", false, true),
+                Triple("AAA", true, true),
+                Triple("SSS", false, true)
+            ),
+            visibleTextAndStyles("*555**AAA**SSS*")
+        )
+
+        // 緊鄰粗體與斜體 **555***AAA* 與 *AAA***555**
+        assertEquals(
+            listOf(Triple("555", true, false), Triple("AAA", false, true)),
+            visibleTextAndStyles("**555***AAA*")
+        )
+        assertEquals(
+            listOf(Triple("AAA", false, true), Triple("555", true, false)),
+            visibleTextAndStyles("*AAA***555**")
+        )
+
+        // 中文標點包夾與行內程式碼防誤拆
+        assertEquals(
+            listOf(
+                Triple("這是", false, false),
+                Triple("「重點」", true, false),
+                Triple("測試", false, false)
+            ),
+            visibleTextAndStyles("這是**「重點」**測試")
+        )
+        assertEquals("2 * 3 * 4", NoteMarkdownParser.stripInlineMarkdown("2 * 3 * 4"))
+        assertEquals("*not italic*", NoteMarkdownParser.stripInlineMarkdown("`*not italic*`"))
+
+        // 複合行 `## - [ ] **555*AAA*SSS**` 解析與勾選切換
+        val parsedCombined = NoteMarkdownParser.parseLine("## - [ ] **555*AAA*SSS**")
+        assertEquals(2, parsedCombined.headingLevel)
+        assertTrue(parsedCombined.isChecklist)
+        assertFalse(parsedCombined.isChecked)
+        assertEquals("**555*AAA*SSS**", parsedCombined.body)
+
+        val toggledCombined = NoteEditorLogic.toggleChecklistAtLine("## - [ ] **555*AAA*SSS**", 0)
+        assertEquals("## - [x] **555*AAA*SSS**", toggledCombined)
+        assertEquals("☐ 555AAASSS", NoteEditorLogic.toPlainPreviewText("## - [ ] **555*AAA*SSS**"))
+    }
 }

@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -72,9 +73,11 @@ import com.example.notepad.ui.components.ConfirmDeleteDialog
 import com.example.notepad.ui.components.DateFormatter
 import com.example.notepad.ui.components.FullScreenImagePreviewDialog
 import com.example.notepad.ui.components.LocalNoteThumbnail
+import com.example.notepad.ui.components.MarkdownVisualTransformation
 import com.example.notepad.ui.components.NoteMarkdownPreviewCard
 import com.example.notepad.ui.components.PRESET_COLORS
 import com.example.notepad.ui.components.VoiceInputHelper
+import com.example.notepad.ui.components.buildInlineMarkdownAnnotatedString
 import com.example.notepad.ui.components.showFeedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -634,7 +637,19 @@ fun NoteEditorScreen(
                         .testTag(UiTestTags.NOTE_EDITOR_TITLE_INPUT)
                 )
 
-                // === 編輯器快捷工具列（核取方塊／語音輸入／附加圖片／轉待辦排程） ===
+                // === 編輯器快捷工具列（復原／預覽／格式高亮切換／核取方塊／語音／圖片／轉待辦排程） ===
+                val activeFormats = remember(contentFieldValue) {
+                    NoteEditorLogic.detectActiveFormats(
+                        content = contentFieldValue.text,
+                        selectionStart = contentFieldValue.selection.start,
+                        selectionEnd = contentFieldValue.selection.end
+                    )
+                }
+                val activeFormatColors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+                val inactiveFormatColors = IconButtonDefaults.filledTonalIconButtonColors()
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -721,7 +736,12 @@ fun NoteEditorScreen(
                                     )
                                 },
                                 enabled = !isPreviewMode,
-                                modifier = Modifier.size(34.dp)
+                                colors = if (!isPreviewMode && activeFormats.isHeading) activeFormatColors else inactiveFormatColors,
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .semantics {
+                                        stateDescription = if (activeFormats.isHeading) "已套用標題" else "未套用標題"
+                                    }
                             ) {
                                 Icon(Icons.Default.Title, contentDescription = "標題", modifier = Modifier.size(18.dp))
                             }
@@ -730,12 +750,10 @@ fun NoteEditorScreen(
                         item {
                             FilledTonalIconButton(
                                 onClick = {
-                                    val formatted = NoteEditorLogic.wrapSelection(
+                                    val formatted = NoteEditorLogic.toggleBold(
                                         content = contentFieldValue.text,
                                         selectionStart = contentFieldValue.selection.start,
-                                        selectionEnd = contentFieldValue.selection.end,
-                                        prefix = "**",
-                                        placeholder = "粗體文字"
+                                        selectionEnd = contentFieldValue.selection.end
                                     )
                                     applyContentEdit(
                                         TextFieldValue(formatted.text, TextRange(formatted.selectionStart, formatted.selectionEnd)),
@@ -743,7 +761,12 @@ fun NoteEditorScreen(
                                     )
                                 },
                                 enabled = !isPreviewMode,
-                                modifier = Modifier.size(34.dp)
+                                colors = if (!isPreviewMode && activeFormats.isBold) activeFormatColors else inactiveFormatColors,
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .semantics {
+                                        stateDescription = if (activeFormats.isBold) "已套用粗體" else "未套用粗體"
+                                    }
                             ) {
                                 Icon(Icons.Default.FormatBold, contentDescription = "粗體", modifier = Modifier.size(18.dp))
                             }
@@ -752,12 +775,10 @@ fun NoteEditorScreen(
                         item {
                             FilledTonalIconButton(
                                 onClick = {
-                                    val formatted = NoteEditorLogic.wrapSelection(
+                                    val formatted = NoteEditorLogic.toggleItalic(
                                         content = contentFieldValue.text,
                                         selectionStart = contentFieldValue.selection.start,
-                                        selectionEnd = contentFieldValue.selection.end,
-                                        prefix = "*",
-                                        placeholder = "斜體文字"
+                                        selectionEnd = contentFieldValue.selection.end
                                     )
                                     applyContentEdit(
                                         TextFieldValue(formatted.text, TextRange(formatted.selectionStart, formatted.selectionEnd)),
@@ -765,7 +786,12 @@ fun NoteEditorScreen(
                                     )
                                 },
                                 enabled = !isPreviewMode,
-                                modifier = Modifier.size(34.dp)
+                                colors = if (!isPreviewMode && activeFormats.isItalic) activeFormatColors else inactiveFormatColors,
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .semantics {
+                                        stateDescription = if (activeFormats.isItalic) "已套用斜體" else "未套用斜體"
+                                    }
                             ) {
                                 Icon(Icons.Default.FormatItalic, contentDescription = "斜體", modifier = Modifier.size(18.dp))
                             }
@@ -966,6 +992,23 @@ fun NoteEditorScreen(
                         }
                     )
                 } else {
+                    val codeBgColor = MaterialTheme.colorScheme.surfaceVariant
+                    val markerColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.34f)
+                    val checkedColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    val headingMarkerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                    val markdownVisualTransformation = remember(
+                        codeBgColor,
+                        markerColor,
+                        checkedColor,
+                        headingMarkerColor
+                    ) {
+                        MarkdownVisualTransformation(
+                            codeBackground = codeBgColor,
+                            syntaxMarkerColor = markerColor,
+                            checkedTextColor = checkedColor,
+                            headingMarkerColor = headingMarkerColor
+                        )
+                    }
                     OutlinedTextField(
                         value = contentFieldValue,
                         onValueChange = { incoming ->
@@ -984,6 +1027,7 @@ fun NoteEditorScreen(
                                 applyContentEdit(incoming, forceSnapshot = false)
                             }
                         },
+                        visualTransformation = markdownVisualTransformation,
                         label = { Text("記事內容（可留白，支援 Markdown 與 - [ ] 核取清單）") },
                         placeholder = { Text("寫下您的筆記、想法，或輸入 - [ ] 建立核取清單...") },
                         minLines = 7,
@@ -1146,8 +1190,13 @@ fun NoteEditorScreen(
                                             contentFieldValue = TextFieldValue(toggled, TextRange(clampedCursor))
                                         }
                                     )
+                                    val checklistCodeBg = MaterialTheme.colorScheme.surfaceVariant
                                     Text(
-                                        text = item.text.ifEmpty { "（空白待辦項目）" },
+                                        text = if (item.text.isEmpty()) {
+                                            AnnotatedString("（空白待辦項目）")
+                                        } else {
+                                            buildInlineMarkdownAnnotatedString(item.text, checklistCodeBg)
+                                        },
                                         style = MaterialTheme.typography.bodyMedium,
                                         textDecoration = if (item.isChecked) {
                                             TextDecoration.LineThrough

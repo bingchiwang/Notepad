@@ -37,6 +37,7 @@ import com.example.notepad.ui.components.ColorTag
 import com.example.notepad.ui.components.DateFormatter
 import com.example.notepad.ui.components.LocalNoteThumbnail
 import com.example.notepad.ui.components.PRESET_COLORS
+import com.example.notepad.ui.components.buildNotePreviewAnnotatedString
 import com.example.notepad.ui.components.showFeedback
 import com.example.notepad.ui.theme.AppRadii
 import kotlinx.coroutines.launch
@@ -101,8 +102,17 @@ fun TrashedNoteCard(
             }
 
             if (note.content.isNotBlank()) {
+                val codeBg = MaterialTheme.colorScheme.surfaceVariant
+                val muted = MaterialTheme.colorScheme.outline
+                val formattedPreview = remember(note.content, codeBg, muted) {
+                    buildNotePreviewAnnotatedString(
+                        content = note.content,
+                        codeBackground = codeBg,
+                        mutedColor = muted
+                    )
+                }
                 Text(
-                    text = note.content,
+                    text = formattedPreview,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -300,19 +310,36 @@ fun NoteCard(
                     }
                 }
 
-                Text(
-                    text = note.content.ifBlank {
-                        if (note.imagePaths.isNotEmpty()) "（含 ${note.imagePaths.size} 張圖片附件）" else "（尚無內文）"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    color = if (note.content.isBlank()) {
-                        MaterialTheme.colorScheme.outline
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                if (note.content.isBlank()) {
+                    Text(
+                        text = if (note.imagePaths.isNotEmpty()) {
+                            "（含 ${note.imagePaths.size} 張圖片附件）"
+                        } else {
+                            "（尚無內文）"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                } else {
+                    val codeBg = MaterialTheme.colorScheme.surfaceVariant
+                    val muted = MaterialTheme.colorScheme.outline
+                    val formattedPreview = remember(note.content, codeBg, muted) {
+                        buildNotePreviewAnnotatedString(
+                            content = note.content,
+                            codeBackground = codeBg,
+                            mutedColor = muted
+                        )
                     }
-                )
+                    Text(
+                        text = formattedPreview,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 // 圖片附件縮圖預覽列（最多顯示 3 張縮圖＋剩餘數量徽章）
                 if (note.imagePaths.isNotEmpty()) {
@@ -505,8 +532,17 @@ internal fun NoteGridCard(
                 }
 
                 if (note.content.isNotBlank()) {
+                    val codeBg = MaterialTheme.colorScheme.surfaceVariant
+                    val muted = MaterialTheme.colorScheme.outline
+                    val formattedPreview = remember(note.content, codeBg, muted) {
+                        buildNotePreviewAnnotatedString(
+                            content = note.content,
+                            codeBackground = codeBg,
+                            mutedColor = muted
+                        )
+                    }
                     Text(
-                        text = note.content,
+                        text = formattedPreview,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = if (note.imagePaths.isNotEmpty()) 3 else 5,
                         overflow = TextOverflow.Ellipsis,

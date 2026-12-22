@@ -55,6 +55,7 @@ import com.example.notepad.data.local.entity.Note
 import com.example.notepad.data.local.entity.NoteTrashLogic
 import com.example.notepad.data.preferences.NoteDraft
 import com.example.notepad.data.preferences.NoteDraftPreferences
+import com.example.notepad.data.repository.NoteEditorLogic
 import com.example.notepad.data.repository.NoteRepository
 import com.example.notepad.ui.components.AppButtonThemeDefaults
 import com.example.notepad.ui.components.AppEmptyStateCard
@@ -569,7 +570,11 @@ fun NotesScreen(
                             )
                             Text(
                                 text = activeDraft.title.ifBlank {
-                                    activeDraft.content.take(24).ifBlank { "（空白草稿）" }
+                                    NoteEditorLogic.toPlainPreviewText(activeDraft.content)
+                                        .replace('\n', ' ')
+                                        .trim()
+                                        .take(24)
+                                        .ifBlank { "（空白草稿）" }
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
